@@ -49,6 +49,9 @@ in
           enable = true;
           package = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.claude-code;
 
+          # 全局 user-level rule：落到 ~/.claude/rules/instr.md，对所有项目生效。
+          rules.instr = ./instr.md;
+
           agents = {
             # 本地自定义 sub-agent
             debugger = ./agents/debugger.md;
