@@ -11,6 +11,9 @@
     (mylib.relativeToRoot "secrets/default.nix")
   ]
   ++ map mylib.relativeToRoot [
+    # 透明出网：mihomo TUN（HM user service，复用 lib/mihomo/client-config.nix）。
+    "home/hm/mihomo.nix"
+
     # dev 环境：与 macos-ws / vps-dev 同一套 home/base 开关，节点显式 import。
     "home/base/devops/direnv.nix"
     "home/base/devops/helix.nix"
@@ -34,6 +37,12 @@
   # 如果改用 desk 登录，把 username 改成 "desk"。
   home = {
     username = "root";
+
+    # Claude Code 2.1.325 refuses bypassPermissions when getuid()==0 unless
+    # IS_SANDBOX=1. The PA is the vendor's systemd-nspawn sandbox and root is
+    # the only authorized account; declaring it here avoids a second HM user
+    # plus duplicate sops credentials just for the root check.
+    sessionVariables.IS_SANDBOX = "1";
 
     # nezha-agent 供 systemd system service 使用；其余 dev 工具走 modules。
     packages = with pkgs; [

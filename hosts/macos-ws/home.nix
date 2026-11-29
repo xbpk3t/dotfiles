@@ -1,4 +1,4 @@
-{ config, mylib, ... }: {
+{ mylib, ... }: {
   imports = [
     (mylib.relativeToRoot "secrets/default.nix")
     (mylib.relativeToRoot "home/core")

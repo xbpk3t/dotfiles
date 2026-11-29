@@ -163,7 +163,7 @@ let
         "tailscale.com/cap/relay" = [ ];
       };
     }
-    # hm PA 本地 build（hm_build_network=proxy）经 agt mihomo 代理拉 GitHub。
+    # hm PA 的首次 bootstrap / 手动兜底经 agt mihomo 代理拉 GitHub。
     # agt 主机防火墙只对 hmPaIp 放行 7890；这里用 host alias 保持同一最小权限。
     {
       src = [ "hermes-wb" ];

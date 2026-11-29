@@ -2,9 +2,10 @@
 version: "3"
 
 # hm-only PAs: build the HM generation on the PA itself, then activate.
-# Default network: GitHub via the agt mihomo proxy, Nix nars from the USTC
-# mirror direct. `-e hm_build_network=exitnode` switches to a temporary
-# nixos-vps-dev exit node; `-e hm_build_network=proxy` is the default.
+# Build egress comes from the PA's own mihomo TUN (GitHub and cache.nixos.org
+# match the Manual proxy rules, CN mirrors go direct). The one-time bootstrap
+# before mihomo existed ran manually through the agt proxy; see
+# hosts/_base/hm/ansible/README.md.
 #
 # Inventory is generated from flake `deployRoutes`: every node whose
 # `deploy.driver` is `ansible-hm` is included automatically. A new

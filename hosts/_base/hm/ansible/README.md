@@ -8,25 +8,17 @@ on dev/agt and does not transfer a 778MB closure. The playbook requires
 itself, so a PA bootstrapped with `bootstrap.sh` does not need the manual Path 0
 wrapper step. It does not support a system-Nix-only PA.
 
-Network (default, `hm_build_network=proxy`): GitHub goes through the agt
-mihomo proxy (`http://100.66.22.92:7890`); all Nix nars come from the USTC
-mirror (`https://mirrors.ustc.edu.cn/nix-channels/store`) and
-`cache.nixos.org`, both direct via `NO_PROXY`. Measured on the PA: USTC
-~18MB/s, while the exit-node tunnel was ~15-22KB/s.
+Network: the build runs through the PA's own mihomo TUN (`home/hm/mihomo.nix`).
+`github.com`/`githubusercontent.com` and `cache.nixos.org` match the Manual
+proxy rules; CN destinations (including mirrors) go direct via `GEOIP,CN`.
+No proxy env, `NO_PROXY`, or `--option substituters` is injected.
 
-Fallback: `-e hm_build_network=exitnode` sets a temporary nixos-vps-dev exit
-node only around `nix build` and clears it in an `always` block. Tailnet SSH
-is unaffected (Tailscale routes `100.64.0.0/10` more specifically than the
-exit-node default route). The ACL must grant the PA's tailnet IP
-`100.72.194.36` `autogroup:internet`; see
-`infra/stacks/homelab/tailscale/tailnet/terranix.nix` and apply with
-`task tf:terranix-tailscale` + `task tf:plan` / `task tf:apply`.
-(`user@hostname` is not a valid ACL `src`; use the IP or a tag.) With the
-nftables firewall backend the exit node also needs forwarding from
-`tailscale0`: `modules/nixos/infra/tailscale-client.nix` adds
-`networking.firewall.extraForwardRules = ''iifname "tailscale0" accept''`
-when `exitNode` is enabled and the backend is nftables. The iptables backend
-does not filter FORWARD, so no extra rule is needed there.
+The first install is special: the generation that installs mihomo cannot use
+it yet. Bootstrap it manually from the control node with the agt proxy
+(`HTTP(S)_PROXY=http://100.66.22.92:7890`, `NO_PROXY` for tailnet/private
+ranges) and default substituters; after that, plain `task nix:deploy:hm`
+works. The agt tailnet ACL/firewall grant for the PA stays available for this
+manual fallback.
 
 ## Usage
 

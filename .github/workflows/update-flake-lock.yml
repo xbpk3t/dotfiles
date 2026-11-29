@@ -3,8 +3,8 @@ name: update-flake-lock
 on:
   workflow_dispatch:
   schedule:
-    # 每月 1 日 03:27 UTC 自动刷新一次；避开整点/半点减少撞车。
-    - cron: '27 3 1 * *'
+    # 每周六 03:27 UTC 自动刷新一次；避开整点/半点减少撞车。
+    - cron: '27 3 * * 6'
 
 concurrency:
   # 避免同一分支上的旧任务继续占用 runner。
@@ -35,7 +35,16 @@ jobs:
         # 只写 flake.lock、不 commit；交由下方 create-pull-request 统一提交并开【单个】PR。
         run: nix flake lock --recreate-lock-file
 
+      - name: Apply pre-commit autofixes
+        # lock 升级会连带 formatter/linter 版本变化（例如 nixfmt 改输出）。
+        # treefmt/statix 等自动修复必须随 PR 一起提交，否则即使是有效 lock，
+        # 也会因 pre-commit required check 变红而永远无法自动合并。
+        # 非自动修复类的失败留给 PR CI 门禁；这里吞掉退出码只为了让
+        # create-pull-request 能拿到（可能已修复的）工作区。
+        run: nix develop -c pre-commit run --all-files --show-diff-on-failure || true
+
       - name: Open single PR
+        id: cpr
         # token 用 PAT（UPDATE_FLAKE_LOCK_PAT）而非 GITHUB_TOKEN：
         #   - PR 以 PAT 属主身份开启 → 能正常触发 flake-check / pre-commit 的 pull_request CI；
         #   - 用 GITHUB_TOKEN 开的 PR 默认不会触发 CI（GitHub 防递归机制）。
@@ -46,11 +55,84 @@ jobs:
           token: ${{ secrets.UPDATE_FLAKE_LOCK_PAT }}
           branch: update_flake_lock_action
           delete-branch: true
-          commit-message: "flake.lock: Recreate (all inputs)"
+          commit-message: "flake.lock: Recreate all inputs (with pre-commit autofixes)"
           title: "flake.lock: Recreate all inputs"
           body: |
             Automated by `nix flake lock --recreate-lock-file`.
 
             - 全量刷新所有输入（含顶层 nixpkgs —— 它在本仓对 `--update-input` 失效，recreate 是唯一可靠路径）
-            - 节奏：每月 1 日自动触发，也可手动 workflow_dispatch
-            - 合并前请确认 CI 全绿；若某些输入升级导致问题，可关闭本 PR 或挑拣后手动合并
+            - lock 升级若连带 formatter/linter 版本变化，自动修复会一并提交
+            - 节奏：每周六自动触发，也可手动 workflow_dispatch
+            - flake-check 绿后自动 squash 合并；红 PR 每周自动重试，持续红会自动开 issue
+            - 若某些输入升级导致问题，可关闭本 PR 或挑拣后手动合并
+
+      - name: Enable auto-merge
+        # 前置：ruleset 的 required checks 必须包含 flake-check。
+        # 否则 auto-merge 会按 pre-commit/infra-gate 的绿灯合入一个 flake-check 红的 lock。
+        if: steps.cpr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ secrets.UPDATE_FLAKE_LOCK_PAT }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.cpr.outputs.pull-request-number }}
+        run: |
+          set -euo pipefail
+          if gh pr view "$PR_NUMBER" --json autoMergeRequest --jq '.autoMergeRequest != null' | grep -q true; then
+            echo "auto-merge already enabled on PR #$PR_NUMBER"
+          else
+            gh pr merge --auto --squash "$PR_NUMBER"
+          fi
+
+      - name: Escalate persistently stuck PR
+        # 绿 PR 由 auto-merge 处理；这里只升级"重试也修不好"的持续红：
+        # PR 开放超过 14 天仍未合并 → 创建/更新一个 flake-lock issue；PR 落地后自动关闭。
+        # 14 天 ≈ 两个每周重试周期，避免上游短暂漂移就打扰人。
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.UPDATE_FLAKE_LOCK_PAT }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh label create flake-lock --color FBCA04 --description "flake.lock 自动更新持续红" 2>/dev/null || true
+
+          pr_number="$(gh pr list --head update_flake_lock_action --state open --limit 1 --json number --jq '.[0].number // empty')"
+
+          # 没有 open 的 bot PR → 更新已落地（或本轮没有变化），关闭遗留 issue。
+          if [ -z "$pr_number" ]; then
+            gh issue list --label flake-lock --state open --limit 20 --json number --jq '.[].number' |
+              while read -r n; do
+                [ -n "$n" ] || continue
+                gh issue close "$n" --comment "flake.lock 更新已落地，自动关闭。"
+              done
+            exit 0
+          fi
+
+          created="$(gh pr view "$pr_number" --json createdAt --jq .createdAt)"
+          age_days=$(( ( $(date -u +%s) - $(date -u -d "$created" +%s) ) / 86400 ))
+          if [ "$age_days" -lt 14 ]; then
+            echo "PR #$pr_number is ${age_days}d old; not escalating"
+            exit 0
+          fi
+
+          checks="$(gh pr checks "$pr_number" --json name,state,link --jq '[.[] | select(.state != "SUCCESS" and .state != "SKIPPED" and .state != "NEUTRAL") | "- \(.name): \(.state) (\(.link))"] | join("\n")' || true)"
+          [ -n "$checks" ] || checks="- (无法获取 check 详情，见 PR #$pr_number)"
+
+          body=$(cat <<EOF
+          bot PR #$pr_number 已开放 ${age_days} 天仍未合并/未转绿。
+
+          未通过的 checks:
+          $checks
+
+          处理方式：修好 main（或等上游恢复）后，下一次每周六的定时运行会自动重试并合并；不需要手动关闭 PR。
+          EOF
+          )
+
+          issue_number="$(gh issue list --label flake-lock --state open --limit 1 --json number --jq '.[0].number // empty')"
+          if [ -n "$issue_number" ]; then
+            gh issue comment "$issue_number" --body "$body"
+          else
+            gh issue create \
+              --title "flake.lock update 持续红（PR #$pr_number，${age_days} 天）" \
+              --body "$body" \
+              --label flake-lock \
+              --assignee @me
+          fi
