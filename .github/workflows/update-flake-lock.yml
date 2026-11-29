@@ -7,10 +7,6 @@ on:
         description: "可选：空格分隔的 flake input 名称（留空 = 全量刷新）"
         required: false
         default: ""
-      escalate_days:
-        description: "持续红多少天后开 issue（默认 14；测试可传 0）"
-        required: false
-        default: "14"
   schedule:
     # 每周六 01:27 UTC 自动刷新一次（放在 daily deploy 02:17 之前）；
     # 避开整点/半点减少撞车。
@@ -78,7 +74,7 @@ jobs:
 
             - lock 升级若连带 formatter/linter 版本变化，pre-commit 自动修复会一并提交
             - 节奏：每周六 01:27 UTC 自动触发，也可手动 workflow_dispatch
-            - flake-check 绿后自动 squash 合并；红 PR 每周自动重试，持续红会自动开 issue
+            - flake-check 绿后自动 squash 合并；红 check 会立即开 issue，合并/转绿后自动关闭
             - 若某些输入升级导致问题，可关闭本 PR 或挑拣后手动合并
 
       - name: Enable auto-merge
@@ -97,51 +93,58 @@ jobs:
             gh pr merge --auto --squash "$PR_NUMBER"
           fi
 
-      - name: Escalate persistently stuck PR
-        # 绿 PR 由 auto-merge 处理；这里只升级"重试也修不好"的持续红：
-        # PR 开放超过 ESCALATE_DAYS（默认 14）仍未合并 → 创建/更新一个 flake-lock issue；
-        # PR 落地后自动关闭。14 天 ≈ 两个每周重试周期，避免上游短暂漂移就打扰人。
+      - name: Wait for PR checks
+        # 等 CI 出结果再决定是否开 issue；红 check 会立即返回，绿 check 等
+        # infra-gate 的 plan 跑完。超时（45 分钟）视为 pending，交给下一轮。
+        if: always() && steps.cpr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ secrets.UPDATE_FLAKE_LOCK_PAT }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.cpr.outputs.pull-request-number }}
+        run: timeout 2700 gh pr checks "$PR_NUMBER" --watch --fail-fast || true
+
+      - name: Alert on failed update checks
+        # 红 check 一旦出现就立即开/更新 issue（不再等 14 天）；
+        # 绿/无失败时关闭遗留 issue，交给 auto-merge 合并。
+        # 如果 Wait for PR checks 超时，checks 仍处于 pending，则按"无失败"处理，下一轮再抓。
         if: always()
         env:
           GH_TOKEN: ${{ secrets.UPDATE_FLAKE_LOCK_PAT }}
           GH_REPO: ${{ github.repository }}
-          ESCALATE_DAYS: ${{ inputs.escalate_days || '14' }}
         run: |
           set -euo pipefail
-          case "$ESCALATE_DAYS" in
-            ''|*[!0-9]*) echo "ESCALATE_DAYS must be an integer" >&2; exit 1 ;;
-          esac
-          gh label create flake-lock --color FBCA04 --description "flake.lock 自动更新持续红" 2>/dev/null || true
+          gh label create flake-lock --color FBCA04 --description "flake.lock 自动更新失败" 2>/dev/null || true
+
+          close_issues() {
+            gh issue list --label flake-lock --state open --limit 20 --json number --jq '.[].number' |
+              while read -r n; do
+                [ -n "$n" ] || continue
+                gh issue close "$n" --comment "flake.lock 更新已落地/已恢复，自动关闭。"
+              done
+          }
 
           pr_number="$(gh pr list --head update_flake_lock_action --state open --limit 1 --json number --jq '.[0].number // empty')"
 
           # 没有 open 的 bot PR → 更新已落地（或本轮没有变化），关闭遗留 issue。
           if [ -z "$pr_number" ]; then
-            gh issue list --label flake-lock --state open --limit 20 --json number --jq '.[].number' |
-              while read -r n; do
-                [ -n "$n" ] || continue
-                gh issue close "$n" --comment "flake.lock 更新已落地，自动关闭。"
-              done
+            close_issues
             exit 0
           fi
 
-          created="$(gh pr view "$pr_number" --json createdAt --jq .createdAt)"
-          age_days=$(( ( $(date -u +%s) - $(date -u -d "$created" +%s) ) / 86400 ))
-          if [ "$age_days" -lt "$ESCALATE_DAYS" ]; then
-            echo "PR #$pr_number is ${age_days}d old (< ${ESCALATE_DAYS}d); not escalating"
+          checks="$(gh pr checks "$pr_number" --json name,state,link --jq '[.[] | select(.state == "FAILURE" or .state == "CANCELLED" or .state == "ACTION_REQUIRED") | "- \(.name): \(.state) (\(.link))"] | join("\n")' || true)"
+
+          # checks 全绿/仍在 pending → 不告警；关闭上一轮遗留的 issue。
+          if [ -z "$checks" ]; then
+            close_issues
             exit 0
           fi
-
-          checks="$(gh pr checks "$pr_number" --json name,state,link --jq '[.[] | select(.state != "SUCCESS" and .state != "SKIPPED" and .state != "NEUTRAL") | "- \(.name): \(.state) (\(.link))"] | join("\n")' || true)"
-          [ -n "$checks" ] || checks="- (无法获取 check 详情，见 PR #$pr_number)"
 
           body=$(cat <<EOF
-          bot PR #$pr_number 已开放 ${age_days} 天仍未合并/未转绿。
+          bot PR #$pr_number 的 required checks 失败：
 
-          未通过的 checks:
           $checks
 
-          处理方式：修好 main（或等上游恢复）后，下一次每周六的定时运行会自动重试并合并；不需要手动关闭 PR。
+          处理方式：上游恢复/修好 main 后，下一次每周六的定时运行会自动重试并合并；不需要手动关闭 PR。
           EOF
           )
 
@@ -150,7 +153,7 @@ jobs:
             gh issue comment "$issue_number" --body "$body"
           else
             gh issue create \
-              --title "flake.lock update 持续红（PR #$pr_number，${age_days} 天）" \
+              --title "flake.lock update 失败（PR #$pr_number）" \
               --body "$body" \
               --label flake-lock \
               --assignee @me
