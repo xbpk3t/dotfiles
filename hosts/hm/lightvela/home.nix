@@ -38,6 +38,12 @@
   home = {
     username = "root";
 
+    # Claude Code 2.1.325 refuses bypassPermissions when getuid()==0 unless
+    # IS_SANDBOX=1. The PA is the vendor's systemd-nspawn sandbox and root is
+    # the only authorized account; declaring it here avoids a second HM user
+    # plus duplicate sops credentials just for the root check.
+    sessionVariables.IS_SANDBOX = "1";
+
     # nezha-agent 供 systemd system service 使用；其余 dev 工具走 modules。
     packages = with pkgs; [
       nezha-agent
