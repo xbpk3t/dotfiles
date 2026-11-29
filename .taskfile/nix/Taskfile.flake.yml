@@ -24,7 +24,7 @@ tasks:
       # 先把 nvfetcher 管的 pkgs source 一并刷新（version/src/hash 层），
       # 再更新 nix flake inputs，两者一起进同一次提交。
       - task: nix:nvf
-      - nix flake update # nix flake update --flake ./nix
+      - nix flake update
       - nix flake show
 
 
@@ -34,7 +34,7 @@ tasks:
     vars:
       INPUT: ''
     cmds:
-      - nix flake lock --update-input "{{.INPUT}}" ./nix
+      - nix flake update "{{.INPUT}}"
     requires:
       vars: [INPUT]
 
