@@ -6,9 +6,10 @@
 # persistent nix-portable store, so a local `nix build` + `activate` is simpler
 # and matches the target-builds-itself model used by the fleet.
 #
-# The temporary exit node is only for GitHub access during the build. It is
-# cleared in `always`; tailnet SSH is unaffected because Tailscale routes
-# 100.64.0.0/10 more specifically than the exit-node default route.
+# Build egress goes through the PA's own mihomo TUN (installed by the HM
+# generation): GitHub and cache.nixos.org match the Manual proxy rules, CN
+# mirrors go direct. The first install (before mihomo exists) is bootstrapped
+# manually through the agt proxy; see ansible/README.md.
 - name: hm PA local build + activate
   hosts: hm
   gather_facts: true
@@ -71,12 +72,6 @@
         - nix-store
         - nix-build
 
-    - name: Validate build network mode
-      ansible.builtin.assert:
-        that:
-          - hm_build_network in ['proxy', 'exitnode']
-        fail_msg: "hm_build_network must be proxy or exitnode"
-
     - name: Create source tarball on the control node
       ansible.builtin.command:
         cmd: >-
@@ -132,109 +127,26 @@
         name: user@0.service
         state: started
 
-    - name: Build HM via the dev exit node (fallback)
-      when: hm_build_network == "exitnode"
-      block:
-        - name: Set temporary exit node
-          ansible.builtin.command:
-            cmd: tailscale set --exit-node={{ hm_exit_node }}
-          changed_when: false
+    # nix-portable binds emptyroot as /; unsandboxed builds write $HOME
+    # (= /homeless-shelter) into that fake root, and Nix then refuses every
+    # later build. Clean both the fake root and the real-host path.
+    - name: Remove stale /homeless-shelter
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /root/.nix-portable/emptyroot/homeless-shelter
+        - /homeless-shelter
 
-        - name: Read tailscale prefs
-          ansible.builtin.command:
-            cmd: tailscale debug prefs
-          register: hm_prefs
-          changed_when: false
-
-        # RouteAll is the --accept-routes pref, NOT exit-node state. A working
-        # exit node sets ExitNodeID (the IP normally collapses into the ID).
-        - name: Require an active exit node
-          ansible.builtin.assert:
-            that:
-              - >-
-                ((hm_prefs.stdout | from_json).ExitNodeID | default('') | length > 0)
-                or ((hm_prefs.stdout | from_json).ExitNodeIP | default('') | length > 0)
-            fail_msg: >-
-              exit node is not active (ExitNodeID/ExitNodeIP empty). Apply the
-              Tailscale ACL grant for 100.72.194.36, or run with
-              -e hm_build_network=proxy.
-
-        # Linux tailscaled routes the exit node through table 52's default
-        # route, not the 0.0.0.0/1 pair used by some other clients.
-        - name: Check exit-node route
-          ansible.builtin.command:
-            cmd: ip route get 1.1.1.1
-          register: hm_routes
-          changed_when: false
-
-        - name: Require the exit-node default route
-          ansible.builtin.assert:
-            that:
-              - "'dev tailscale0' in hm_routes.stdout"
-            fail_msg: "1.1.1.1 is not routed via tailscale0 (exit node inactive)"
-
-        - name: Check GitHub via exit node
-          ansible.builtin.command:
-            cmd: curl -4 -fsI --max-time 20 https://github.com
-          changed_when: false
-
-        - name: Check cache.nixos.org through the exit node
-          ansible.builtin.command:
-            cmd: curl -fsI --max-time 10 https://cache.nixos.org
-          changed_when: false
-
-        - name: Build homeConfigurations.{{ inventory_hostname }} locally
-          ansible.builtin.command:
-            cmd: >-
-              /root/.local/bin/nix build --impure --no-link --print-out-paths
-              'path:{{ hm_remote_src }}#homeConfigurations.{{ inventory_hostname }}.activationPackage'
-          environment:
-            HOME: /root
-            PATH: "/root/.local/bin:{{ ansible_env.PATH }}"
-          register: hm_build
-      always:
-        - name: Clear temporary exit node
-          ansible.builtin.command:
-            cmd: tailscale set --exit-node=
-          changed_when: false
-          failed_when: false
-
-    - name: Build HM via the agt mihomo HTTP proxy (default)
-      when: hm_build_network == "proxy"
-      block:
-        - name: Check GitHub via the agt proxy
-          ansible.builtin.command:
-            cmd: curl -x {{ hm_proxy }} -4 -fsI --max-time 20 https://github.com
-          changed_when: false
-
-        - name: Check cache.nixos.org direct
-          ansible.builtin.command:
-            cmd: curl -fsI --max-time 10 https://cache.nixos.org
-          changed_when: false
-
-        - name: Check the USTC Nix mirror direct
-          ansible.builtin.command:
-            cmd: curl -fsI --max-time 10 https://mirrors.ustc.edu.cn/nix-channels/store/nix-cache-info
-          changed_when: false
-
-        - name: Build homeConfigurations.{{ inventory_hostname }} locally
-          ansible.builtin.command:
-            cmd: >-
-              /root/.local/bin/nix build --impure --no-link --print-out-paths
-              --option substituters {{ hm_substituters | quote }}
-              'path:{{ hm_remote_src }}#homeConfigurations.{{ inventory_hostname }}.activationPackage'
-          environment:
-            HOME: /root
-            PATH: "/root/.local/bin:{{ ansible_env.PATH }}"
-            HTTP_PROXY: "{{ hm_proxy }}"
-            HTTPS_PROXY: "{{ hm_proxy }}"
-            ALL_PROXY: "{{ hm_proxy }}"
-            http_proxy: "{{ hm_proxy }}"
-            https_proxy: "{{ hm_proxy }}"
-            all_proxy: "{{ hm_proxy }}"
-            NO_PROXY: "localhost,127.0.0.1,100.64.0.0/10,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,cache.nixos.org,mirrors.ustc.edu.cn"
-            no_proxy: "localhost,127.0.0.1,100.64.0.0/10,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,cache.nixos.org,mirrors.ustc.edu.cn"
-          register: hm_build
+    - name: Build homeConfigurations.{{ inventory_hostname }} locally
+      ansible.builtin.command:
+        cmd: >-
+          /root/.local/bin/nix build --impure --no-link --print-out-paths
+          'path:{{ hm_remote_src }}#homeConfigurations.{{ inventory_hostname }}.activationPackage'
+      environment:
+        HOME: /root
+        PATH: "/root/.local/bin:{{ ansible_env.PATH }}"
+      register: hm_build
 
     - name: Record the HM generation
       ansible.builtin.copy:

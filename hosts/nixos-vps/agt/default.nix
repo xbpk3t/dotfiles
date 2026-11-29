@@ -70,8 +70,8 @@ in
     infra.nezha.agent.uuid = "5b8a9ab4-6ed8-4e5d-9c45-03425b6b4644";
   };
 
-  # hm PA 的本地 build 默认经 agt mihomo 代理拉 GitHub
-  # （hosts/_base/hm/ansible/group_vars/hm.yml 的 hm_build_network=proxy）。
+  # hm PA 的首次 bootstrap / 手动兜底经 agt mihomo 代理拉 GitHub
+  # （playbook 本身已走 PA 自己的 mihomo TUN，不再默认用这条路径）。
   # mihomo 已 allow-lan + bind "*"，但防火墙只信任 Meta/lo；不放行
   # tailscale0 会让 PA → agt:7890 的 SYN 被丢弃。
   #

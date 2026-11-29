@@ -87,14 +87,10 @@ from `deployRoutes` (`host`/`sshUser` from `meta.nix`); the static
 override (`INVENTORY=...`).
 
 It builds `homeConfigurations.<node>` on the PA with nix-portable, then
-activates. Default network: GitHub via the agt mihomo proxy, Nix nars from
-the USTC mirror direct; no dev-built 778MB closure transfer. The
-`exitnode` fallback sets a temporary `nixos-vps-dev` exit node only around
-`nix build` and clears it in an `always` block; it requires the tailnet ACL
-grant for the PA's IP `100.72.194.36` `autogroup:internet` and, when the
-firewall backend is nftables, a forward rule for `tailscale0` on the
-exit-node host (handled by `modules/nixos/infra/tailscale-client.nix`; the
-iptables backend forwards by default).
+activates. Build egress goes through the PA's own mihomo TUN (GitHub and
+`cache.nixos.org` via the Manual proxy rules, CN mirrors direct); no
+dev-built 778MB closure transfer. The one-time bootstrap before mihomo
+existed ran manually through the agt proxy.
 `herdr-core` remains on its separate good-closure path.
 `task nix:hm:restore` is the platform-reset recovery.
 

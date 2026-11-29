@@ -4,6 +4,12 @@
   lib,
   mylib,
   selfProviderTemplateName ? "mihomo-self-provider.yaml",
+  # NixOS/sm 的 sops-nix 渲染在 /run/secrets/rendered；HM 渲染在
+  # ~/.config/sops-nix/secrets/rendered，由调用方显式传入。
+  selfProviderPath ? "/run/secrets/rendered/${selfProviderTemplateName}",
+  # 系统 DNS 不经过 TUN 时（如 PA 的 resolv.conf 归 Tailscale MagicDNS 管），
+  # 用 SNI 嗅探补回域名，避免把被污染的 IP 原样交给代理。
+  sniffer ? false,
   tunExcludeUids ? [ ],
   extraRules ? [ ],
   ...
@@ -152,7 +158,7 @@ let
     proxy-providers = {
       self = {
         type = "file";
-        path = "/run/secrets/rendered/${selfProviderTemplateName}";
+        path = selfProviderPath;
         health-check = {
           enable = true;
           url = "https://cp.cloudflare.com/generate_204";
@@ -264,6 +270,28 @@ let
       # 兜底
       "MATCH,Manual"
     ];
+  }
+  // lib.optionalAttrs sniffer {
+    sniffer = {
+      enable = true;
+      force-dns-mapping = true;
+      parse-pure-ip = true;
+      override-destination = true;
+      sniff = {
+        HTTP.ports = [
+          80
+          "8080-8880"
+        ];
+        TLS.ports = [
+          443
+          8443
+        ];
+        QUIC.ports = [
+          443
+          8443
+        ];
+      };
+    };
   };
 
   # 纯 eval：不触发任何 derivation build。mihomo 接受 JSON 作为 YAML 配置。

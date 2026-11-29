@@ -59,6 +59,12 @@ Mac/phone.
 - **Nezha agent is active** (`nezha-agent.service`) and connected to the hub
   `100.101.189.7:8008` (ESTAB on tailnet). It reads the sops-rendered
   `/root/.config/nezha/config.json`.
+- **mihomo TUN client is active** (`mihomo.service`, HM user unit, verified
+  2026-11-27): `Meta` tun up, table 2022 default via `198.18.0.2`. With no
+  proxy env, `github.com`/`google.com`/`cache.nixos.org` return 200 and the
+  egress IP is the LA self node `192.129.183.26`; CN destinations stay direct.
+  The first install was bootstrapped manually through the agt proxy — the
+  generation that installs mihomo cannot use it yet.
 - `.bashrc`/`.profile` were moved to `*.pre-hm-20261118` before the first HM
   activation; HM now owns them.
 - herdr-app now lists the machine as:
@@ -105,18 +111,13 @@ task nix:hm:apply
 `hosts/_base/hm/ansible/bootstrap.yml` tars the dotfiles tree, copies it to
 `/root/hm-build` on the PA, and builds
 `homeConfigurations.hm-lightvela.activationPackage` with the PA's
-nix-portable. Default network: GitHub via the agt mihomo proxy, all Nix nars
-from the USTC mirror / `cache.nixos.org` direct (`NO_PROXY`), measured at
-~18MB/s from the PA.
+nix-portable. Build egress goes through the PA's own mihomo TUN
+(`home/hm/mihomo.nix`): GitHub and `cache.nixos.org` match the Manual proxy
+rules; CN destinations go direct. No proxy env or mirror override is
+injected.
 
-Fallback: `-e hm_build_network=exitnode` uses a temporary `nixos-vps-dev`
-exit node around `nix build` (all external traffic, including
-`cache.nixos.org`, then goes through the exit node). It requires the tailnet
-ACL grant for the PA's IP `100.72.194.36` `autogroup:internet`; with the
-nftables firewall backend it also needs a forward rule for `tailscale0` on
-the exit-node host, otherwise forwarded traffic is dropped by `nixos-fw`
-(the iptables backend forwards by default). Tailnet SSH is unaffected by
-either path.
+The one-time bootstrap before mihomo existed ran manually through the agt
+proxy (`http://100.66.22.92:7890`); it is not part of the playbook anymore.
 
 herdr-core is intentionally not rebuilt here; it stays on the existing good
 closure/wrapper path.

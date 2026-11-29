@@ -11,6 +11,9 @@
     (mylib.relativeToRoot "secrets/default.nix")
   ]
   ++ map mylib.relativeToRoot [
+    # 透明出网：mihomo TUN（HM user service，复用 lib/mihomo/client-config.nix）。
+    "home/hm/mihomo.nix"
+
     # dev 环境：与 macos-ws / vps-dev 同一套 home/base 开关，节点显式 import。
     "home/base/devops/direnv.nix"
     "home/base/devops/helix.nix"
