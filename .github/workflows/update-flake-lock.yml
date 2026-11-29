@@ -2,9 +2,19 @@ name: update-flake-lock
 
 on:
   workflow_dispatch:
+    inputs:
+      inputs:
+        description: "可选：空格分隔的 flake input 名称（留空 = 全量刷新）"
+        required: false
+        default: ""
+      escalate_days:
+        description: "持续红多少天后开 issue（默认 14；测试可传 0）"
+        required: false
+        default: "14"
   schedule:
-    # 每周六 03:27 UTC 自动刷新一次；避开整点/半点减少撞车。
-    - cron: '27 3 * * 6'
+    # 每周六 01:27 UTC 自动刷新一次（放在 daily deploy 02:17 之前）；
+    # 避开整点/半点减少撞车。
+    - cron: '27 1 * * 6'
 
 concurrency:
   # 避免同一分支上的旧任务继续占用 runner。
@@ -27,13 +37,19 @@ jobs:
         # 需要 flake 支持的 Nix。与 flake-check / pre-commit 一致，复用 nix-installer-action@v19。
         uses: DeterminateSystems/nix-installer-action@v19
 
-      - name: Recreate flake.lock (全部输入)
-        # --recreate-lock-file：丢弃旧锁、按 flake.nix 重新解析全部输入。
-        # 为什么用 recreate 而不是 --update-input：
-        #   顶层 nixpkgs 在本仓对 `--update-input nixpkgs` 结构性失效（预存问题），
-        #   recreate 是唯一可靠刷新它的路径；顺带把其它输入也统一刷新。
+      - name: Update flake.lock (nix flake update)
+        # 无参数 = 刷新全部输入；带参数 = 只刷新指定 input（workflow_dispatch 的 inputs）。
         # 只写 flake.lock、不 commit；交由下方 create-pull-request 统一提交并开【单个】PR。
-        run: nix flake lock --recreate-lock-file
+        env:
+          FLAKE_INPUTS: ${{ inputs.inputs }}
+        run: |
+          set -euo pipefail
+          if [ -n "$FLAKE_INPUTS" ]; then
+            read -r -a selected <<< "$FLAKE_INPUTS"
+            nix flake update "${selected[@]}"
+          else
+            nix flake update
+          fi
 
       - name: Apply pre-commit autofixes
         # lock 升级会连带 formatter/linter 版本变化（例如 nixfmt 改输出）。
@@ -49,20 +65,19 @@ jobs:
         #   - PR 以 PAT 属主身份开启 → 能正常触发 flake-check / pre-commit 的 pull_request CI；
         #   - 用 GITHUB_TOKEN 开的 PR 默认不会触发 CI（GitHub 防递归机制）。
         # PAT 最低权限：fine-grained 限 xbpk3t/dotfiles 的 Contents R/W + Pull requests R/W。
-        # 若 recreate 无任何变化（所有输入已最新），create-pull-request 不会开 PR，属正常。
+        # 若 update 无任何变化（所有输入已最新），create-pull-request 不会开 PR，属正常。
         uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ secrets.UPDATE_FLAKE_LOCK_PAT }}
           branch: update_flake_lock_action
           delete-branch: true
-          commit-message: "flake.lock: Recreate all inputs (with pre-commit autofixes)"
-          title: "flake.lock: Recreate all inputs"
+          commit-message: "flake.lock: Update inputs (with pre-commit autofixes)"
+          title: "flake.lock: Update inputs"
           body: |
-            Automated by `nix flake lock --recreate-lock-file`.
+            Automated by `nix flake update`（默认全量；workflow_dispatch 可传 `inputs` 做局部刷新）。
 
-            - 全量刷新所有输入（含顶层 nixpkgs —— 它在本仓对 `--update-input` 失效，recreate 是唯一可靠路径）
-            - lock 升级若连带 formatter/linter 版本变化，自动修复会一并提交
-            - 节奏：每周六自动触发，也可手动 workflow_dispatch
+            - lock 升级若连带 formatter/linter 版本变化，pre-commit 自动修复会一并提交
+            - 节奏：每周六 01:27 UTC 自动触发，也可手动 workflow_dispatch
             - flake-check 绿后自动 squash 合并；红 PR 每周自动重试，持续红会自动开 issue
             - 若某些输入升级导致问题，可关闭本 PR 或挑拣后手动合并
 
@@ -84,14 +99,18 @@ jobs:
 
       - name: Escalate persistently stuck PR
         # 绿 PR 由 auto-merge 处理；这里只升级"重试也修不好"的持续红：
-        # PR 开放超过 14 天仍未合并 → 创建/更新一个 flake-lock issue；PR 落地后自动关闭。
-        # 14 天 ≈ 两个每周重试周期，避免上游短暂漂移就打扰人。
+        # PR 开放超过 ESCALATE_DAYS（默认 14）仍未合并 → 创建/更新一个 flake-lock issue；
+        # PR 落地后自动关闭。14 天 ≈ 两个每周重试周期，避免上游短暂漂移就打扰人。
         if: always()
         env:
           GH_TOKEN: ${{ secrets.UPDATE_FLAKE_LOCK_PAT }}
           GH_REPO: ${{ github.repository }}
+          ESCALATE_DAYS: ${{ inputs.escalate_days || '14' }}
         run: |
           set -euo pipefail
+          case "$ESCALATE_DAYS" in
+            ''|*[!0-9]*) echo "ESCALATE_DAYS must be an integer" >&2; exit 1 ;;
+          esac
           gh label create flake-lock --color FBCA04 --description "flake.lock 自动更新持续红" 2>/dev/null || true
 
           pr_number="$(gh pr list --head update_flake_lock_action --state open --limit 1 --json number --jq '.[0].number // empty')"
@@ -108,8 +127,8 @@ jobs:
 
           created="$(gh pr view "$pr_number" --json createdAt --jq .createdAt)"
           age_days=$(( ( $(date -u +%s) - $(date -u -d "$created" +%s) ) / 86400 ))
-          if [ "$age_days" -lt 14 ]; then
-            echo "PR #$pr_number is ${age_days}d old; not escalating"
+          if [ "$age_days" -lt "$ESCALATE_DAYS" ]; then
+            echo "PR #$pr_number is ${age_days}d old (< ${ESCALATE_DAYS}d); not escalating"
             exit 0
           fi
 

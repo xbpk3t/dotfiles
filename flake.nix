@@ -12,8 +12,8 @@ rec {
     nixpkgs-darwin.url = "github:nixos/nixpkgs/nixpkgs-unstable";
     # nixpkgs：声明与真实解析对齐。Nix 在本 flake 图里对顶层 nixpkgs 实际解析为 nixos-unstable
     # （lock 的 original.ref 即如此），保持声明一致避免 flake.nix 与 flake.lock 的 ref 漂移。
-    # 注意：`nix flake lock --update-input nixpkgs` 对顶层 nixpkgs 结构性失效（本仓预存问题），
-    # 需要刷新时手动 `nix flake lock --recreate-lock-file`。
+    # 刷新用 `nix flake update`（全量）或 `nix flake update <input>`（局部）；
+    # 本仓顶层 nixpkgs 可正常按 input 刷新，无需 recreate。
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
     nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-26.05";
 
