@@ -101,7 +101,20 @@ jobs:
           GH_TOKEN: ${{ secrets.UPDATE_FLAKE_LOCK_PAT }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ steps.cpr.outputs.pull-request-number }}
-        run: timeout 2700 gh pr checks "$PR_NUMBER" --watch --fail-fast || true
+        run: |
+          set -euo pipefail
+          # PR 刚被 force-push 后 check suite 可能还没注册；先等 check 出现，
+          # 再 watch，否则 gh 会直接以 "no checks reported" 退出。
+          deadline=$((SECONDS + 300))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            count="$(gh pr checks "$PR_NUMBER" --json name --jq 'length' 2>/dev/null || true)"
+            if [ -n "$count" ] && [ "$count" -gt 0 ]; then
+              timeout 2700 gh pr checks "$PR_NUMBER" --watch --fail-fast || true
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "no checks appeared within 5 minutes; leave to next run"
 
       - name: Alert on failed update checks
         # 红 check 一旦出现就立即开/更新 issue（不再等 14 天）；
