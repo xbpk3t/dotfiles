@@ -338,15 +338,12 @@ let
     # auto 只接受 boolean；默认 false，避免新节点“新增即可自动上线”。
     "test-deploy-auto-bool" = every (node: builtins.isBool ((node.deploy or { }).auto or false));
 
-    # 自动部署只允许 deploy-rs，且不得覆盖 darwin。
+    # 自动部署只允许 deploy-rs。
     # home 不可能是 deploy-rs（test-home-not-deploy-rs），所以不需要单独的 home 断言。
     # sm 允许 auto：deploy.nu auto 在 deploy-rs 后复用了 main sm 的 shell/reload 后处理。
-    # darwin 需要用户会话，默认排除。
+    # darwin 是否参与 auto 由 host 显式 opt-in（auto 默认 false），不在仓库层统一排除。
     "test-deploy-auto-deploy-rs" = every (
       node: !((node.deploy or { }).auto or false) || node.deployDriver == "deploy-rs"
-    );
-    "test-deploy-auto-not-darwin" = every (
-      node: !((node.deploy or { }).auto or false) || node.kind != "darwin"
     );
 
     # SSH 登录用户只由 ssh.user 决定；deploy.sshUser 不是有效契约。
