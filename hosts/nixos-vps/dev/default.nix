@@ -11,6 +11,10 @@
   ];
 
   modules = {
+    # TODO(volces): AxonHub 容器 → agt mihomo（volces 渠道专用代理）；
+    # 渠道停用后删除本行（清理点：rg 'TODO\(volces\)' 一次查全 dev/agt/terranix）。
+    kernel.vm.forwardFilter.extraAllowedDestinations = [ "100.66.22.92/32" ];
+
     networking.tailscale = {
       # dev 是唯一 exit node；DERP 只保留 agt（见 terranix.nix 的 derpMap）。
       exitNode = true;
