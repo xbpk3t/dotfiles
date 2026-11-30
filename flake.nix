@@ -148,7 +148,7 @@ rec {
                 gpt = "gpt-6-astra";
               };
 
-              # LLM gateway origin：claude/codex/opencode/dsh/cloudcli/ocr 共用。
+              # LLM gateway origin：claude/codex/opencode/dsh/ocr 共用。
               # 存裸 origin（anthropic 协议直接用）；OpenAI 兼容路径由各端自行拼 /v1。
               # 服务别名（DNS-only A 指向 agt relay）；agt 负责 TLS + kernel-TCP relay。
               # 注意：dev 本地 client 也会绕 agt 一次；后续可按 host 覆盖。

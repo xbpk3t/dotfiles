@@ -180,16 +180,6 @@ let
       dst = [ "agt" ];
       ip = [ "7890" ];
     }
-    # agt 上只绑 tailnet IP 的个人服务：CloudCLI UI（3001）+ x11vnc（5900）。
-    # 旧 *→* 允许 Mac/手机直接访问；最小权限下只开 ws → agt 的这两个端口。
-    {
-      src = [ "tag:ws" ];
-      dst = [ "agt" ];
-      ip = [
-        "3001"
-        "5900"
-      ];
-    }
     # NOTE(2026-11-21): 维护通道，不是最终信任模型。
     # agt 是公网 VPS；这里只允许 agt → macos-ws:22，用于从 agt 部署/维护 Mac。
     # 等有固定的、可信的开发机后删除这条 grant，恢复 vps↛ws。
@@ -286,14 +276,6 @@ let
         # 回归：hm PA 的默认 build 路径依赖 agt mihomo 代理（7890）。
         src = "hermes-wb";
         accept = [ "agt:7890" ];
-      }
-      {
-        # 回归：agt 上只绑 tailnet IP 的个人服务（CloudCLI / x11vnc）。
-        src = "tag:ws";
-        accept = [
-          "agt:3001"
-          "agt:5900"
-        ];
       }
     ];
   };
