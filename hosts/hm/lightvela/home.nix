@@ -33,11 +33,9 @@
   ];
 
   # 厂商 PA 当前授权的是 root（hermes-workbench-client）；不建 luck。
-  # homeDirectory/stateVersion 由 home/core/init.nix 从 username / meta 派生。
-  # 如果改用 desk 登录，把 username 改成 "desk"。
+  # home.username 由 home/hm/default.nix 从 meta.nix 的 ssh.user 派生；
+  # homeDirectory/stateVersion 由 home/core/init.nix 派生。
   home = {
-    username = "root";
-
     # Claude Code 2.1.325 refuses bypassPermissions when getuid()==0 unless
     # IS_SANDBOX=1. The PA is the vendor's systemd-nspawn sandbox and root is
     # the only authorized account; declaring it here avoids a second HM user
@@ -51,7 +49,8 @@
   };
 
   # Single fleet secret file; the PA uses the fleet master key.
-  sops.age.keyFile = lib.mkForce "/root/.config/sops/age/keys.txt";
+  # Derive from homeDirectory so a non-root platform user only changes meta.nix.
+  sops.age.keyFile = lib.mkForce "${config.home.homeDirectory}/.config/sops/age/keys.txt";
 
   # `ff` 系统信息入口；其他 host 走 modules.devops.fetch，hm 轨也补上。
   modules = {

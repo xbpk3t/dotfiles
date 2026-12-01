@@ -52,12 +52,13 @@ in
         config.sops.templates."mihomo-client.yaml".path
       }";
       Environment = [
-        "HOME=/root"
+        "HOME=${config.home.homeDirectory}"
         # mihomo 的 "home directory" 是 -d 指定的 dataDir，不是 $HOME；它的
         # SAFE_PATHS 检查也不解符号链接，所以要显式放行 sops 渲染目录本身。
+        # %t 是 systemd user unit 的 runtime dir（/run/user/<uid>），避免 uid 硬编码。
         "SAFE_PATHS=${pkgs.zashboard}:${dataDir}:${
           builtins.dirOf (toString config.sops.templates."mihomo-self-provider.yaml".path)
-        }:/run/user/0/secrets.d"
+        }:%t/secrets.d"
       ];
       Restart = "on-failure";
       RestartSec = "5";

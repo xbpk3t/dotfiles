@@ -12,7 +12,7 @@ let
   # 本机不在 tailnet 时没有可用寻址，不生成节点条目（只保留 github）。
   selfOnTailnet = hostMeta ? tailscale && hostMeta.tailscale ? ip;
 
-  # fleet SSH 统一策略：Host 键 = 节点名，地址 = 节点 tailnet IP。
+  # fleet SSH 统一策略：Host 键 = 节点名，地址 = ssh.host / tailnet hostname / IP。
   # 登录用户默认取全局身份；平台托管节点可用 meta.nix 的 ssh.user 覆盖。
   # 加机器只在 hosts/<group>/<node>/meta.nix 补 tailscale.ip，这里零改动。
   tailnetNodes = mylib.fleet.tailnetNodes;
@@ -30,7 +30,10 @@ let
   mkHost =
     node:
     {
-      hostname = node.tailscale.ip;
+      # Prefer an explicit SSH target, then the tailnet hostname (MagicDNS),
+      # then the stable tailnet IP. PA identity/IP can change after a platform
+      # reset; hostname-based config survives that without a fleet-wide edit.
+      hostname = node.ssh.host or node.tailscale.hostname or node.tailscale.ip;
       # meta.nix 的 ssh.user 优先；平台托管的 hm 节点登录用户不是全局 luck。
       user = node.ssh.user or globals.identity.user.username;
     }
