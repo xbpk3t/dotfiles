@@ -14,7 +14,6 @@ hm_install_pam: true
 
 hm_set_shell: true
 hm_herdr_links: true
-hm_nezha_system: false
 
 # Fleet public keys to merge into ~/.ssh/authorized_keys. The platform key is
 # preserved by exclusive:false. bootstrap.sh --ssh-key remains the first-contact

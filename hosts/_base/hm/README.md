@@ -24,9 +24,9 @@ platform package/daemon management into Nix.
 * **user manager/linger** is a system-level prerequisite for sops/mihomo/atuin/
   nezha user services. Ansible ensures it; `libpam-systemd` apt is best-effort
   and never aborts.
-* **nezha** defaults to a HM user unit. `hosts/_base/hm/nezha-agent.service` is
-  an optional system-unit fallback (`hm_nezha_system=1`) for platforms without
-  a user manager.
+* **nezha** is a HM user unit (`home/hm/nezha.nix`); there is no system-unit
+  fallback. sops/mihomo/atuin already require the user manager, so a system
+  unit would not add a usable path.
 * **root-only for now**: the playbook targets Linux + systemd + persistent home
   + root. Non-root/sudo is not implemented; do not assume it works.
 * **fleet master age key** lives under the platform user's home and can decrypt
@@ -58,7 +58,9 @@ task nix:hm:restore NODES=<node>   # platform reset recovery
 ```
 
 `bootstrap.sh` is first-contact only (nix-portable + herdr package/wrappers +
-optional first SSH key). `restore.sh` is the emergency fallback when
-SSH/Python is unavailable; the Ansible playbook is the primary path.
+optional first SSH key). Platform-reset recovery is the same Ansible playbook
+with `--tags restore`; there is no separate restore shell. If SSH/Python is
+broken, run `bootstrap.sh` manually and then the playbook once connectivity is
+back.
 
 See `ansible/README.md` for tags, variables, and the exact task split.

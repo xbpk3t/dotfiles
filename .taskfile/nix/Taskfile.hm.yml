@@ -35,7 +35,7 @@ tasks:
           --extra-args "{{.CLI_ARGS}}" {{if .DRY_RUN}}--dry-run{{end}}
 
   restore:
-    desc: "hm PA 平台 reset 后恢复（restore.sh）"
+    desc: "hm PA 平台 reset 后恢复（Ansible --tags restore）"
     summary: |
       task nix:hm:restore [NODES=<node>] [-- <ansible args>]
     cmds:

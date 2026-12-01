@@ -39,7 +39,6 @@ home/hm/
 hosts/_base/hm/
   README.md       # Nix/Ansible/platform boundary + onboarding checklist
   bootstrap.sh    # first-contact nix-portable/herdr-core installer
-  restore.sh      # emergency fallback when Ansible cannot run
   ansible/        # parameterized playbook + group_vars/host_vars
 ```
 
@@ -76,8 +75,8 @@ dev-built 778MB closure transfer. The one-time bootstrap before mihomo
 existed ran manually through the agt proxy.
 
 `herdr-core` package/wrappers remain on the bootstrap path; HM owns the config
-file only. `nezha` defaults to a HM user unit; the system unit is an optional
-fallback (`hm_nezha_system=1`).
+file only. `nezha` is a HM user unit; there is no system-unit fallback.
+Platform-reset recovery is `task nix:hm:restore` (Ansible `--tags restore`).
 
 See `hosts/_base/hm/README.md` for the boundary and exceptions.
 

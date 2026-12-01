@@ -27,10 +27,6 @@ hm_set_shell: true
 hm_herdr_links: true
 hm_authorized_keys: []
 
-# The default Nezha implementation is the HM user unit (home/hm/nezha.nix).
-# Set to true only when the platform cannot run systemd --user / linger.
-hm_nezha_system: false
-
 # Build egress comes from the PA's own mihomo TUN: no proxy env, no mirror
 # override. The one-time bootstrap before mihomo existed used the agt proxy
 # manually; see README.md.

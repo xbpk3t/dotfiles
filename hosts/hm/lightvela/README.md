@@ -27,7 +27,7 @@ it is only partially restored:
 - `/nix` is missing; HM/user unit targets under `/nix/store` are unavailable.
 - `user@0` is active but `Linger=no`; `atuin/mihomo/sops-nix` user unit files
   are `bad` until `/nix` is restored.
-- `nezha-agent.service` is absent (the HM user unit is the new default).
+- The **system** `nezha-agent.service` is absent; the HM user unit is the default.
 - `/run/user/0/secrets.d` is missing; `/root/.config/sops/age/keys.txt` (fleet
   master key) is present.
 - `hermes-software-restore.service` is failed/degraded; apt may still be
@@ -52,9 +52,8 @@ Per-node facts:
 - `hosts/_base/hm/ansible/host_vars/hm-lightvela.yml`: user/home/uid,
   `hm_authorized_keys`, system flags.
 
-The default Nezha path is the HM user unit (`home/hm/nezha.nix`). The system
-unit (`hosts/_base/hm/nezha-agent.service`) is an optional fallback via
-`hm_nezha_system=1`; it is root-only.
+Nezha is the HM user unit (`home/hm/nezha.nix`); there is no system-unit
+fallback.
 
 herdr-core package/wrappers remain on `bootstrap.sh` (B exception). HM owns
 only `~/.config/herdr-core/config.toml`; if HM installed the package,
@@ -69,7 +68,8 @@ task nix:hm:restore NODES=hm-lightvela
 ```
 
 The playbook tags are documented in `hosts/_base/hm/ansible/README.md`.
-`restore.sh` is the emergency fallback when SSH/Python is unavailable.
+Platform-reset recovery is `task nix:hm:restore` (Ansible `--tags restore`);
+if SSH/Python is unavailable, run `bootstrap.sh` manually and retry.
 
 ## Security notes
 

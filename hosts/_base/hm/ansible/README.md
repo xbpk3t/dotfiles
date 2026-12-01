@@ -59,9 +59,9 @@ The build source is the current dotfiles tree (`hm_source` in
 | `authorized-keys` | merge `hm_authorized_keys` (platform key preserved) |
 | `build` | tar/unpack/nix build |
 | `activate` | record generation, HM activate |
-| `system-extras` | shell, `/usr/local/bin` herdr links, optional Nezha system unit |
-| `verify` | hc/herdr-core, user manager, Nezha user/system unit, secret render |
-| `restore` | recovery play (`--tags restore`) |
+| `system-extras` | shell, `/usr/local/bin` herdr links |
+| `verify` | hc/herdr-core, user manager, Nezha user unit, secret render |
+| `restore` | same play with `--tags restore` (bootstrap + user-manager + keys + build/activate + verify) |
 
 ## Variables
 
@@ -76,8 +76,6 @@ Group defaults live in `group_vars/hm.yml`; per-node overrides in
   aborts.
 * `hm_set_shell` — change the platform user shell to zsh (system-level).
 * `hm_herdr_links` — link `hc`/`herdr-core` into `/usr/local/bin`.
-* `hm_nezha_system` — install the system-unit fallback instead of the default
-  HM user unit.
 * `hm_authorized_keys` — fleet public keys merged with `exclusive: false`; the
   platform key is preserved. `bootstrap.sh --ssh-key` remains first-contact.
 
@@ -88,11 +86,12 @@ task nix:hm:restore
 # or: ansible-playbook ... --tags restore
 ```
 
-This copies `restore.sh` + `nezha-agent.service` to
-`{{ hm_home }}/hm-bootstrap` and runs the restore script. The playbook is the
-primary path; `restore.sh` is the emergency fallback when SSH/Python is
-unavailable. The platform must have started the workbench first; `reboot` inside
-the systemd-nspawn container does not auto-start it.
+`--tags restore` runs the same playbook tasks: preflight, `/nix`/wrappers,
+user manager/linger, `authorized_keys`, build, activate, system extras, and
+verify. There is no separate restore shell. If SSH/Python is unavailable, run
+`bootstrap.sh` manually once connectivity is back, then this playbook. The
+platform must have started the workbench first; `reboot` inside the
+systemd-nspawn container does not auto-start it.
 
 ## Scope
 
@@ -101,7 +100,7 @@ the systemd-nspawn container does not auto-start it.
   Non-root/sudo is not implemented yet; do not assume it works.
 - `libpam-systemd`/`user@0` is the same hm-only system-level change as
   `bootstrap.sh --user-manager`.
-- Default Nezha path is the HM user unit (`home/hm/nezha.nix`); the system unit
-  is an optional fallback for platforms without a user manager.
+- Nezha is the HM user unit (`home/hm/nezha.nix`); there is no system-unit
+  fallback.
 - `herdr-core` package/config wrappers remain on the bootstrap path; this
   playbook does not rebuild herdr-core, and HM only owns its config file.
