@@ -8,9 +8,9 @@ on:
         required: false
         default: ""
   schedule:
-    # 每周六 01:27 UTC 自动刷新一次（放在 daily deploy 02:17 之前）；
-    # 避开整点/半点减少撞车。
-    - cron: '27 1 * * 6'
+    # 每周六 15:00 CST（07:00 UTC）自动刷新；daily deploy 在 16:17 CST 之后，
+    # 此时 mac 大概率在线。
+    - cron: '0 7 * * 6'
 
 concurrency:
   # 避免同一分支上的旧任务继续占用 runner。
@@ -73,7 +73,7 @@ jobs:
             Automated by `nix flake update`（默认全量；workflow_dispatch 可传 `inputs` 做局部刷新）。
 
             - lock 升级若连带 formatter/linter 版本变化，pre-commit 自动修复会一并提交
-            - 节奏：每周六 01:27 UTC 自动触发，也可手动 workflow_dispatch
+            - 节奏：每周六 15:00 CST（07:00 UTC）自动触发，也可手动 workflow_dispatch
             - flake-check 绿后自动 squash 合并；红 check 会立即开 issue，合并/转绿后自动关闭
             - 若某些输入升级导致问题，可关闭本 PR 或挑拣后手动合并
 

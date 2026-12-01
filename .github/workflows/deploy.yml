@@ -20,8 +20,9 @@ on:
     branches:
       - main
   schedule:
-    # 02:17 UTC = 10:17 CST。刻意避开整点，且放在你醒着的时间。
-    - cron: "17 2 * * *"
+    # 08:17 UTC = 16:17 CST。放在 mac 大概率在线的下午窗口（update 在 15:00 CST 先跑）；
+    # 刻意避开整点。
+    - cron: "17 8 * * *"
   workflow_dispatch:
     inputs:
       force:
