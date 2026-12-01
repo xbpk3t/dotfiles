@@ -152,7 +152,7 @@ tasks:
     desc: "部署 ansible-hm 轨（hm-only PA，支持多选）"
     summary: |
       task nix:deploy:hm                        # 交互多选
-      task nix:deploy:hm NODES=hm-lightvela     # 指定节点
+      task nix:deploy:hm NODES=<node>     # 指定节点
       task nix:deploy:hm NODES=a,b
 
       只列 .#deployRoutes 中 driver=ansible-hm 的节点。

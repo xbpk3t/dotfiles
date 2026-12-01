@@ -25,9 +25,12 @@ tasks:
 
   hm:
     desc: "快速验证 hm-only host 的 Home Manager 配置（仅评估，不 build）"
-    summary: "task -g hm HOST=hm-lightvela"
+    summary: "task -g hm HOST=<node>"
     vars:
-      HOST: '{{.HOST | default "hm-lightvela"}}'
+      HOST: '{{.HOST | default ""}}'
+    preconditions:
+      - sh: 'test -n "{{.HOST}}"'
+        msg: "HOST is required (e.g. task nix:test:hm HOST=hm-lightvela)"
     cmds:
       - nix eval --impure ".#homeConfigurations.{{.HOST}}.activationPackage.drvPath"
 

@@ -10,13 +10,9 @@ A node here:
 - produces only `homeConfigurations.<node>`;
 - produces no `nixosConfigurations`, no `systemConfigs`, and no
   `deploy.nodes`;
-- is activated with `home-manager switch --flake .#<node>` (or the shared
-  `hosts/_base/hm/bootstrap.sh` for a minimal `nix profile` flow).
-
-It is still a first-class `task nix:deploy:hm` target: the fleet registry
-derives `deploy.driver = "ansible-hm"` for every `kind = "home"` node, and
-the hm track routes it to the Ansible playbook below. `deploy.nodes` is
-not generated because the PA has no remote Nix daemon/store for deploy-rs.
+- is delivered by the `ansible-hm` track (`task nix:deploy:hm`): Nix builds
+  the home generation, Ansible performs the runtime bootstrap/activation on the
+  PA.
 
 Node naming follows the fleet path convention:
 
@@ -30,68 +26,60 @@ hosts/hm/<machine>  ->  hm-<machine>
 ```text
 hosts/hm/
   lightvela/
-    meta.nix      # kind = "home"; system; stateVersion; tailscale.ip
+    meta.nix      # kind = "home"; system; stateVersion; tailscale/ssh facts
     home.nix      # per-machine identity + imports home/hm
-    README.md     # machine-specific constraints
+    README.md     # machine-specific constraints/status
 
 home/hm/
-  default.nix     # shared, identity-agnostic HM profile (consumes a few
-                  # sops secrets; host imports secrets/hm-<node>.nix)
+  default.nix     # shared HM profile; per-node modules opt-in
+  herdr-core.nix  # config-only; package/wrappers stay on bootstrap
+  nezha.nix       # Nezha HM user unit
+  mihomo.nix      # mihomo HM user unit
 
 hosts/_base/hm/
-  bootstrap.sh    # user-level Nix/herdr-core installer (not a system bootstrap)
+  README.md       # Nix/Ansible/platform boundary + onboarding checklist
+  bootstrap.sh    # first-contact nix-portable/herdr-core installer
+  restore.sh      # emergency fallback when Ansible cannot run
+  ansible/        # parameterized playbook + group_vars/host_vars
 ```
 
 ## Adding a new hm node
 
 Create `hosts/hm/<name>/{meta.nix,home.nix,README.md}` with `kind = "home"`,
-`system`, `stateVersion`, `tailscale.ip`, and `ssh.user`. No Taskfile or
-Ansible inventory edit is needed:
+`system`, `stateVersion`, `tailscale.ip`, `ssh.user`. Then:
 
-- `lib/fleet` derives `deployDriver = "ansible-hm"` from `kind = "home"`;
-- the node appears in `task nix:deploy:hm` via `.#deployRoutes`;
-- the Ansible inventory is generated from the same route facts.
+- add a `topology.nix` `manualNodes` entry (the `missingNonNixos` assert
+  requires it);
+- add `hosts/_base/hm/ansible/host_vars/<name>.yml` for user/home/uid and
+  system flags;
+- if the node is on the tailnet, update terranix device tags/ACL and run
+  `task tf:terranix`;
+- import the needed `home/hm` modules/`secrets` in the node's `home.nix`.
 
-If the node needs a different mechanism, set `deploy.driver` explicitly in
-`meta.nix`; the current Taskfile handles `deploy-rs` and `ansible-hm`.
-
-## Prebuilt closures
-
-For a PA that cannot reach GitHub or receives a corrupt cache output, build the
-closure on `nixos-vps-dev`, relay it through `nixos-vps-agt`, and import it on
-the PA. The exact commands and the `/nix` symlink requirement are documented
-in `hosts/hm/lightvela/README.md` (Path 0).
-
-## User manager (hm-only)
-
-`hosts/_base/hm/bootstrap.sh --user-manager` installs `libpam-systemd`, creates
-`/run/user/<uid>`, enables linger, and starts `user@<uid>.service`. This makes
-`keeps_running_after_logout` true for herdr-app. It is intentionally **hm-only**
-(vendor PAs); do not apply it to NixOS or sm-vps hosts. It is a system-level
-change and can be removed by a platform image reset; re-run it after a reset.
+`lib/fleet` derives `deployDriver = "ansible-hm"` from `kind = "home"`; the
+node appears in `task nix:deploy:hm` via `.#deployRoutes`; the Ansible
+inventory is generated from the same route facts. This is not a zero-edit
+onboarding (topology/host_vars are part of it).
 
 ## Build / apply (hm-only)
 
-The default is a PA-local build via Ansible:
-
 ```bash
-task nix:hm:apply
+task nix:hm:apply NODES=<node>
+task nix:deploy:hm                 # multi-select
+task nix:hm:restore NODES=<node>   # platform-reset recovery
 ```
 
-`task nix:deploy:hm` is the hm track entry: it lists every
-`ansible-hm` node in `.#deployRoutes`, supports multi-select, and calls
-`task nix:hm:apply NODES=...`. Both commands generate the Ansible inventory
-from `deployRoutes` (`host`/`sshUser` from `meta.nix`); the static
-`hosts/_base/hm/ansible/inventory/hm.ini` is only an optional manual
-override (`INVENTORY=...`).
-
-It builds `homeConfigurations.<node>` on the PA with nix-portable, then
-activates. Build egress goes through the PA's own mihomo TUN (GitHub and
+The PA builds `homeConfigurations.<node>` with nix-portable, then activates.
+Build egress goes through the PA's own mihomo TUN (GitHub and
 `cache.nixos.org` via the Manual proxy rules, CN mirrors direct); no
 dev-built 778MB closure transfer. The one-time bootstrap before mihomo
 existed ran manually through the agt proxy.
-`herdr-core` remains on its separate good-closure path.
-`task nix:hm:restore` is the platform-reset recovery.
+
+`herdr-core` package/wrappers remain on the bootstrap path; HM owns the config
+file only. `nezha` defaults to a HM user unit; the system unit is an optional
+fallback (`hm_nezha_system=1`).
+
+See `hosts/_base/hm/README.md` for the boundary and exceptions.
 
 ## Why not `hosts/sm-vps/ansible`?
 
