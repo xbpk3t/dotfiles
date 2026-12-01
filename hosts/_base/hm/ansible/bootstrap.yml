@@ -157,6 +157,38 @@
       tags: [authorized-keys, restore]
 
     # ── build: target-side nix-portable build ───────────────────────────────
+    # A platform reset can leave an existing HM generation with mihomo but the
+    # user units stopped. Bring up sops/mihomo before the build so GitHub/
+    # nix-index-database downloads use the TUN instead of hanging on direct
+    # GitHub access. Best-effort: a fresh PA has no unit yet.
+    - name: Check existing mihomo user unit
+      ansible.builtin.stat:
+        path: "{{ hm_home }}/.config/systemd/user/mihomo.service"
+      register: hm_mihomo_unit
+      tags: [build, restore]
+
+    - name: Start existing proxy for build egress  # noqa: command-instead-of-module
+      ansible.builtin.command:
+        cmd: systemctl --user start sops-nix.service mihomo.service
+      environment:
+        XDG_RUNTIME_DIR: "{{ hm_runtime_dir }}"
+      when: hm_user_manager and hm_mihomo_unit.stat.exists
+      failed_when: false
+      changed_when: false
+      tags: [build, restore]
+
+    - name: Wait for mihomo TUN  # noqa: command-instead-of-module
+      ansible.builtin.command:
+        cmd: ip link show Meta
+      register: hm_mihomo_tun
+      until: hm_mihomo_tun.rc == 0
+      retries: 5
+      delay: 2
+      changed_when: false
+      failed_when: false
+      when: hm_user_manager and hm_mihomo_unit.stat.exists
+      tags: [build, restore]
+
     - name: Create source tarball on the control node  # noqa: command-instead-of-module
       ansible.builtin.command:
         cmd: >-
