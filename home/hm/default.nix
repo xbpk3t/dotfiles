@@ -12,6 +12,9 @@
     # wrappers in ~/.local/bin and break herdr-app's socket selection.
     (mylib.relativeToRoot "home/hm/herdr-core.nix")
 
+    # Nezha is a user service by default (system unit is an optional fallback).
+    (mylib.relativeToRoot "home/hm/nezha.nix")
+
     # home/core: curated for vendor PAs. No db/ms/cntr/taskfile; those are
     # either unconditional package sets or tied to the dotfiles path.
     (mylib.relativeToRoot "home/core/init.nix")

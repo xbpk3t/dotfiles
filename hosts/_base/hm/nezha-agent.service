@@ -1,3 +1,6 @@
+# Optional system-unit fallback. The default hm path is the Home Manager user
+# unit (home/hm/nezha.nix); install this only when the platform cannot run
+# systemd --user / linger (hm_nezha_system=1).
 [Unit]
 Description=Nezha Agent (hm workbench)
 After=network-online.target user@0.service

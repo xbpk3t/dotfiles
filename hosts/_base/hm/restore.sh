@@ -85,14 +85,17 @@ HOME=/root USER=root XDG_RUNTIME_DIR=/run/user/0 PATH=/root/.local/bin:$PATH \
 
 usermod -s /root/.nix-profile/bin/zsh root 2>/dev/null || warn "could not set root shell to zsh"
 
-# Nezha system unit. Keep a copy of nezha-agent.service next to this script.
-if [[ -f "$SCRIPT_DIR/nezha-agent.service" ]]; then
-  install -m 644 "$SCRIPT_DIR/nezha-agent.service" /etc/systemd/system/nezha-agent.service
-  systemctl daemon-reload
-  systemctl enable --now nezha-agent.service 2>/dev/null ||
-    warn "nezha-agent.service did not start yet; check its config"
-else
-  warn "nezha-agent.service not found next to restore.sh; skipping"
+# Nezha system unit is an optional fallback. The default is the HM user unit
+# (home/hm/nezha.nix); only install the system unit when HM_NEZHA_SYSTEM=1.
+if [[ "${HM_NEZHA_SYSTEM:-0}" == "1" ]]; then
+  if [[ -f "$SCRIPT_DIR/nezha-agent.service" ]]; then
+    install -m 644 "$SCRIPT_DIR/nezha-agent.service" /etc/systemd/system/nezha-agent.service
+    systemctl daemon-reload
+    systemctl enable --now nezha-agent.service 2>/dev/null ||
+      warn "nezha-agent.service did not start yet; check its config"
+  else
+    warn "nezha-agent.service not found next to restore.sh; skipping"
+  fi
 fi
 
 log "verification"

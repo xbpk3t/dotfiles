@@ -2,7 +2,6 @@
   config,
   lib,
   mylib,
-  pkgs,
   ...
 }:
 {
@@ -41,11 +40,6 @@
     # the only authorized account; declaring it here avoids a second HM user
     # plus duplicate sops credentials just for the root check.
     sessionVariables.IS_SANDBOX = "1";
-
-    # nezha-agent 供 systemd system service 使用；其余 dev 工具走 modules。
-    packages = with pkgs; [
-      nezha-agent
-    ];
   };
 
   # Single fleet secret file; the PA uses the fleet master key.
@@ -77,6 +71,11 @@
       ts.enable = true;
     };
 
+    hm.nezha = {
+      enable = true;
+      uuid = "42ff60cb-0845-4a85-bb67-509475d7e05f";
+    };
+
     AI = {
       apm.enable = true;
       ocr.enable = true;
@@ -88,23 +87,4 @@
       mcp.isDesktop = false;
     };
   };
-
-  # Nezha agent config (N1). The agent v1 reads JSON, not YAML. The secret is
-  # rendered by sops-nix; the system service waits for this file before starting.
-  #
-  # server 从 fleet registry 派生（hub 节点的 tailscale.ip:port），与 NixOS 侧
-  # modules/infra/nezha.nix 共用同一事实源；hub 换 IP/端口时这里不用手改。
-  sops.templates."nezha-config".content = builtins.toJSON {
-    server = mylib.fleet.nezha.server;
-    client_secret = config.sops.placeholder.NEZHA_AGENT_SK;
-    uuid = "42ff60cb-0845-4a85-bb67-509475d7e05f";
-    tls = false;
-    disable_command_execute = true;
-    disable_auto_update = true;
-    disable_force_update = true;
-  };
-
-  home.file.".config/nezha/config.json".source =
-    config.lib.file.mkOutOfStoreSymlink
-      config.sops.templates."nezha-config".path;
 }

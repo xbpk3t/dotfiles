@@ -12,6 +12,10 @@ hm_tar: /tmp/hm-build-source.tar.gz
 hm_remote_src: /root/hm-build
 hm_generation_file: /root/.hm-generation
 
+# The default Nezha implementation is the HM user unit (home/hm/nezha.nix).
+# Set to true only when the platform cannot run systemd --user / linger.
+hm_nezha_system: false
+
 # Build egress comes from the PA's own mihomo TUN: no proxy env, no mirror
 # override. The one-time bootstrap before mihomo existed used the agt proxy
 # manually; see README.md.
