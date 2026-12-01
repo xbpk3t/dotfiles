@@ -10,10 +10,8 @@
 let
   inherit (globals.networking) nameservers;
   linuxFonts = (import ../../../modules/fonts.nix { inherit pkgs; }).linux;
-  # PA 的 tailnet IP 来自 fleet registry（hosts/hm/lightvela/meta.nix）。
-  hmPaIp = mylib.fleet.nodes."hm-lightvela".tailscale.ip;
-  # TODO(volces): devIp 及下面两条 7890 放行只为 AxonHub 的 volces 渠道；
-  # 停用 volces 后，连同 tailnet ACL 里 dev → agt:7890 的 grant 一起删除。
+  # TODO(volces): devIp（Caddyfile）和 tailnet ACL 里 dev → agt:7890 的 grant
+  # 只为 AxonHub 的 volces 渠道；停用 volces 后一起删除。
   # dev 上的 AxonHub 需要访问只有国内可达的 volces ark 端点，复用 agt mihomo。
   # 注意：LUC-585 后 client 流量也经 agt relay，agt 上行同时承载 client↔dev
   # 与 dev→volces 两段；volces 请求会额外占用 agt 带宽。
@@ -70,25 +68,22 @@ in
     infra.nezha.agent.uuid = "5b8a9ab4-6ed8-4e5d-9c45-03425b6b4644";
   };
 
-  # hm PA 的首次 bootstrap / 手动兜底经 agt mihomo 代理拉 GitHub
-  # （playbook 本身已走 PA 自己的 mihomo TUN，不再默认用这条路径）。
+  # hm 机器的首次 bootstrap / 手动兜底经 agt mihomo 代理拉 GitHub
+  # （playbook 本身已走 hm 自己的 mihomo TUN，不再默认用这条路径）。
   # mihomo 已 allow-lan + bind "*"，但防火墙只信任 Meta/lo；不放行
-  # tailscale0 会让 PA → agt:7890 的 SYN 被丢弃。
+  # tailscale0 会让 hm → agt:7890 的 SYN 被丢弃。
   #
-  # 只放行 PA（hermes-wb，fleet 节点 hm-lightvela）和 dev（AxonHub 的
-  # volces 渠道）。不要用 interfaces.tailscale0.allowedTCPPorts：它会把
-  # 7890 开给整个 tailnet，而这个代理没有认证。Mac 需要 CloudCLI UI
-  # （3001），按源地址单独放行；5900/x11vnc 已随 B 方案移除。
-  # 注意：tailnet ACL 只管 tailnet 层，主机 nftables 仍需这条 accept。
+  # 7890 对 tailscale0 放行，源限制交给 tailnet ACL：
+  # tag:hm → agt:7890，dev → agt:7890。这里不再按 per-PA IP 做第二层过滤，
+  # 因此新增 hm 机器不需要改 agt 配置。该代理无认证，ACL 配错会扩大暴露面。
+  # Mac 需要 CloudCLI UI（3001），按源地址单独放行；5900/x11vnc 已随 B 方案移除。
   networking.firewall = {
     extraCommands = lib.mkIf (config.networking.firewall.backend == "iptables") ''
-      iptables -w -A nixos-fw -i tailscale0 -s ${hmPaIp} -p tcp --dport 7890 -j nixos-fw-accept
-      iptables -w -A nixos-fw -i tailscale0 -s ${devIp} -p tcp --dport 7890 -j nixos-fw-accept
+      iptables -w -A nixos-fw -i tailscale0 -p tcp --dport 7890 -j nixos-fw-accept
       iptables -w -A nixos-fw -i tailscale0 -s ${macIp} -p tcp --dport 3001 -j nixos-fw-accept
     '';
     extraInputRules = lib.mkIf (config.networking.firewall.backend == "nftables") ''
-      iifname "tailscale0" ip saddr ${hmPaIp} tcp dport 7890 accept
-      iifname "tailscale0" ip saddr ${devIp} tcp dport 7890 accept
+      iifname "tailscale0" tcp dport 7890 accept
       iifname "tailscale0" ip saddr ${macIp} tcp dport 3001 accept
     '';
     # 只开 tailscale0 的 80/443；公网 80/443 由默认 firewall 关闭。
