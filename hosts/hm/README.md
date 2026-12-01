@@ -40,7 +40,6 @@ home/hm/
 
 hosts/_base/hm/
   bootstrap.sh    # user-level Nix/herdr-core installer (not a system bootstrap)
-  herdr-core.toml
 ```
 
 ## Adding a new hm node

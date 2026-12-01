@@ -9,8 +9,23 @@ ansible_python_interpreter: /usr/bin/python3
 # (e.g. a clean `git archive` checkout).
 hm_source: "{{ playbook_dir }}/../../../.."
 hm_tar: /tmp/hm-build-source.tar.gz
-hm_remote_src: /root/hm-build
-hm_generation_file: /root/.hm-generation
+hm_remote_src: "{{ hm_home }}/hm-build"
+hm_generation_file: "{{ hm_home }}/.hm-generation"
+
+# Platform user/home are fleet facts (meta.nix ssh.user); override per node in
+# host_vars. The defaults target the current vendor PAs (root on systemd).
+hm_user: root
+hm_home: /root
+hm_uid: 0
+hm_runtime_dir: /run/user/0
+
+# Runtime bootstrap switches. Nix owns home state; Ansible only performs the
+# transitions that Nix cannot (user manager, /nix, keys, activation).
+hm_user_manager: true
+hm_install_pam: false
+hm_set_shell: true
+hm_herdr_links: true
+hm_authorized_keys: []
 
 # The default Nezha implementation is the HM user unit (home/hm/nezha.nix).
 # Set to true only when the platform cannot run systemd --user / linger.

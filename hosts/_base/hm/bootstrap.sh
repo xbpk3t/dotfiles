@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# hm-lightvela user-level bootstrap (vendor-managed Vela workbench).
+# hm user-level bootstrap (vendor-managed PAs).
 #
 # Installs Nix (system Nix if present, otherwise nix-portable) and herdr-core
 # into the current user's HOME. It does NOT touch /etc, sshd, systemd system
@@ -22,7 +22,6 @@
 #                       start user@<uid>.service (system-level change)
 set -euo pipefail
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 TARGET_USER="$(id -un)"
 TARGET_HOME="${HOME:?HOME is not set}"
 # Keep all Nix user state under this HOME. Without this, an inherited
@@ -46,10 +45,10 @@ NIX=()
 NIX_SOURCE=""
 NIX_FLAGS=(--extra-experimental-features "nix-command flakes" --accept-flake-config)
 
-log() { printf '[hm-lightvela] %s\n' "$*"; }
-warn() { printf '[hm-lightvela] WARN: %s\n' "$*" >&2; }
+log() { printf '[hm] %s\n' "$*"; }
+warn() { printf '[hm] WARN: %s\n' "$*" >&2; }
 die() {
-  printf '[hm-lightvela] ERROR: %s\n' "$*" >&2
+  printf '[hm] ERROR: %s\n' "$*" >&2
   exit 1
 }
 
@@ -197,46 +196,6 @@ find_hc() {
   return 1
 }
 
-write_config() {
-  mkdir -p "$CONFIG_DIR"
-  if [[ -f $CONFIG_FILE && $FORCE -eq 0 ]]; then
-    log "keeping existing $CONFIG_FILE"
-    return 0
-  fi
-  if [[ -f "$SCRIPT_DIR/herdr-core.toml" ]]; then
-    cp "$SCRIPT_DIR/herdr-core.toml" "$CONFIG_FILE"
-  else
-    printf 'restore_screen = true\n' >"$CONFIG_FILE"
-  fi
-  log "wrote $CONFIG_FILE"
-}
-
-ensure_path_block() {
-  local file="$1"
-  # After `home-manager switch`, ~/.profile / ~/.bashrc / ~/.zshrc are symlinks
-  # into the Nix store. Appending to them either corrupts an immutable store
-  # path (root) or aborts the script under `set -e` (non-root), and the block is
-  # discarded on the next activation anyway. Let HM own those files.
-  if [[ -L $file ]]; then
-    warn "$file is a symlink (Home Manager-managed?); not appending the PATH block"
-    return 0
-  fi
-  mkdir -p "$(dirname -- "$file")"
-  if grep -q 'hm-lightvela PATH' "$file" 2>/dev/null; then
-    return 0
-  fi
-  cat >>"$file" <<'EOF'
-
-# >>> hm-lightvela PATH >>>
-case ":$PATH:" in
-  *":$HOME/.local/bin:"*) ;;
-  *) export PATH="$HOME/.local/bin:$PATH" ;;
-esac
-# <<< hm-lightvela PATH <<<
-EOF
-  log "added ~/.local/bin to PATH in $file"
-}
-
 add_ssh_key() {
   local keyfile="$1"
   if [[ $keyfile != *.pub && -f "$keyfile.pub" ]]; then
@@ -340,7 +299,6 @@ fi
 check
 resolve_nix
 install_herdr
-write_config
 
 HC_BIN="$(find_hc)" || die "herdr-core installed but 'hc' was not found; inspect: ${NIX[*]} profile list"
 HC_BIN="$(readlink -f "$HC_BIN" 2>/dev/null || printf '%s' "$HC_BIN")"
@@ -351,7 +309,7 @@ HC_BIN="$(readlink -f "$HC_BIN" 2>/dev/null || printf '%s' "$HC_BIN")"
 #
 # Decide by the presence of the nix-portable store, not only by NIX_SOURCE: on
 # a PA where ~/.local/bin/nix is a shim to nix-portable (see
-# hosts/hm/lightvela/README.md), `have nix` succeeds and NIX_SOURCE is
+# hosts/hm/<node>/README.md), `have nix` succeeds and NIX_SOURCE is
 # misdetected as "system". Relying on NIX_SOURCE alone would skip this after a
 # platform reset and leave `hc` unable to exec.
 if [[ $NIX_SOURCE == "nix-portable" || -d "$TARGET_HOME/.nix-portable/nix" ]]; then
@@ -421,13 +379,6 @@ if [[ $USER_MANAGER -eq 1 ]]; then
   setup_user_manager
 fi
 
-ensure_path_block "$TARGET_HOME/.profile"
-ensure_path_block "$TARGET_HOME/.bashrc"
-user_shell="$(getent passwd "$TARGET_USER" 2>/dev/null | cut -d: -f7 || true)"
-case "$user_shell" in
-*zsh) ensure_path_block "$TARGET_HOME/.zshrc" ;;
-esac
-
 if [[ -n $SSH_KEY ]]; then
   add_ssh_key "$SSH_KEY"
 fi
@@ -438,5 +389,5 @@ fi
 
 check
 log "done"
-log "from another tailnet machine: ssh $TARGET_USER@100.72.194.36 'hc --version'"
+log "from another tailnet machine: ssh $TARGET_USER@<tailnet-host> 'hc --version'"
 log "then point herdr-app at that SSH target and run 'hc connect'"
