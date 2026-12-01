@@ -163,15 +163,26 @@
       when: hm_user_manager
       tags: [user-manager, restore]
 
-    # ── authorized_keys: preserve the platform key, append fleet keys ───────
-    - name: Merge fleet authorized keys
-      ansible.posix.authorized_key:
-        user: "{{ hm_user }}"
-        key: "{{ item }}"
-        exclusive: true
-        state: present
-      loop: "{{ hm_authorized_keys }}"
+    # ── authorized_keys: marker block; platform + fleet keys are managed ────
+    # authorized_key's exclusive is not loop-aware, so one marker block is the
+    # revocable representation. Keys outside this block (e.g. bootstrap.sh
+    # --ssh-key first-contact) are not removed by this task.
+    - name: Manage authorized keys block
+      ansible.builtin.blockinfile:
+        path: "{{ hm_home }}/.ssh/authorized_keys"
+        create: true
+        mode: "0600"
+        marker: "# {mark} ANSIBLE MANAGED HM KEYS"
+        block: "{{ hm_authorized_keys | join('\n') }}"
       when: hm_authorized_keys | length > 0
+      tags: [authorized-keys, restore]
+
+    - name: Remove authorized keys block when empty
+      ansible.builtin.blockinfile:
+        path: "{{ hm_home }}/.ssh/authorized_keys"
+        marker: "# {mark} ANSIBLE MANAGED HM KEYS"
+        state: absent
+      when: hm_authorized_keys | length == 0
       tags: [authorized-keys, restore]
 
     # ── build: target-side nix-portable build ───────────────────────────────

@@ -16,10 +16,9 @@ hm_set_shell: true
 hm_herdr_links: true
 hm_nezha_user: true
 
-# Managed authorized_keys with exclusive:true. The platform key MUST stay in
-# this list; removing a key revokes it on the next authorized-keys run.
-# bootstrap.sh --ssh-key remains the first-contact key, but a key not listed
-# here is removed by the next run.
+# Managed authorized_keys marker block. The platform key MUST stay in this list;
+# removing a key revokes it on the next authorized-keys run. Keys outside the
+# block (bootstrap.sh --ssh-key first-contact) are not managed.
 hm_authorized_keys:
   - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINopBq0Xr41VRWFs7bGdPj+3ySy4dY88GMVPwNJAZifV hermes-workbench-client"
   - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFbnHbU+syywmhd+ywtJwsc8+IKuuph5Ol+TmxC8pZHH luck@macos-ws"
