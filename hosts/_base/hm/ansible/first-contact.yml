@@ -66,6 +66,11 @@
           - hm_fc_nix_version.rc == 0
         fail_msg: "nix-portable failed to initialize; check the agt proxy"
 
+    - name: Check existing hc wrapper
+      ansible.builtin.stat:
+        path: "{{ hm_home }}/.local/bin/hc"
+      register: hm_fc_hc_wrapper
+
     - name: Read nix profile  # noqa: command-instead-of-module
       ansible.builtin.command:
         argv:
@@ -93,11 +98,11 @@
           - install
           - github:numtide/llm-agents.nix#herdr-core
       environment: "{{ hm_first_contact_env }}"
-      when: "'herdr-core' not in hm_fc_profile.stdout"
+      when: "'herdr-core' not in hm_fc_profile.stdout and not hm_fc_hc_wrapper.stat.exists"
       changed_when: true
 
-    - name: Find herdr-core hc  # noqa: command-instead-of-module
-      ansible.builtin.command:
+    - name: Find herdr-core hc  # noqa: command-instead-of-shell
+      ansible.builtin.shell:
         cmd: "ls -1 {{ hm_home }}/.nix-portable/nix/store/*-herdr-core-*/bin/hc"
       register: hm_fc_hc
       changed_when: false

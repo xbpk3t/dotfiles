@@ -2,7 +2,7 @@
 #
 # 官方机器名：lightvela
 # tailnet 节点名：hermes-wb
-# tailnet IP：100.121.173.110
+# tailnet IP：100.119.114.58
 #
 # 这台机器没有 boot/disk/root 的系统控制权，只能应用 Home Manager 层。
 # 因此 kind = "home"：只产出 homeConfigurations，不产出
@@ -23,7 +23,7 @@
 
   # fleet 可寻址事实；用于 tailnet/checks 和 deployRoutes 的 ansible inventory。
   tailscale = {
-    ip = "100.121.173.110";
+    ip = "100.119.114.58";
     role = "vps";
     # 平台预注册的 tailnet 设备名，与 fleet 路径派生的 hm-lightvela 不同。
     # terranix/ACL 按这个名字索引设备。

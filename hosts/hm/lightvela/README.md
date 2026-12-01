@@ -5,7 +5,7 @@ Vendor-managed Vela workbench (`lightvela`).
 | Field | Value |
 |---|---|
 | Tailnet node | `hermes-wb` |
-| Tailnet IP | `100.121.173.110` (current device; old `100.72.194.36` was deleted) |
+| Tailnet IP | `100.119.114.58` (current device; old `100.72.194.36` was deleted) |
 | Substrate | systemd-nspawn container on a KVM host |
 | Root filesystem | overlayfs, platform-managed |
 | Persistent paths | `/root` / `/home` / `/var/lib/docker` on `/dev/vdb` |
@@ -21,7 +21,7 @@ Vendor-managed Vela workbench (`lightvela`).
 
 ## Current state (2026-12-01)
 
-The PA is online at `100.121.173.110` / `tag:vps` and deployed with the
+The PA is online at `100.119.114.58` / `tag:vps` and deployed with the
 C-Ansible/B generation:
 
 - `/nix` -> `/root/.nix-portable/nix`; HM generation recorded at
@@ -40,7 +40,7 @@ C-Ansible/B generation:
   this is not managed by the repo.
 
 P6 (`LUC-606`) deployed and verified the generation. The tailnet ACL alias
-now points at `100.121.173.110`; `tf:plan` is clean. Deploying the agt host
+now points at `100.119.114.58`; `tf:plan` is clean. Deploying the agt host
 firewall (for the manual agt proxy fallback) is a separate confirmation.
 
 ## Design
