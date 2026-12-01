@@ -250,6 +250,23 @@
         mode: "0644"
       tags: [activate, restore]
 
+    # The old bootstrap wrote this as a regular file; HM's force flag does not
+    # replace it, so the Nix-owned symlink stays shadowed. Remove the legacy
+    # regular file once; HM activation recreates the symlink.
+    - name: Check legacy herdr config
+      ansible.builtin.stat:
+        path: "{{ hm_home }}/.config/herdr-core/config.toml"
+        follow: false
+      register: hm_herdr_config
+      tags: [activate, restore]
+
+    - name: Remove legacy bootstrap herdr config
+      ansible.builtin.file:
+        path: "{{ hm_home }}/.config/herdr-core/config.toml"
+        state: absent
+      when: hm_herdr_config.stat.exists and not hm_herdr_config.stat.islnk
+      tags: [activate, restore]
+
     - name: Activate HM generation
       ansible.builtin.command:
         cmd: "{{ hm_build.stdout_lines | last }}/activate"
