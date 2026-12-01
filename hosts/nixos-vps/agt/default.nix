@@ -18,9 +18,6 @@ let
   # 注意：LUC-585 后 client 流量也经 agt relay，agt 上行同时承载 client↔dev
   # 与 dev→volces 两段；volces 请求会额外占用 agt 带宽。
   devIp = mylib.fleet.nodes."nixos-vps-dev".tailscale.ip;
-  # Mac 的 tailnet IP；只用于 CloudCLI UI（3001）。5900/x11vnc 已随
-  # opencli-browser B 方案移除。
-  macIp = mylib.fleet.nodes."macos-ws".tailscale.ip;
   # Caddyfile 保持为真实文件，pre-commit 才能跑 caddy fmt/adapt；
   # 构建时把占位符替换成 dev 的 tailnet IP。
   caddyfile = lib.replaceStrings [ "dev-tailnet-ip" ] [ devIp ] (builtins.readFile ./Caddyfile);
@@ -77,19 +74,16 @@ in
   #
   # 只放行 PA（hermes-wb，fleet 节点 hm-lightvela）和 dev（AxonHub 的
   # volces 渠道）。不要用 interfaces.tailscale0.allowedTCPPorts：它会把
-  # 7890 开给整个 tailnet，而这个代理没有认证。Mac 需要 CloudCLI UI
-  # （3001），按源地址单独放行；5900/x11vnc 已随 B 方案移除。
+  # 7890 开给整个 tailnet，而这个代理没有认证。
   # 注意：tailnet ACL 只管 tailnet 层，主机 nftables 仍需这条 accept。
   networking.firewall = {
     extraCommands = lib.mkIf (config.networking.firewall.backend == "iptables") ''
       iptables -w -A nixos-fw -i tailscale0 -s ${hmPaIp} -p tcp --dport 7890 -j nixos-fw-accept
       iptables -w -A nixos-fw -i tailscale0 -s ${devIp} -p tcp --dport 7890 -j nixos-fw-accept
-      iptables -w -A nixos-fw -i tailscale0 -s ${macIp} -p tcp --dport 3001 -j nixos-fw-accept
     '';
     extraInputRules = lib.mkIf (config.networking.firewall.backend == "nftables") ''
       iifname "tailscale0" ip saddr ${hmPaIp} tcp dport 7890 accept
       iifname "tailscale0" ip saddr ${devIp} tcp dport 7890 accept
-      iifname "tailscale0" ip saddr ${macIp} tcp dport 3001 accept
     '';
     # 只开 tailscale0 的 80/443；公网 80/443 由默认 firewall 关闭。
     interfaces.tailscale0.allowedTCPPorts = [

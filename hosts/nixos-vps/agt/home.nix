@@ -119,16 +119,6 @@ in
         };
       };
 
-      # CloudCLI（Claude Code UI）：只绑 tailnet IP，应用自带登录。
-      cloudcli = {
-        enable = true;
-        bindAddress = tailnetIp;
-        port = 3001;
-        # 4G 机器：server 稳态 ~66M，但它拉起的 Claude Code 会话和首次
-        # npm install（~1.5G）都是子进程，同样受这个 cgroup 限制。
-        # MemoryHigh 是软限，给到 burst 量级；硬保护交给 user.slice 上限。
-        memoryHigh = "1500M";
-      };
     };
 
     xdg.enable = true;
