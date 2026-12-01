@@ -49,8 +49,8 @@ Create `hosts/hm/<name>/{meta.nix,home.nix,README.md}` with `kind = "home"`,
 
 - add a `topology.nix` `manualNodes` entry (the `missingNonNixos` assert
   requires it);
-- add `hosts/_base/hm/ansible/host_vars/<name>.yml` for user/home/uid and
-  system flags;
+- add `hosts/_base/hm/ansible/host_vars/<name>.yml` for user/home/uid,
+  `hm_authorized_keys`, `hm_nezha_user`, and system flags;
 - if the node is on the tailnet, update terranix device tags/ACL and run
   `task tf:terranix`;
 - import the needed `home/hm` modules/`secrets` in the node's `home.nix`.

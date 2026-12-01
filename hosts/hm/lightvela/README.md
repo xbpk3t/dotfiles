@@ -57,7 +57,8 @@ Per-node facts:
 - `home.nix`: imports `home/hm`, `secrets/default.nix`, mihomo, and enables
   `modules.hm.nezha`; no `home.username`/root path duplication.
 - `hosts/_base/hm/ansible/host_vars/hm-lightvela.yml`: user/home/uid,
-  `hm_authorized_keys`, system flags.
+  `hm_authorized_keys` (includes the platform key; exclusive management),
+  `hm_nezha_user`, system flags.
 
 Nezha is the HM user unit (`home/hm/nezha.nix`); there is no system-unit
 fallback.

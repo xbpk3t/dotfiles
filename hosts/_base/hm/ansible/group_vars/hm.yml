@@ -25,6 +25,7 @@ hm_user_manager: true
 hm_install_pam: false
 hm_set_shell: true
 hm_herdr_links: true
+hm_nezha_user: false
 hm_authorized_keys: []
 
 # Build egress comes from the PA's own mihomo TUN: no proxy env, no mirror

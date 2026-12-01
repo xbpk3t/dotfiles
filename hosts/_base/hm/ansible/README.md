@@ -49,18 +49,30 @@ The build source is the current dotfiles tree (`hm_source` in
 `group_vars/hm.yml`). It is tarred on the control node, copied to
 `{{ hm_home }}/hm-build` on the PA, built there, and activated.
 
+The playbook uses `ansible.posix.authorized_key`. `pkgs.ansible` ships it; on
+other control nodes install the declared collection:
+
+```bash
+ansible-galaxy collection install -r hosts/_base/hm/ansible/requirements.yml
+```
+
 ## Tags
+
+Tags are **task-level**; the play itself has no tags. Run without tags for the
+full apply. `--tags restore` runs the recovery subset; using a single functional
+tag such as `build` or `verify` is for debugging and may assume its prerequisite
+tasks already ran. `always` tasks (preflight) run regardless.
 
 | Tag | Tasks |
 |---|---|
-| `always` | preflight (Linux/systemd/expected user) |
-| `bootstrap` | nix-portable store/binary, `/nix` symlink, `nix*` wrappers |
+| `always` | preflight (Linux/systemd/expected user/home/uid/runtime) |
+| `bootstrap` | nix-portable store/binary, `/nix` symlink validation, `nix*` wrappers |
 | `user-manager` | `libpam-systemd` fallback, `/run/user/<uid>`, linger, `user@<uid>` |
-| `authorized-keys` | merge `hm_authorized_keys` (platform key preserved) |
+| `authorized-keys` | manage `hm_authorized_keys` with `exclusive: true` |
 | `build` | tar/unpack/nix build |
 | `activate` | record generation, HM activate |
 | `system-extras` | shell, `/usr/local/bin` herdr links |
-| `verify` | hc/herdr-core, user manager, Nezha user unit, secret render |
+| `verify` | hc/herdr-core, user manager, optional Nezha user unit, secret render |
 | `restore` | same play with `--tags restore` (bootstrap + user-manager + keys + build/activate + verify) |
 
 ## Variables
@@ -76,8 +88,13 @@ Group defaults live in `group_vars/hm.yml`; per-node overrides in
   aborts.
 * `hm_set_shell` — change the platform user shell to zsh (system-level).
 * `hm_herdr_links` — link `hc`/`herdr-core` into `/usr/local/bin`.
-* `hm_authorized_keys` — fleet public keys merged with `exclusive: false`; the
-  platform key is preserved. `bootstrap.sh --ssh-key` remains first-contact.
+* `hm_nezha_user` — start/verify the Nezha user unit; must match the node's
+  `modules.hm.nezha.enable` and the unit path.
+* `hm_authorized_keys` — managed keys with `exclusive: true`. The platform key
+  (`hermes-workbench-client` for lightvela) MUST be in the list; removing any
+  other key revokes it on the next `authorized-keys` run. `bootstrap.sh
+  --ssh-key` remains first-contact, but a key not listed here is removed by the
+  next run.
 
 ## Recovery after a platform image reset
 

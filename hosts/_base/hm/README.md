@@ -41,7 +41,8 @@ platform package/daemon management into Nix.
 2. `topology.nix`: `manualNodes` entry; the `missingNonNixos` assert requires
    every non-NixOS fleet node to be covered.
 3. `hosts/_base/hm/ansible/host_vars/<name>.yml`: `hm_user/home/uid/runtime`,
-   `hm_authorized_keys`, system flags.
+   `hm_authorized_keys` (managed with `exclusive: true`; include the platform
+   key), `hm_nezha_user`, and other system flags.
 4. If the node is on the tailnet: terranix device tags/ACL; regenerate
    `generated.tf.json` with `task tf:terranix`. Do not hand-edit it.
 5. `home/hm` imports are shared; enable only the per-node services/secrets it

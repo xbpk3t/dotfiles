@@ -19,25 +19,25 @@
   hosts: hm
   gather_facts: true
   become: false
-  tags:
-    - preflight
-    - bootstrap
-    - user-manager
-    - authorized-keys
-    - build
-    - activate
-    - system-extras
-    - verify
-    - restore
 
   tasks:
+    - name: Read expected user uid
+      ansible.builtin.command:
+        cmd: "id -u {{ hm_user }}"
+      register: hm_preflight_uid
+      changed_when: false
+      tags: [always]
+
     - name: "Preflight: Linux + systemd + expected user"
       ansible.builtin.assert:
         that:
           - ansible_facts.system == "Linux"
           - ansible_facts.service_mgr == "systemd"
           - ansible_facts.user_id == hm_user
-        fail_msg: "hm target must be Linux/systemd/{{ hm_user }} (systemd-nspawn expected)"
+          - ansible_facts.env.HOME == hm_home
+          - hm_preflight_uid.stdout == hm_uid | string
+          - hm_runtime_dir == "/run/user/" ~ (hm_uid | string)
+        fail_msg: "hm target must be Linux/systemd/{{ hm_user }} with home={{ hm_home }}, uid={{ hm_uid }}, runtime={{ hm_runtime_dir }}"
         success_msg: "hm target preflight OK ({{ ansible_facts.virtualization_type | default('unknown') }})"
       tags: [always]
 
@@ -72,7 +72,16 @@
     - name: Check /nix
       ansible.builtin.stat:
         path: /nix
+        follow: false
       register: hm_nix
+      tags: [bootstrap, restore]
+
+    - name: Validate existing /nix
+      ansible.builtin.assert:
+        that:
+          - not hm_nix.stat.exists or (hm_nix.stat.islnk and hm_nix.stat.link_target == hm_home + "/.nix-portable/nix")
+        fail_msg: "/nix exists but is not a symlink to {{ hm_home }}/.nix-portable/nix; fix manually"
+      when: hm_nix.stat.exists
       tags: [bootstrap, restore]
 
     - name: Expose nix-portable store at /nix
@@ -150,7 +159,7 @@
       ansible.posix.authorized_key:
         user: "{{ hm_user }}"
         key: "{{ item }}"
-        exclusive: false
+        exclusive: true
         state: present
       loop: "{{ hm_authorized_keys }}"
       when: hm_authorized_keys | length > 0
@@ -177,15 +186,16 @@
       changed_when: false
       tags: [build, restore]
 
-    - name: Wait for mihomo TUN  # noqa: command-instead-of-module
+    - name: Wait for mihomo TUN  # noqa: command-instead-of-module, ignore-errors
       ansible.builtin.command:
         cmd: ip link show Meta
       register: hm_mihomo_tun
       until: hm_mihomo_tun.rc == 0
-      retries: 5
+      retries: 30
       delay: 2
       changed_when: false
       failed_when: false
+      ignore_errors: true
       when: hm_user_manager and hm_mihomo_unit.stat.exists
       tags: [build, restore]
 
@@ -237,7 +247,7 @@
           'path:{{ hm_remote_src }}#homeConfigurations.{{ inventory_hostname }}.activationPackage'
       environment:
         HOME: "{{ hm_home }}"
-        PATH: "{{ hm_home }}/.local/bin:{{ ansible_env.PATH }}"
+        PATH: "{{ hm_home }}/.local/bin:{{ ansible_facts.env.PATH }}"
       register: hm_build
       changed_when: true
       tags: [build, restore]
@@ -275,7 +285,7 @@
         HOME: "{{ hm_home }}"
         USER: "{{ hm_user }}"
         XDG_RUNTIME_DIR: "{{ hm_runtime_dir }}"
-        PATH: "{{ hm_home }}/.local/bin:{{ ansible_env.PATH }}"
+        PATH: "{{ hm_home }}/.local/bin:{{ ansible_facts.env.PATH }}"
       changed_when: true
       tags: [activate, restore]
 
@@ -334,7 +344,7 @@
         cmd: systemctl --user start nezha-agent.service
       environment:
         XDG_RUNTIME_DIR: "{{ hm_runtime_dir }}"
-      when: hm_user_manager
+      when: hm_nezha_user and hm_user_manager
       changed_when: true
       tags: [verify, restore]
 
@@ -343,15 +353,16 @@
         cmd: systemctl --user is-active nezha-agent.service
       environment:
         XDG_RUNTIME_DIR: "{{ hm_runtime_dir }}"
-      register: hm_nezha_user
+      register: hm_nezha_user_status
       changed_when: false
-      when: hm_user_manager
+      when: hm_nezha_user and hm_user_manager
       tags: [verify, restore]
 
     - name: Verify Nezha client secret is rendered
       ansible.builtin.command:
         cmd: "{{ hm_home }}/.nix-profile/bin/jq -e '.client_secret | length > 0' {{ hm_home }}/.config/nezha/config.json"
       changed_when: false
+      when: hm_nezha_user
       tags: [verify, restore]
 
     - name: Show verification
@@ -360,6 +371,6 @@
           - "hc: {{ hm_hc.stdout | default('n/a') }}"
           - "herdr-core: {{ hm_herdr.stdout | default('n/a') }}"
           - "user@{{ hm_uid }}: {{ hm_user_manager_status.stdout | default('n/a') }}"
-          - "nezha-user: {{ hm_nezha_user.stdout | default('n/a') }}"
-          - "generation: {{ hm_build.stdout_lines | last }}"
+          - "nezha-user: {{ hm_nezha_user_status.stdout | default('n/a') }}"
+          - "generation: {{ (hm_build.stdout_lines | last) if hm_build is defined else 'n/a' }}"
       tags: [verify, restore]

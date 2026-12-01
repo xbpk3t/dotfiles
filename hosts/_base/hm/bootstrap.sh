@@ -15,7 +15,7 @@
 #
 #   --check             only print diagnostics, do not install
 #   --ssh-key PATH      append the public key to ~/.ssh/authorized_keys
-#   --force             rewrite config and reinstall herdr-core
+#   --force             reinstall herdr-core (config is HM-managed)
 #   --no-nix-portable   fail instead of downloading nix-portable
 #   --nix-portable-url  override the nix-portable download URL
 #   --user-manager      hm-only: install libpam-systemd, enable linger, and
@@ -58,7 +58,7 @@ Usage: ./bootstrap.sh [options]
 
   --check             only print diagnostics, do not install
   --ssh-key PATH      append the public key to ~/.ssh/authorized_keys
-  --force             rewrite config and reinstall herdr-core
+  --force             reinstall herdr-core (config is HM-managed)
   --no-nix-portable   fail instead of downloading nix-portable
   --nix-portable-url  override the nix-portable download URL
   --user-manager      hm-only: install libpam-systemd, enable linger,
@@ -389,5 +389,9 @@ fi
 
 check
 log "done"
-log "from another tailnet machine: ssh $TARGET_USER@<tailnet-host> 'hc --version'"
+tailnet_host=""
+if have tailscale; then
+  tailnet_host="$(tailscale ip -4 2>/dev/null | head -n 1 || true)"
+fi
+log "from another tailnet machine: ssh $TARGET_USER@${tailnet_host:-<tailnet-host>} 'hc --version'"
 log "then point herdr-app at that SSH target and run 'hc connect'"

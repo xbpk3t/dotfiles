@@ -41,10 +41,12 @@ in
       disable_force_update = true;
     };
 
-    # Keep the path for the optional system-unit fallback and manual use.
-    home.file.".config/nezha/config.json".source =
-      config.lib.file.mkOutOfStoreSymlink
-        config.sops.templates."nezha-config".path;
+    # Keep the path for manual use. force handles legacy regular files from the
+    # old system-unit setup; without it HM activation can collide.
+    home.file.".config/nezha/config.json" = {
+      force = true;
+      source = config.lib.file.mkOutOfStoreSymlink config.sops.templates."nezha-config".path;
+    };
 
     systemd.user.services.nezha-agent = {
       Unit = {

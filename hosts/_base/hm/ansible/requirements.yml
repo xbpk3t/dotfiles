@@ -1,0 +1,8 @@
+---
+# hm playbook dependencies. The control node's pkgs.ansible normally ships
+# ansible.posix, but requirements.yml documents the dependency for other
+# control nodes:
+#   ansible-galaxy collection install -r hosts/_base/hm/ansible/requirements.yml
+collections:
+  - name: ansible.posix
+    version: ">=1.5.0"
