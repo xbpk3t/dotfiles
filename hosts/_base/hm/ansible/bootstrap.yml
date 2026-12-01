@@ -76,10 +76,19 @@
       register: hm_nix
       tags: [bootstrap, restore]
 
+    - name: Read /nix target  # noqa: command-instead-of-module
+      ansible.builtin.command:
+        cmd: readlink -f /nix
+      register: hm_nix_target
+      changed_when: false
+      failed_when: false
+      when: hm_nix.stat.exists
+      tags: [bootstrap, restore]
+
     - name: Validate existing /nix
       ansible.builtin.assert:
         that:
-          - not hm_nix.stat.exists or (hm_nix.stat.islnk and hm_nix.stat.link_target == hm_home + "/.nix-portable/nix")
+          - not hm_nix.stat.exists or (hm_nix.stat.islnk and hm_nix_target.stdout == hm_home + "/.nix-portable/nix")
         fail_msg: "/nix exists but is not a symlink to {{ hm_home }}/.nix-portable/nix; fix manually"
       when: hm_nix.stat.exists
       tags: [bootstrap, restore]
@@ -275,6 +284,21 @@
         path: "{{ hm_home }}/.config/herdr-core/config.toml"
         state: absent
       when: hm_herdr_config.stat.exists and not hm_herdr_config.stat.islnk
+      tags: [activate, restore]
+
+    # Same collision class as herdr: a legacy regular config shadows HM's link.
+    - name: Check legacy nezha config
+      ansible.builtin.stat:
+        path: "{{ hm_home }}/.config/nezha/config.json"
+        follow: false
+      register: hm_nezha_config
+      tags: [activate, restore]
+
+    - name: Remove legacy regular nezha config
+      ansible.builtin.file:
+        path: "{{ hm_home }}/.config/nezha/config.json"
+        state: absent
+      when: hm_nezha_user and hm_nezha_config.stat.exists and not hm_nezha_config.stat.islnk
       tags: [activate, restore]
 
     - name: Activate HM generation
