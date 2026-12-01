@@ -16,6 +16,9 @@ hm_set_shell: true
 hm_herdr_links: true
 hm_nezha_system: false
 
-# Fleet public keys to merge into ~/.ssh/authorized_keys. Fill in P4; the
-# bootstrap.sh --ssh-key path remains the first-contact key.
-hm_authorized_keys: []
+# Fleet public keys to merge into ~/.ssh/authorized_keys. The platform key is
+# preserved by exclusive:false. bootstrap.sh --ssh-key remains the first-contact
+# key; this list is the ongoing fleet access.
+hm_authorized_keys:
+  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFbnHbU+syywmhd+ywtJwsc8+IKuuph5Ol+TmxC8pZHH luck@macos-ws"
+  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIzVmb4UevRyQgVJ649u1fc7yghYic3gdK7BF4dryEmn nixos-vps-agt-deploy"
