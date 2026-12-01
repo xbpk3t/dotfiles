@@ -21,20 +21,27 @@ Vendor-managed Vela workbench (`lightvela`).
 
 ## Current state (2026-12-01)
 
-The PA is online at `100.121.173.110` / `tag:vps`. After the last platform reset
-it is only partially restored:
+The PA is online at `100.121.173.110` / `tag:vps` and deployed with the
+C-Ansible/B generation:
 
-- `/nix` is missing; HM/user unit targets under `/nix/store` are unavailable.
-- `user@0` is active but `Linger=no`; `atuin/mihomo/sops-nix` user unit files
-  are `bad` until `/nix` is restored.
-- The **system** `nezha-agent.service` is absent; the HM user unit is the default.
-- `/run/user/0/secrets.d` is missing; `/root/.config/sops/age/keys.txt` (fleet
-  master key) is present.
-- `hermes-software-restore.service` is failed/degraded; apt may still be
-  unreliable.
+- `/nix` -> `/root/.nix-portable/nix`; HM generation recorded at
+  `/root/.hm-generation`; `Linger=yes`.
+- HM user units `mihomo`, `nezha-agent`, `atuin-daemon` are active;
+  `sops-nix.service` is the one-shot activation (inactive after success).
+- `~/.config/herdr-core/config.toml` is now a Nix-owned symlink; legacy
+  bootstrap config is removed by the playbook.
+- `/usr/local/bin/{hc,herdr-core}` links exist; `hc server status` reports
+  `keeps_running_after_logout: true`.
+- The **system** `nezha-agent.service` is absent; the HM user unit is the only
+  Nezha path.
+- `/root/.config/sops/age/keys.txt` (fleet master key) is present.
+- The platform `hermes-software-restore.service` remains failed/degraded, so
+  apt/systemd package state is still platform-owned and may be unreliable;
+  this is not managed by the repo.
 
-P6 (`LUC-606`) applies the new playbook and verifies the user units; it
-requires explicit confirmation.
+P6 (`LUC-606`) deployed and verified the generation. The tailnet ACL alias
+now points at `100.121.173.110`; `tf:plan` is clean. Deploying the agt host
+firewall (for the manual agt proxy fallback) is a separate confirmation.
 
 ## Design
 
