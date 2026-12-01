@@ -196,6 +196,19 @@ assert lib.assertMsg (
         inherit (pkgs) lib;
       };
 
+      # nix-unit suites：单测与源码同目录，统一在此装配。
+      nixUnitSuites = [
+        (import ../lib/fleet/host-metadata-test.nix { inherit (mylib) fleet; })
+        (import ../lib/vps-sysctl-test.nix { inherit (mylib) vpsSysctl; })
+        (import ../lib/hardware-profile-test.nix { inherit (mylib) hardwareProfile; })
+        (import ../lib/tailscale-test.nix { inherit lib; })
+        (import ../lib/mihomo/outbounds-test.nix { inherit lib; })
+      ];
+      nixUnitTests = builtins.foldl' (acc: suite: acc // suite) { } nixUnitSuites;
+      nixUnitTestCount = builtins.foldl' (
+        total: suite: total + builtins.length (builtins.attrNames suite)
+      ) 0 nixUnitSuites;
+
       # deploy-rs 官方推荐把 deployChecks 接到 flake checks。
       # 注意：这里只在当前 system 上启用，避免无意义的跨系统检查。
       deployChecks =
@@ -328,13 +341,13 @@ assert lib.assertMsg (
       # hostEvalChecks 负责「flake 输出的每个 host 都能完整求值」的契约。
       checks = deployChecks // libChecks // hostEvalChecks;
 
-      # nix-unit：宿主元数据一致性断言（tests/nix-unit/host-metadata.nix），
+      # nix-unit：lib 纯函数单测（与源码同目录的 *-test.nix），
       # 由 nix-unit 的 flake-parts module 自动生成 checks.<system>.nix-unit，挂进 `nix flake check`。
       # - `inputs`：把 flake 顶层 inputs 整组透传给 nix-unit 的运行期 re-eval。
       #   Why: nix-unit 会在其 builder 的沙箱里重新求值 `self#tests.systems.<system>`，
       #   未注入的 input 会被当作“需重新 fetch 的 flake”，而沙箱无网络 → 直接失败；
       #   注入整组 inputs 就保证只在本机已 resolve 的 store 里取，零网络依赖。
-      # - `tests`：纯数据驱动生成的断言 suite（读取 hosts/**/meta.nix）.
+      # - `tests`：lib 纯函数/宿主不变量断言 suite（vps-sysctl、hardware-profile、fleet、tailscale、mihomo outbounds）.
       # allowNetwork：仅注入顶层 inputs 还不够 —— 本仓是大 flake，含非顶层、也
       # 不 follow nixpkgs 的间接 input（如 flake-parts 的子输入 nixpkgs-lib）。
       # check 沙箱内重求值 `self` 需要它们，却无网（CI 上 `Could not resolve host: github.com`）。
@@ -343,10 +356,16 @@ assert lib.assertMsg (
       nix-unit = {
         allowNetwork = true;
         inherit inputs;
+        # nix-unit 会静默忽略不以 `test` 开头的用例；`//` 合并同名会静默覆盖。
+        # 在装配处统一断言，避免“测试假绿/漏跑”。
         tests =
-          (import ../tests/nix-unit/host-metadata.nix { inherit (mylib) fleet; })
-          // (import ../tests/nix-unit/memory-profile.nix { inherit (mylib) vpsSysctl; })
-          // (import ../tests/nix-unit/hardware-profile.nix { inherit (mylib) hardwareProfile; });
+          assert lib.assertMsg (lib.all (name: lib.hasPrefix "test" name) (
+            builtins.attrNames nixUnitTests
+          )) "nix-unit: every test case name must start with 'test'";
+          assert lib.assertMsg (
+            builtins.length (builtins.attrNames nixUnitTests) == nixUnitTestCount
+          ) "nix-unit: duplicate test case name across suites";
+          nixUnitTests;
       };
 
       # 开发环境：CI 与本地共享同一套工具，保证 pre-commit / linter 行为一致。

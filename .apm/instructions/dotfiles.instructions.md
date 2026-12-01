@@ -122,7 +122,7 @@ lib/fleet/             # 扫描 hosts/**/meta.nix，派生节点名与跨机拓�
 
 - `task nix:test:quick` 验证当前 host 的 module evaluation（仅评估，不触发构建/下载）—— 日常唯一允许的验证方式
 - `nix flake check`（不加 `--no-build`）仅用于 CI 或提交前的全量 fleet 验证，日常严禁执行
-- `tests/` 目录包含 nix-unit 测试
+- nix-unit 单测与被测源码同目录（`lib/**/*-test.nix`）；`tests/` 只放跨层契约测试
 
 ### 回滚
 
