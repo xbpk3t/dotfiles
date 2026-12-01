@@ -1,411 +1,57 @@
 ---
 # hm-only PA: build the HM generation on the PA itself, then activate it.
 #
-# Why not deploy-rs: the PA is a systemd-nspawn container; deploy-rs would still
-# need a Nix daemon/store and an SSH activation path. The PA already has a
-# persistent nix-portable store, so a local `nix build` + `activate` is simpler
-# and matches the target-builds-itself model used by the fleet.
-#
 # Nix owns the desired home state; this playbook owns the runtime transitions
 # Nix cannot do: /nix visibility, user manager/linger, authorized_keys, build,
-# activation, and optional shell/link fallbacks. bootstrap.sh is first-contact.
+# activation, and optional shell/link fallbacks. First-contact is separate.
 # Platform reset recovery is the same playbook with `--tags restore`.
 #
 # Build egress goes through the PA's own mihomo TUN (installed by the HM
 # generation): GitHub and cache.nixos.org match the Manual proxy rules, CN
-# mirrors go direct. The first install (before mihomo exists) is bootstrapped
-# manually through the agt proxy; see ansible/README.md.
+# mirrors go direct. The first install (before mihomo exists) uses first-contact
+# through the agt proxy; see ansible/README.md.
 - name: Hm-only PA local build + activate
   hosts: hm
   gather_facts: true
   become: false
 
   tasks:
-    - name: Read expected user uid
-      ansible.builtin.command:
-        cmd: "id -u {{ hm_user }}"
-      register: hm_preflight_uid
-      changed_when: false
+    - name: Preflight
+      ansible.builtin.import_role:
+        name: hm_preflight
       tags: [always]
 
-    - name: "Preflight: Linux + systemd + expected user"
-      ansible.builtin.assert:
-        that:
-          - ansible_facts.system == "Linux"
-          - ansible_facts.service_mgr == "systemd"
-          - ansible_facts.user_id == hm_user
-          - ansible_facts.env.HOME == hm_home
-          - hm_preflight_uid.stdout == hm_uid | string
-          - hm_runtime_dir == "/run/user/" ~ (hm_uid | string)
-        fail_msg: "hm target must be Linux/systemd/{{ hm_user }} with home={{ hm_home }}, uid={{ hm_uid }}, runtime={{ hm_runtime_dir }}"
-        success_msg: "hm target preflight OK ({{ ansible_facts.virtualization_type | default('unknown') }})"
-      tags: [always]
-
-    # ── bootstrap: /nix + nix-portable wrappers ─────────────────────────────
-    - name: Check nix-portable store
-      ansible.builtin.stat:
-        path: "{{ hm_home }}/.nix-portable/nix"
-      register: hm_nix_portable
+    - name: Bootstrap
+      ansible.builtin.import_role:
+        name: hm_bootstrap
       tags: [bootstrap, restore]
 
-    - name: Require nix-portable store
-      ansible.builtin.assert:
-        that:
-          - hm_nix_portable.stat.isdir
-        fail_msg: "{{ hm_home }}/.nix-portable/nix missing; run bootstrap.sh first"
-      tags: [bootstrap, restore]
-
-    - name: Check nix-portable binary
-      ansible.builtin.stat:
-        path: "{{ hm_home }}/.local/bin/nix-portable"
-      register: hm_nix_portable_bin
-      tags: [bootstrap, restore]
-
-    - name: Require nix-portable binary
-      ansible.builtin.assert:
-        that:
-          - hm_nix_portable_bin.stat.exists
-          - hm_nix_portable_bin.stat.executable
-        fail_msg: "{{ hm_home }}/.local/bin/nix-portable missing/not executable; run bootstrap.sh first"
-      tags: [bootstrap, restore]
-
-    - name: Check /nix
-      ansible.builtin.stat:
-        path: /nix
-        follow: false
-      register: hm_nix
-      tags: [bootstrap, restore]
-
-    - name: Read /nix target  # noqa: command-instead-of-module
-      ansible.builtin.command:
-        cmd: readlink -f /nix
-      register: hm_nix_target
-      changed_when: false
-      failed_when: false
-      when: hm_nix.stat.exists
-      tags: [bootstrap, restore]
-
-    - name: Validate existing /nix
-      ansible.builtin.assert:
-        that:
-          - not hm_nix.stat.exists or (hm_nix.stat.islnk and hm_nix_target.stdout == hm_home + "/.nix-portable/nix")
-        fail_msg: "/nix exists but is not a symlink to {{ hm_home }}/.nix-portable/nix; fix manually"
-      when: hm_nix.stat.exists
-      tags: [bootstrap, restore]
-
-    - name: Expose nix-portable store at /nix
-      ansible.builtin.file:
-        src: "{{ hm_home }}/.nix-portable/nix"
-        dest: /nix
-        state: link
-        force: true
-      when: not hm_nix.stat.exists
-      tags: [bootstrap, restore]
-
-    - name: Ensure local bin directory
-      ansible.builtin.file:
-        path: "{{ hm_home }}/.local/bin"
-        state: directory
-        mode: "0755"
-      tags: [bootstrap, restore]
-
-    - name: Ensure nix-portable command wrappers
-      ansible.builtin.copy:
-        dest: "{{ hm_home }}/.local/bin/{{ item }}"
-        mode: "0755"
-        content: |
-          #!/usr/bin/env bash
-          exec {{ hm_home }}/.local/bin/nix-portable {{ item }} "$@"
-      loop:
-        - nix
-        - nix-env
-        - nix-store
-        - nix-build
-      tags: [bootstrap, restore]
-
-    # ── user manager: the prerequisite for sops/mihomo/atuin/nezha users ────
-    - name: Check libpam-systemd
-      ansible.builtin.find:
-        paths: /usr/lib
-        patterns: pam_systemd.so
-        recurse: true
-      register: hm_pam
+    - name: User manager
+      ansible.builtin.import_role:
+        name: hm_user_manager
       tags: [user-manager, restore]
 
-    - name: Install libpam-systemd (best-effort fallback)
-      ansible.builtin.apt:
-        name: libpam-systemd
-        state: present
-        update_cache: true
-      when: hm_user_manager and hm_install_pam and hm_pam.matched == 0
-      failed_when: false
-      tags: [user-manager, restore]
-
-    - name: Ensure runtime dir
-      ansible.builtin.file:
-        path: "{{ hm_runtime_dir }}"
-        state: directory
-        mode: "0700"
-      when: hm_user_manager
-      tags: [user-manager, restore]
-
-    - name: Enable linger
-      ansible.builtin.command:
-        cmd: "loginctl enable-linger {{ hm_user }}"
-      changed_when: false
-      when: hm_user_manager
-      tags: [user-manager, restore]
-
-    - name: Start user manager
-      ansible.builtin.systemd:
-        name: "user@{{ hm_uid }}.service"
-        state: started
-      when: hm_user_manager
-      tags: [user-manager, restore]
-
-    # ── authorized_keys: marker block; platform + fleet keys are managed ────
-    # authorized_key's exclusive is not loop-aware, so one marker block is the
-    # revocable representation. Keys outside this block (e.g. bootstrap.sh
-    # --ssh-key first-contact) are not removed by this task.
-    - name: Manage authorized keys block
-      ansible.builtin.blockinfile:
-        path: "{{ hm_home }}/.ssh/authorized_keys"
-        create: true
-        mode: "0600"
-        marker: "# {mark} ANSIBLE MANAGED HM KEYS"
-        block: "{{ hm_authorized_keys | join('\n') }}"
-      when: hm_authorized_keys | length > 0
+    - name: Authorized keys
+      ansible.builtin.import_role:
+        name: hm_authorized_keys
       tags: [authorized-keys, restore]
 
-    - name: Remove authorized keys block when empty
-      ansible.builtin.blockinfile:
-        path: "{{ hm_home }}/.ssh/authorized_keys"
-        marker: "# {mark} ANSIBLE MANAGED HM KEYS"
-        state: absent
-      when: hm_authorized_keys | length == 0
-      tags: [authorized-keys, restore]
-
-    # ── build: target-side nix-portable build ───────────────────────────────
-    # A platform reset can leave an existing HM generation with mihomo but the
-    # user units stopped. Bring up sops/mihomo before the build so GitHub/
-    # nix-index-database downloads use the TUN instead of hanging on direct
-    # GitHub access. Best-effort: a fresh PA has no unit yet.
-    - name: Check existing mihomo user unit
-      ansible.builtin.stat:
-        path: "{{ hm_home }}/.config/systemd/user/mihomo.service"
-      register: hm_mihomo_unit
+    - name: Build
+      ansible.builtin.import_role:
+        name: hm_build
       tags: [build, restore]
 
-    - name: Start existing proxy for build egress  # noqa: command-instead-of-module
-      ansible.builtin.command:
-        cmd: systemctl --user start sops-nix.service mihomo.service
-      environment:
-        XDG_RUNTIME_DIR: "{{ hm_runtime_dir }}"
-      when: hm_user_manager and hm_mihomo_unit.stat.exists
-      failed_when: false
-      changed_when: false
-      tags: [build, restore]
-
-    - name: Wait for mihomo TUN  # noqa: command-instead-of-module, ignore-errors
-      ansible.builtin.command:
-        cmd: ip link show Meta
-      register: hm_mihomo_tun
-      until: hm_mihomo_tun.rc == 0
-      retries: 30
-      delay: 2
-      changed_when: false
-      failed_when: false
-      ignore_errors: true
-      when: hm_user_manager and hm_mihomo_unit.stat.exists
-      tags: [build, restore]
-
-    - name: Create source tarball on the control node  # noqa: command-instead-of-module
-      ansible.builtin.command:
-        cmd: >-
-          tar -C {{ hm_source | quote }} -czf {{ hm_tar | quote }}
-          --exclude=.git --exclude=.worktrees --exclude=.claude --exclude=.direnv
-          --exclude=.terraform --exclude=node_modules --exclude=result --exclude=result-* .
-      delegate_to: localhost
-      changed_when: false
-      tags: [build, restore]
-
-    - name: Replace remote source
-      ansible.builtin.file:
-        path: "{{ hm_remote_src }}"
-        state: absent
-      tags: [build, restore]
-
-    - name: Recreate remote source
-      ansible.builtin.file:
-        path: "{{ hm_remote_src }}"
-        state: directory
-        mode: "0755"
-      tags: [build, restore]
-
-    - name: Unpack source
-      ansible.builtin.unarchive:
-        src: "{{ hm_tar }}"
-        dest: "{{ hm_remote_src }}"
-      tags: [build, restore]
-
-    # nix-portable binds emptyroot as /; unsandboxed builds write $HOME
-    # (= /homeless-shelter) into that fake root, and Nix then refuses every
-    # later build. Clean both the fake root and the real-host path.
-    - name: Remove stale /homeless-shelter
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - "{{ hm_home }}/.nix-portable/emptyroot/homeless-shelter"
-        - /homeless-shelter
-      tags: [build, restore]
-
-    - name: Build home configuration locally
-      ansible.builtin.command:
-        cmd: >-
-          {{ hm_home }}/.local/bin/nix build --impure --no-link --print-out-paths
-          'path:{{ hm_remote_src }}#homeConfigurations.{{ inventory_hostname }}.activationPackage'
-      environment:
-        HOME: "{{ hm_home }}"
-        PATH: "{{ hm_home }}/.local/bin:{{ ansible_facts.env.PATH }}"
-      register: hm_build
-      changed_when: true
-      tags: [build, restore]
-
-    # ── activate ────────────────────────────────────────────────────────────
-    - name: Record the HM generation
-      ansible.builtin.copy:
-        content: "{{ hm_build.stdout_lines | last }}\n"
-        dest: "{{ hm_generation_file }}"
-        mode: "0644"
+    - name: Activate
+      ansible.builtin.import_role:
+        name: hm_activate
       tags: [activate, restore]
 
-    # The old bootstrap wrote this as a regular file; HM's force flag does not
-    # replace it, so the Nix-owned symlink stays shadowed. Remove the legacy
-    # regular file once; HM activation recreates the symlink.
-    - name: Check legacy herdr config
-      ansible.builtin.stat:
-        path: "{{ hm_home }}/.config/herdr-core/config.toml"
-        follow: false
-      register: hm_herdr_config
-      tags: [activate, restore]
-
-    - name: Remove legacy bootstrap herdr config
-      ansible.builtin.file:
-        path: "{{ hm_home }}/.config/herdr-core/config.toml"
-        state: absent
-      when: hm_herdr_config.stat.exists and not hm_herdr_config.stat.islnk
-      tags: [activate, restore]
-
-    # Same collision class as herdr: a legacy regular config shadows HM's link.
-    - name: Check legacy nezha config
-      ansible.builtin.stat:
-        path: "{{ hm_home }}/.config/nezha/config.json"
-        follow: false
-      register: hm_nezha_config
-      tags: [activate, restore]
-
-    - name: Remove legacy regular nezha config
-      ansible.builtin.file:
-        path: "{{ hm_home }}/.config/nezha/config.json"
-        state: absent
-      when: hm_nezha_user and hm_nezha_config.stat.exists and not hm_nezha_config.stat.islnk
-      tags: [activate, restore]
-
-    - name: Activate HM generation
-      ansible.builtin.command:
-        cmd: "{{ hm_build.stdout_lines | last }}/activate"
-        chdir: "{{ hm_home }}"
-      environment:
-        HOME: "{{ hm_home }}"
-        USER: "{{ hm_user }}"
-        XDG_RUNTIME_DIR: "{{ hm_runtime_dir }}"
-        PATH: "{{ hm_home }}/.local/bin:{{ ansible_facts.env.PATH }}"
-      changed_when: true
-      tags: [activate, restore]
-
-    # ── system extras: opt-in fallbacks ─────────────────────────────────────
-    - name: Set user shell to zsh
-      ansible.builtin.user:
-        name: "{{ hm_user }}"
-        shell: "{{ hm_home }}/.nix-profile/bin/zsh"
-      when: hm_set_shell
+    - name: System extras
+      ansible.builtin.import_role:
+        name: hm_system_extras
       tags: [system-extras, restore]
 
-    - name: Check herdr wrappers
-      ansible.builtin.stat:
-        path: "{{ hm_home }}/.local/bin/{{ item }}"
-      loop:
-        - hc
-        - herdr-core
-      register: hm_herdr_wrappers
-      tags: [system-extras, restore]
-
-    - name: Link herdr wrappers into /usr/local/bin
-      ansible.builtin.file:
-        src: "{{ item.stat.path }}"
-        dest: "/usr/local/bin/{{ item.item }}"
-        state: link
-        force: true
-      loop: "{{ hm_herdr_wrappers.results }}"
-      when: hm_herdr_links and item.stat.exists
-      tags: [system-extras, restore]
-
-    # ── verify ──────────────────────────────────────────────────────────────
-    - name: Verify hc
-      ansible.builtin.command:
-        cmd: "{{ hm_home }}/.local/bin/hc --version"
-      register: hm_hc
-      changed_when: false
-      tags: [verify, restore]
-
-    - name: Verify herdr-core
-      ansible.builtin.command:
-        cmd: "{{ hm_home }}/.local/bin/herdr-core --version"
-      register: hm_herdr
-      changed_when: false
-      tags: [verify, restore]
-
-    - name: Verify user manager  # noqa: command-instead-of-module
-      ansible.builtin.command:
-        cmd: "systemctl is-active user@{{ hm_uid }}.service"
-      register: hm_user_manager_status
-      changed_when: false
-      when: hm_user_manager
-      tags: [verify, restore]
-
-    - name: Start Nezha user unit  # noqa: command-instead-of-module
-      ansible.builtin.command:
-        cmd: systemctl --user start nezha-agent.service
-      environment:
-        XDG_RUNTIME_DIR: "{{ hm_runtime_dir }}"
-      when: hm_nezha_user and hm_user_manager
-      changed_when: true
-      tags: [verify, restore]
-
-    - name: Verify Nezha user unit  # noqa: command-instead-of-module
-      ansible.builtin.command:
-        cmd: systemctl --user is-active nezha-agent.service
-      environment:
-        XDG_RUNTIME_DIR: "{{ hm_runtime_dir }}"
-      register: hm_nezha_user_status
-      changed_when: false
-      when: hm_nezha_user and hm_user_manager
-      tags: [verify, restore]
-
-    - name: Verify Nezha client secret is rendered
-      ansible.builtin.command:
-        cmd: "{{ hm_home }}/.nix-profile/bin/jq -e '.client_secret | length > 0' {{ hm_home }}/.config/nezha/config.json"
-      changed_when: false
-      when: hm_nezha_user
-      tags: [verify, restore]
-
-    - name: Show verification
-      ansible.builtin.debug:
-        msg:
-          - "hc: {{ hm_hc.stdout | default('n/a') }}"
-          - "herdr-core: {{ hm_herdr.stdout | default('n/a') }}"
-          - "user@{{ hm_uid }}: {{ hm_user_manager_status.stdout | default('n/a') }}"
-          - "nezha-user: {{ hm_nezha_user_status.stdout | default('n/a') }}"
-          - "generation: {{ (hm_build.stdout_lines | last) if hm_build is defined else 'n/a' }}"
+    - name: Verify
+      ansible.builtin.import_role:
+        name: hm_verify
       tags: [verify, restore]

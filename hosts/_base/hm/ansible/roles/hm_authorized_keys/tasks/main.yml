@@ -1,0 +1,21 @@
+---
+# authorized_key's exclusive is not loop-aware, so one marker block is the
+# revocable representation. Keys outside this block (first-contact) are not
+# removed by this role.
+- name: Manage authorized keys block
+  ansible.builtin.blockinfile:
+    path: "{{ hm_home }}/.ssh/authorized_keys"
+    create: true
+    mode: "0600"
+    marker: "# {mark} ANSIBLE MANAGED HM KEYS"
+    block: "{{ hm_authorized_keys | join('\n') }}"
+  when: hm_authorized_keys | length > 0
+  tags: [authorized-keys, restore]
+
+- name: Remove authorized keys block when empty
+  ansible.builtin.blockinfile:
+    path: "{{ hm_home }}/.ssh/authorized_keys"
+    marker: "# {mark} ANSIBLE MANAGED HM KEYS"
+    state: absent
+  when: hm_authorized_keys | length == 0
+  tags: [authorized-keys, restore]

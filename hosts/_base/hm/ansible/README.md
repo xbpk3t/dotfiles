@@ -73,6 +73,24 @@ tasks already ran. `always` tasks (preflight) run regardless.
 | `verify` | hc/herdr-core, user manager, optional Nezha user unit, secret render |
 | `restore` | same play with `--tags restore` (bootstrap + user-manager + keys + build/activate + verify) |
 
+## Roles
+
+`bootstrap.yml` is one play; `import_role` keeps the phases in separate files
+while sharing facts/registered vars (`hm_build_result`) inside the play:
+
+```text
+roles/hm_preflight      user uid/home/runtime preflight
+roles/hm_bootstrap      nix-portable store/binary, /nix, wrappers
+roles/hm_user_manager   pam/apt, runtime dir, linger, user@uid
+roles/hm_authorized_keys  marker block
+roles/hm_build          mihomo egress, tar/unpack, nix build
+roles/hm_activate       legacy cleanup, record generation, activate
+roles/hm_system_extras  shell, herdr links
+roles/hm_verify         hc/herdr-core, user manager, Nezha, debug
+```
+
+`deploy.nu` and the Taskfile main entry still call `bootstrap.yml`.
+
 ## Variables
 
 Group defaults live in `group_vars/hm.yml`; per-node overrides in

@@ -1,0 +1,83 @@
+---
+# /nix visibility + nix-portable wrappers. First-contact installs these; the
+# main play ensures/validates them before build.
+- name: Check nix-portable store
+  ansible.builtin.stat:
+    path: "{{ hm_home }}/.nix-portable/nix"
+  register: hm_bootstrap_nix_portable
+  tags: [bootstrap, restore]
+
+- name: Require nix-portable store
+  ansible.builtin.assert:
+    that:
+      - hm_bootstrap_nix_portable.stat.isdir
+    fail_msg: "{{ hm_home }}/.nix-portable/nix missing; run first-contact first"
+  tags: [bootstrap, restore]
+
+- name: Check nix-portable binary
+  ansible.builtin.stat:
+    path: "{{ hm_home }}/.local/bin/nix-portable"
+  register: hm_bootstrap_nix_portable_bin
+  tags: [bootstrap, restore]
+
+- name: Require nix-portable binary
+  ansible.builtin.assert:
+    that:
+      - hm_bootstrap_nix_portable_bin.stat.exists
+      - hm_bootstrap_nix_portable_bin.stat.executable
+    fail_msg: "{{ hm_home }}/.local/bin/nix-portable missing/not executable; run first-contact first"
+  tags: [bootstrap, restore]
+
+- name: Check /nix
+  ansible.builtin.stat:
+    path: /nix
+    follow: false
+  register: hm_bootstrap_nix
+  tags: [bootstrap, restore]
+
+- name: Read /nix target  # noqa: command-instead-of-module
+  ansible.builtin.command:
+    cmd: readlink -f /nix
+  register: hm_bootstrap_nix_target
+  changed_when: false
+  failed_when: false
+  when: hm_bootstrap_nix.stat.exists
+  tags: [bootstrap, restore]
+
+- name: Validate existing /nix
+  ansible.builtin.assert:
+    that:
+      - not hm_bootstrap_nix.stat.exists or (hm_bootstrap_nix.stat.islnk and hm_bootstrap_nix_target.stdout == hm_home + "/.nix-portable/nix")
+    fail_msg: "/nix exists but is not a symlink to {{ hm_home }}/.nix-portable/nix; fix manually"
+  when: hm_bootstrap_nix.stat.exists
+  tags: [bootstrap, restore]
+
+- name: Expose nix-portable store at /nix
+  ansible.builtin.file:
+    src: "{{ hm_home }}/.nix-portable/nix"
+    dest: /nix
+    state: link
+    force: true
+  when: not hm_bootstrap_nix.stat.exists
+  tags: [bootstrap, restore]
+
+- name: Ensure local bin directory
+  ansible.builtin.file:
+    path: "{{ hm_home }}/.local/bin"
+    state: directory
+    mode: "0755"
+  tags: [bootstrap, restore]
+
+- name: Ensure nix-portable command wrappers
+  ansible.builtin.copy:
+    dest: "{{ hm_home }}/.local/bin/{{ item }}"
+    mode: "0755"
+    content: |
+      #!/usr/bin/env bash
+      exec {{ hm_home }}/.local/bin/nix-portable {{ item }} "$@"
+  loop:
+    - nix
+    - nix-env
+    - nix-store
+    - nix-build
+  tags: [bootstrap, restore]

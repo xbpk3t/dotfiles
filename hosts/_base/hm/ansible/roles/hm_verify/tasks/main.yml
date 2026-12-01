@@ -1,0 +1,58 @@
+---
+- name: Verify hc
+  ansible.builtin.command:
+    cmd: "{{ hm_home }}/.local/bin/hc --version"
+  register: hm_verify_hc
+  changed_when: false
+  tags: [verify, restore]
+
+- name: Verify herdr-core
+  ansible.builtin.command:
+    cmd: "{{ hm_home }}/.local/bin/herdr-core --version"
+  register: hm_verify_herdr
+  changed_when: false
+  tags: [verify, restore]
+
+- name: Verify user manager  # noqa: command-instead-of-module
+  ansible.builtin.command:
+    cmd: "systemctl is-active user@{{ hm_uid }}.service"
+  register: hm_verify_user_manager_status
+  changed_when: false
+  when: hm_user_manager
+  tags: [verify, restore]
+
+- name: Start Nezha user unit  # noqa: command-instead-of-module
+  ansible.builtin.command:
+    cmd: systemctl --user start nezha-agent.service
+  environment:
+    XDG_RUNTIME_DIR: "{{ hm_runtime_dir }}"
+  when: hm_nezha_user and hm_user_manager
+  changed_when: true
+  tags: [verify, restore]
+
+- name: Verify Nezha user unit  # noqa: command-instead-of-module
+  ansible.builtin.command:
+    cmd: systemctl --user is-active nezha-agent.service
+  environment:
+    XDG_RUNTIME_DIR: "{{ hm_runtime_dir }}"
+  register: hm_verify_nezha_user_status
+  changed_when: false
+  when: hm_nezha_user and hm_user_manager
+  tags: [verify, restore]
+
+- name: Verify Nezha client secret is rendered
+  ansible.builtin.command:
+    cmd: "{{ hm_home }}/.nix-profile/bin/jq -e '.client_secret | length > 0' {{ hm_home }}/.config/nezha/config.json"
+  changed_when: false
+  when: hm_nezha_user
+  tags: [verify, restore]
+
+- name: Show verification
+  ansible.builtin.debug:
+    msg:
+      - "hc: {{ hm_verify_hc.stdout | default('n/a') }}"
+      - "herdr-core: {{ hm_verify_herdr.stdout | default('n/a') }}"
+      - "user@{{ hm_uid }}: {{ hm_verify_user_manager_status.stdout | default('n/a') }}"
+      - "nezha-user: {{ hm_verify_nezha_user_status.stdout | default('n/a') }}"
+      - "generation: {{ (hm_build_result.stdout_lines | last) if hm_build_result is defined else 'n/a' }}"
+  tags: [verify, restore]
