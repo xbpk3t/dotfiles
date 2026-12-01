@@ -10,7 +10,6 @@
     marker: "# {mark} ANSIBLE MANAGED HM KEYS"
     block: "{{ hm_authorized_keys | join('\n') }}"
   when: hm_authorized_keys | length > 0
-  tags: [authorized-keys, restore]
 
 - name: Remove authorized keys block when empty
   ansible.builtin.blockinfile:
@@ -18,4 +17,3 @@
     marker: "# {mark} ANSIBLE MANAGED HM KEYS"
     state: absent
   when: hm_authorized_keys | length == 0
-  tags: [authorized-keys, restore]

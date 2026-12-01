@@ -1,20 +1,14 @@
 # hm-lightvela per-node overrides (vendor-managed Vela workbench).
 #
-# The platform user is root; keep it in sync with meta.nix ssh.user. The
-# group_vars defaults already target root, but keep explicit values so a
-# future non-root node copies the shape rather than the defaults.
-hm_user: root
-hm_home: /root
-hm_uid: 0
-hm_runtime_dir: /run/user/0
+# The platform user is root, which matches the group_vars defaults; a non-root
+# node overrides hm_user/hm_home/hm_uid here (runtime dir follows hm_uid).
 
 # The platform software-restore can fail/hold packages; try apt only as a
 # non-fatal fallback when pam_systemd is missing.
 hm_install_pam: true
 
-hm_set_shell: true
-hm_herdr_links: true
-hm_nezha_user: true
+# This node had the old bootstrap regular herdr/nezha configs.
+hm_legacy_cleanup: true
 
 # Managed authorized_keys marker block. The platform key MUST stay in this list;
 # removing a key revokes it on the next authorized-keys run. Keys outside the

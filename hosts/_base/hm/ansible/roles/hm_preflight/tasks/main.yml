@@ -1,20 +1,12 @@
 ---
-- name: Read expected user uid
-  ansible.builtin.command:
-    cmd: "id -u {{ hm_user }}"
-  register: hm_preflight_uid
-  changed_when: false
-  tags: [always]
-
 - name: "Preflight: Linux + systemd + expected user"
   ansible.builtin.assert:
     that:
       - ansible_facts.system == "Linux"
       - ansible_facts.service_mgr == "systemd"
       - ansible_facts.user_id == hm_user
+      - (ansible_facts.user_uid | string) == (hm_uid | string)
       - ansible_facts.env.HOME == hm_home
-      - hm_preflight_uid.stdout == hm_uid | string
       - hm_runtime_dir == "/run/user/" ~ (hm_uid | string)
     fail_msg: "hm target must be Linux/systemd/{{ hm_user }} with home={{ hm_home }}, uid={{ hm_uid }}, runtime={{ hm_runtime_dir }}"
     success_msg: "hm target preflight OK ({{ ansible_facts.virtualization_type | default('unknown') }})"
-  tags: [always]

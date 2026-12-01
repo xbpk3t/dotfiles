@@ -3,8 +3,7 @@
   ansible.builtin.user:
     name: "{{ hm_user }}"
     shell: "{{ hm_home }}/.nix-profile/bin/zsh"
-  when: hm_set_shell
-  tags: [system-extras, restore]
+  when: hm_system_extras_set_shell
 
 - name: Check herdr wrappers
   ansible.builtin.stat:
@@ -13,7 +12,7 @@
     - hc
     - herdr-core
   register: hm_system_extras_herdr_wrappers
-  tags: [system-extras, restore]
+  when: hm_herdr_links
 
 - name: Link herdr wrappers into /usr/local/bin
   ansible.builtin.file:
@@ -21,6 +20,5 @@
     dest: "/usr/local/bin/{{ item.item }}"
     state: link
     force: true
-  loop: "{{ hm_system_extras_herdr_wrappers.results }}"
+  loop: "{{ hm_system_extras_herdr_wrappers.results | default([]) }}"
   when: hm_herdr_links and item.stat.exists
-  tags: [system-extras, restore]

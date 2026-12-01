@@ -1,7 +1,6 @@
 {
   config,
   hostMeta,
-  lib,
   mylib,
   ...
 }:
@@ -10,9 +9,9 @@
     # herdr-core config only. The package/wrappers stay on the first-contact
     # bootstrap path: ~/.nix-profile/bin/hc would shadow the socket-aware
     # wrappers in ~/.local/bin and break herdr-app's socket selection.
-    (mylib.relativeToRoot "home/hm/herdr-core.nix")
+    (mylib.relativeToRoot "home/base/devops/herdr-core.nix")
 
-    # Nezha is a user service by default (system unit is an optional fallback).
+    # Nezha is a user service; there is no system-unit fallback.
     (mylib.relativeToRoot "home/hm/nezha.nix")
 
     # home/core: curated for vendor PAs. No db/ms/cntr/taskfile; those are
@@ -31,13 +30,21 @@
   ];
 
   # Platform user is a fleet fact (meta.nix ssh.user); do not duplicate it
-  # in every host's home.nix. home/core/init.nix derives homeDirectory.
-  home.username = lib.mkForce hostMeta.ssh.user;
+  # in every host's home.nix. home/core/init.nix derives homeDirectory from it.
+  home.username = hostMeta.ssh.user;
 
   # first-contact writes ~/.local/bin wrappers; HM owns PATH so no shell rc
   # append is needed.
   home.sessionPath = [ "${config.home.homeDirectory}/.local/bin" ];
 
-  # Tailnet SSH entries only; GitHub identity/key stays off (option default).
-  modules.devops.ssh.enable = true;
+  modules.devops = {
+    herdr-core = {
+      enable = true;
+      installPackage = false;
+      settings.restore_screen = true;
+    };
+
+    # Tailnet SSH entries only; GitHub identity/key stays off (option default).
+    ssh.enable = true;
+  };
 }

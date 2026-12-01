@@ -7,7 +7,6 @@
   ansible.builtin.stat:
     path: "{{ hm_home }}/.config/systemd/user/mihomo.service"
   register: hm_build_mihomo_unit
-  tags: [build, restore]
 
 - name: Start existing proxy for build egress  # noqa: command-instead-of-module
   ansible.builtin.command:
@@ -17,7 +16,6 @@
   when: hm_user_manager and hm_build_mihomo_unit.stat.exists
   failed_when: false
   changed_when: false
-  tags: [build, restore]
 
 - name: Wait for mihomo TUN  # noqa: command-instead-of-module, ignore-errors
   ansible.builtin.command:
@@ -30,7 +28,6 @@
   failed_when: false
   ignore_errors: true
   when: hm_user_manager and hm_build_mihomo_unit.stat.exists
-  tags: [build, restore]
 
 - name: Create source tarball on the control node  # noqa: command-instead-of-module
   ansible.builtin.command:
@@ -40,26 +37,22 @@
       --exclude=.terraform --exclude=node_modules --exclude=result --exclude=result-* .
   delegate_to: localhost
   changed_when: false
-  tags: [build, restore]
 
 - name: Replace remote source
   ansible.builtin.file:
     path: "{{ hm_remote_src }}"
     state: absent
-  tags: [build, restore]
 
 - name: Recreate remote source
   ansible.builtin.file:
     path: "{{ hm_remote_src }}"
     state: directory
     mode: "0755"
-  tags: [build, restore]
 
 - name: Unpack source
   ansible.builtin.unarchive:
     src: "{{ hm_tar }}"
     dest: "{{ hm_remote_src }}"
-  tags: [build, restore]
 
 # nix-portable binds emptyroot as /; unsandboxed builds write $HOME
 # (= /homeless-shelter) into that fake root, and Nix then refuses every
@@ -71,7 +64,6 @@
   loop:
     - "{{ hm_home }}/.nix-portable/emptyroot/homeless-shelter"
     - /homeless-shelter
-  tags: [build, restore]
 
 - name: Build home configuration locally
   ansible.builtin.command:
@@ -83,4 +75,3 @@
     PATH: "{{ hm_home }}/.local/bin:{{ ansible_facts.env.PATH }}"
   register: hm_build_result
   changed_when: true
-  tags: [build, restore]

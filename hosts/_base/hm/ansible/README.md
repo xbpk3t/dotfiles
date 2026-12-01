@@ -7,8 +7,8 @@ Target-only Ansible for vendor-managed `kind = "home"` PAs.
 Nix owns the desired home state (`homeConfigurations.<node>`, `home/hm`). This
 playbook owns the runtime transitions Nix cannot perform: `/nix` visibility,
 nix-portable wrappers, user manager/linger, `authorized_keys`, build/activate,
-and optional system-unit/shell/link fallbacks. Platform-owned daemons
-(tailscaled, sshd, network) stay untouched.
+and optional shell/link fallbacks. Platform-owned daemons (tailscaled, sshd,
+network) stay untouched.
 
 The PA builds its own HM generation with `nix-portable`; Ansible does not build
 on dev/agt and does not transfer a 778MB closure. It does not support a
@@ -61,10 +61,11 @@ by the playbook.
 
 ## Tags
 
-Tags are **task-level**; the play itself has no tags. Run without tags for the
-full apply. `--tags restore` runs the recovery subset; using a single functional
-tag such as `build` or `verify` is for debugging and may assume its prerequisite
-tasks already ran. `always` tasks (preflight) run regardless.
+Tags are **role-level**: each `import_role` in `bootstrap.yml` carries the tag
+list for every task in that role; the play itself has no tags. Run without tags
+for the full apply. `--tags restore` runs the recovery subset; using a single
+functional tag such as `build` or `verify` is for debugging and may assume its
+prerequisite tasks already ran. `always` tasks (preflight) run regardless.
 
 | Tag | Tasks |
 |---|---|
@@ -101,16 +102,18 @@ roles/hm_verify         hc/herdr-core, user manager, Nezha, debug
 Group defaults live in `group_vars/hm.yml`; per-node overrides in
 `host_vars/<node>.yml`:
 
-* `hm_user`, `hm_home`, `hm_uid`, `hm_runtime_dir` — platform user facts (sync
-  `meta.nix` `ssh.user`).
+* `hm_user`, `hm_home`, `hm_uid` — platform user facts (sync `meta.nix`
+  `ssh.user`); `hm_runtime_dir` follows `hm_uid`.
 * `hm_user_manager` — enable user manager/linger (required for sops/mihomo/
   atuin/nezha user services).
 * `hm_install_pam` — try apt `libpam-systemd` when missing; best-effort, never
   aborts.
-* `hm_set_shell` — change the platform user shell to zsh (system-level).
+* `hm_system_extras_set_shell` — change the platform user shell to zsh
+  (system-level).
 * `hm_herdr_links` — link `hc`/`herdr-core` into `/usr/local/bin`.
-* `hm_nezha_user` — start/verify the Nezha user unit; must match the node's
-  `modules.hm.nezha.enable` and the unit path.
+* `hm_legacy_cleanup` — one-time migration: remove legacy bootstrap regular
+  herdr/nezha configs before activation. Enable only on nodes that had the old
+  bootstrap path.
 * `hm_authorized_keys` — managed marker block. The platform key
   (`hermes-workbench-client` for lightvela) MUST be in the list; removing a key
   revokes it on the next `authorized-keys` run. Keys outside the marker block

@@ -1,7 +1,7 @@
 # hm-only PA 的 mihomo client（TUN 透明代理）。
 #
 # PA 没有系统层控制权，用 Home Manager 的 user service 承载（root + user@0 +
-# linger，见 hosts/_base/hm/restore.sh）。策略/订阅发现复用
+# linger，见 hosts/_base/hm/ansible/roles/hm_user_manager）。策略/订阅发现复用
 # lib/mihomo/client-config.nix，与 nixos/sm 轨同一份逻辑。
 #
 # 与 NixOS 轨的唯一差异：sops-nix 在 HM 侧把模板渲染到

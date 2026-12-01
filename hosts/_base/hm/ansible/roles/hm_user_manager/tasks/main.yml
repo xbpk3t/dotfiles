@@ -6,7 +6,7 @@
     patterns: pam_systemd.so
     recurse: true
   register: hm_user_manager_pam
-  tags: [user-manager, restore]
+  when: hm_user_manager and hm_install_pam
 
 - name: Install libpam-systemd (best-effort fallback)
   ansible.builtin.apt:
@@ -15,7 +15,6 @@
     update_cache: true
   when: hm_user_manager and hm_install_pam and hm_user_manager_pam.matched == 0
   failed_when: false
-  tags: [user-manager, restore]
 
 - name: Ensure runtime dir
   ansible.builtin.file:
@@ -23,18 +22,15 @@
     state: directory
     mode: "0700"
   when: hm_user_manager
-  tags: [user-manager, restore]
 
 - name: Enable linger
   ansible.builtin.command:
     cmd: "loginctl enable-linger {{ hm_user }}"
   changed_when: false
   when: hm_user_manager
-  tags: [user-manager, restore]
 
 - name: Start user manager
   ansible.builtin.systemd:
     name: "user@{{ hm_uid }}.service"
     state: started
   when: hm_user_manager
-  tags: [user-manager, restore]

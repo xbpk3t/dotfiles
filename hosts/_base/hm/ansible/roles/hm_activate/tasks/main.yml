@@ -4,7 +4,6 @@
     content: "{{ hm_build_result.stdout_lines | last }}\n"
     dest: "{{ hm_generation_file }}"
     mode: "0644"
-  tags: [activate, restore]
 
 # The old bootstrap wrote this as a regular file; HM's force flag did not
 # replace it, so the Nix-owned symlink stayed shadowed. Remove the legacy
@@ -14,14 +13,12 @@
     path: "{{ hm_home }}/.config/herdr-core/config.toml"
     follow: false
   register: hm_activate_herdr_config
-  tags: [activate, restore]
 
 - name: Remove legacy bootstrap herdr config
   ansible.builtin.file:
     path: "{{ hm_home }}/.config/herdr-core/config.toml"
     state: absent
-  when: hm_activate_herdr_config.stat.exists and not hm_activate_herdr_config.stat.islnk
-  tags: [activate, restore]
+  when: hm_legacy_cleanup and hm_activate_herdr_config.stat.exists and not hm_activate_herdr_config.stat.islnk
 
 # Same collision class as herdr: a legacy regular config shadows HM's link.
 - name: Check legacy nezha config
@@ -29,14 +26,12 @@
     path: "{{ hm_home }}/.config/nezha/config.json"
     follow: false
   register: hm_activate_nezha_config
-  tags: [activate, restore]
 
 - name: Remove legacy regular nezha config
   ansible.builtin.file:
     path: "{{ hm_home }}/.config/nezha/config.json"
     state: absent
-  when: hm_nezha_user and hm_activate_nezha_config.stat.exists and not hm_activate_nezha_config.stat.islnk
-  tags: [activate, restore]
+  when: hm_legacy_cleanup and hm_activate_nezha_config.stat.exists and not hm_activate_nezha_config.stat.islnk
 
 - name: Activate HM generation
   ansible.builtin.command:
@@ -48,4 +43,3 @@
     XDG_RUNTIME_DIR: "{{ hm_runtime_dir }}"
     PATH: "{{ hm_home }}/.local/bin:{{ ansible_facts.env.PATH }}"
   changed_when: true
-  tags: [activate, restore]

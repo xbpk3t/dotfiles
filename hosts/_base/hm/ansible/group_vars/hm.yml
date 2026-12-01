@@ -3,6 +3,8 @@
 # Ansible connects over SSH. Keep the interpreter here (not only in the static
 # inventory) so inventories generated from flake `deployRoutes` behave the same.
 ansible_python_interpreter: /usr/bin/python3
+# Platform reset / new host key: accept the new key without prompting.
+ansible_ssh_common_args: -o StrictHostKeyChecking=accept-new
 
 # The source is the dotfiles tree; the playbook is under hosts/_base/hm/ansible,
 # so ../../../.. is the repo root. `hm_source` can be overridden from the CLI
@@ -17,15 +19,17 @@ hm_generation_file: "{{ hm_home }}/.hm-generation"
 hm_user: root
 hm_home: /root
 hm_uid: 0
-hm_runtime_dir: /run/user/0
+hm_runtime_dir: "/run/user/{{ hm_uid }}"
 
 # Runtime bootstrap switches. Nix owns home state; Ansible only performs the
 # transitions that Nix cannot (user manager, /nix, keys, activation).
 hm_user_manager: true
 hm_install_pam: false
-hm_set_shell: true
+hm_system_extras_set_shell: true
 hm_herdr_links: true
-hm_nezha_user: false
+# One-time migration: remove legacy bootstrap regular configs (herdr/nezha)
+# before HM activation. Enable only on nodes that had the old bootstrap path.
+hm_legacy_cleanup: false
 hm_authorized_keys: []
 
 # First-contact (B-only: agt proxy). nix-portable/herdr/HM first install

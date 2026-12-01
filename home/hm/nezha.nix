@@ -3,9 +3,6 @@
 # The default path is a user unit: it lives in ~/.config/systemd/user, follows
 # the platform user, and is recreated by HM after a platform reset. It needs
 # the user manager + linger, which the Ansible bootstrap ensures.
-#
-# hosts/_base/hm/nezha-agent.service remains as an optional system-unit fallback
-# for platforms where the user manager cannot be enabled (hm_nezha_system=1).
 {
   config,
   lib,
@@ -41,8 +38,8 @@ in
       disable_force_update = true;
     };
 
-    # Keep the path for manual use. force handles legacy regular files from the
-    # old system-unit setup; without it HM activation can collide.
+    # Keep the path for manual use. force handles any legacy regular file;
+    # without it HM activation can collide.
     home.file.".config/nezha/config.json" = {
       force = true;
       source = config.lib.file.mkOutOfStoreSymlink config.sops.templates."nezha-config".path;

@@ -32,7 +32,6 @@ hosts/hm/
 
 home/hm/
   default.nix     # shared HM profile; per-node modules opt-in
-  herdr-core.nix  # config-only; package/wrappers stay on bootstrap
   nezha.nix       # Nezha HM user unit
   mihomo.nix      # mihomo HM user unit
 
@@ -48,15 +47,8 @@ hosts/_base/hm/
 ## Adding a new hm node
 
 Create `hosts/hm/<name>/{meta.nix,home.nix,README.md}` with `kind = "home"`,
-`system`, `stateVersion`, `tailscale.ip`, `ssh.user`. Then:
-
-- add a `topology.nix` `manualNodes` entry (the `missingNonNixos` assert
-  requires it);
-- add `hosts/_base/hm/ansible/host_vars/<name>.yml` for user/home/uid,
-  `hm_authorized_keys`, `hm_nezha_user`, and system flags;
-- if the node is on the tailnet, update terranix device tags/ACL and run
-  `task tf:terranix`;
-- import the needed `home/hm` modules/`secrets` in the node's `home.nix`.
+`system`, `stateVersion`, `tailscale.ip`, `ssh.user`, then follow the onboarding
+checklist in `hosts/_base/hm/README.md` (topology, host_vars, terranix, modules).
 
 `lib/fleet` derives `deployDriver = "ansible-hm"` from `kind = "home"`; the
 node appears in `task nix:deploy:hm` via `.#deployRoutes`; the Ansible

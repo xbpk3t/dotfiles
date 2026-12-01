@@ -9,7 +9,7 @@ Scaffolding for `kind = "home"` vendor-managed PAs. A node lives in
 |---|---|
 | Platform | boot, kernel, sshd, tailscaled, network, apt packages, platform user/keys |
 | Nix (`home/hm`, `homeConfigurations.<node>`) | packages, dotfiles, shell/PATH, ssh client config, git/gh, sops templates, user services (mihomo, atuin, nezha) |
-| Ansible (`hosts/_base/hm/ansible`) | runtime transitions Nix cannot do: `/nix`, nix-portable wrappers, user manager/linger, `authorized_keys`, build/activate, optional system fallbacks |
+| Ansible (`hosts/_base/hm/ansible`) | runtime transitions Nix cannot do: `/nix`, nix-portable wrappers, user manager/linger, `authorized_keys`, build/activate, optional shell/link fallbacks |
 
 Nix owns the desired home state. Ansible owns the transitions to make the
 machine able to realize it. Do not move home config into Ansible; do not put
@@ -40,9 +40,9 @@ platform package/daemon management into Nix.
    the tailnet MagicDNS name when possible.
 2. `topology.nix`: `manualNodes` entry; the `missingNonNixos` assert requires
    every non-NixOS fleet node to be covered.
-3. `hosts/_base/hm/ansible/host_vars/<name>.yml`: `hm_user/home/uid/runtime`,
-   `hm_authorized_keys` (marker block; include the platform key), `hm_nezha_user`,
-   and other system flags.
+3. `hosts/_base/hm/ansible/host_vars/<name>.yml`: only the real overrides
+   (non-root user/home/uid, `hm_authorized_keys` including the platform key,
+   system flags). Nezha is detected from the HM unit file, not a flag.
 4. If the node is on the tailnet: terranix device tags/ACL; regenerate
    `generated.tf.json` with `task tf:terranix`. Do not hand-edit it.
 5. `home/hm` imports are shared; enable only the per-node services/secrets it
