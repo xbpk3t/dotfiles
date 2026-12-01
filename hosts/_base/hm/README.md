@@ -17,10 +17,10 @@ platform package/daemon management into Nix.
 
 ## Known exceptions (B design)
 
-* **herdr-core package/wrappers** stay on `bootstrap.sh`. HM owns only
-  `~/.config/herdr-core/config.toml`; if HM installed the package,
-  `~/.nix-profile/bin/hc` would shadow the socket-aware wrappers in
-  `~/.local/bin`.
+* **herdr-core package/wrappers** are installed by the `first-contact.yml`
+  Ansible play (B: agt proxy). HM owns only `~/.config/herdr-core/config.toml`;
+  if HM installed the package, `~/.nix-profile/bin/hc` would shadow the
+  socket-aware wrappers in `~/.local/bin`.
 * **user manager/linger** is a system-level prerequisite for sops/mihomo/atuin/
   nezha user services. Ansible ensures it; `libpam-systemd` apt is best-effort
   and never aborts.
@@ -58,10 +58,10 @@ task nix:hm:apply NODES=<node>     # all or selected
 task nix:hm:restore NODES=<node>   # platform reset recovery
 ```
 
-`bootstrap.sh` is first-contact only (nix-portable + herdr package/wrappers +
-optional first SSH key). Platform-reset recovery is the same Ansible playbook
-with `--tags restore`; there is no separate restore shell. If SSH/Python is
-broken, run `bootstrap.sh` manually and then the playbook once connectivity is
-back.
+`first-contact.yml` is first-contact only (nix-portable + herdr package/wrappers
+through the agt proxy; the operator supplies an authorized key/console
+credential). Platform-reset recovery is the normal Ansible playbook with
+`--tags restore`; there is no separate restore shell. If SSH/Python is broken,
+use the platform console, then first-contact + the main playbook.
 
 See `ansible/README.md` for tags, variables, and the exact task split.

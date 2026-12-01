@@ -63,9 +63,10 @@ Per-node facts:
 Nezha is the HM user unit (`home/hm/nezha.nix`); there is no system-unit
 fallback.
 
-herdr-core package/wrappers remain on `bootstrap.sh` (B exception). HM owns
-only `~/.config/herdr-core/config.toml`; if HM installed the package,
-`~/.nix-profile/bin/hc` would shadow the socket-aware wrappers.
+herdr-core package/wrappers are installed by the `first-contact.yml` Ansible
+play (B: agt proxy). HM owns only `~/.config/herdr-core/config.toml`; if HM
+installed the package, `~/.nix-profile/bin/hc` would shadow the socket-aware
+wrappers.
 
 ## Activate / restore
 
@@ -77,7 +78,8 @@ task nix:hm:restore NODES=hm-lightvela
 
 The playbook tags are documented in `hosts/_base/hm/ansible/README.md`.
 Platform-reset recovery is `task nix:hm:restore` (Ansible `--tags restore`);
-if SSH/Python is unavailable, run `bootstrap.sh` manually and retry.
+if SSH/Python is unavailable, use the platform console, then
+`task nix:hm:first-contact` with an authorized key and retry.
 
 ## Security notes
 
@@ -86,5 +88,5 @@ if SSH/Python is unavailable, run `bootstrap.sh` manually and retry.
 - The device is `tag:vps`; if it should not retain vps-role tailnet access,
   deauth/remove the tag or move it to a dedicated minimal tag.
 - The platform key `hermes-workbench-client` must stay in `authorized_keys`;
-  the Ansible merge uses `exclusive: false`, and `bootstrap.sh --ssh-key` is
-  first-contact.
+  the Ansible marker block manages keys; the operator's first-contact SSH key
+  is outside the block.

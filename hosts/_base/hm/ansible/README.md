@@ -20,21 +20,26 @@ proxy rules; CN destinations (including mirrors) go direct via `GEOIP,CN`.
 No proxy env, `NO_PROXY`, or `--option substituters` is injected.
 
 The first install is special: the generation that installs mihomo cannot use
-it yet. Bootstrap it manually from the control node with the agt proxy
-(`HTTP(S)_PROXY=http://100.66.22.92:7890`, `NO_PROXY` for tailnet/private
-ranges) and default substituters; after that, plain `task nix:deploy:hm`
-works. The agt tailnet ACL/firewall grant for the PA stays available for this
-manual fallback.
+it yet. Run `task nix:hm:first-contact` with an operator key; it installs
+nix-portable + herdr-core through the agt proxy
+(`http://100.66.22.92:7890`). After that, plain `task nix:deploy:hm` works.
+The PA's sshd is key-only; first contact needs an already-authorized key or
+platform console. No closure-transfer fallback.
 
 ## Usage
 
 From the repo root (Mac or agt; both have ansible + SSH to the PA):
 
 ```bash
+task nix:hm:first-contact -- --private-key ~/.ssh/id_ed25519  # fresh/reset PA
 task nix:deploy:hm               # hm track: multi-select ansible-hm nodes
 task nix:hm:apply                # hm-only: all ansible-hm nodes
 task nix:hm:apply NODES=<node>
 ```
+
+`first-contact` is B-only: nix-portable/herdr download through the agt proxy.
+The PA sshd is `PasswordAuthentication no` / `PermitRootLogin
+prohibit-password`; use an authorized key or platform console, not password.
 
 The inventory is generated from flake `.#deployRoutes` (`host`/`sshUser` from
 `hosts/hm/<node>/meta.nix`). `inventory/hm.ini` is only a manual override
@@ -51,8 +56,8 @@ The build source is the current dotfiles tree (`hm_source` in
 
 Authorized keys are managed as a marker block in `~/.ssh/authorized_keys`
 (`# BEGIN/END ANSIBLE MANAGED HM KEYS`); no extra Ansible collection is needed.
-Keys outside the block (first-contact `bootstrap.sh --ssh-key`) are not
-removed by the playbook.
+Keys outside the block (the operator's first-contact SSH key) are not removed
+by the playbook.
 
 ## Tags
 
@@ -109,7 +114,7 @@ Group defaults live in `group_vars/hm.yml`; per-node overrides in
 * `hm_authorized_keys` — managed marker block. The platform key
   (`hermes-workbench-client` for lightvela) MUST be in the list; removing a key
   revokes it on the next `authorized-keys` run. Keys outside the marker block
-  (first-contact `bootstrap.sh --ssh-key`) are not managed.
+  (the operator's first-contact SSH key) are not managed.
 
 ## Recovery after a platform image reset
 
@@ -120,18 +125,18 @@ task nix:hm:restore
 
 `--tags restore` runs the same playbook tasks: preflight, `/nix`/wrappers,
 user manager/linger, `authorized_keys`, build, activate, system extras, and
-verify. There is no separate restore shell. If SSH/Python is unavailable, run
-`bootstrap.sh` manually once connectivity is back, then this playbook. The
-platform must have started the workbench first; `reboot` inside the
-systemd-nspawn container does not auto-start it.
+verify. There is no separate restore shell. If SSH/Python is unavailable, use
+the platform console to restore connectivity/key, then run first-contact and
+this playbook. The platform must have started the workbench first; `reboot`
+inside the systemd-nspawn container does not auto-start it.
 
 ## Scope
 
 - hm-only; do not point this at NixOS or sm-vps hosts.
 - Current implementation targets Linux + systemd + persistent home + **root**.
   Non-root/sudo is not implemented yet; do not assume it works.
-- `libpam-systemd`/`user@0` is the same hm-only system-level change as
-  `bootstrap.sh --user-manager`.
+- `libpam-systemd`/`user@0` is the same hm-only system-level change performed
+  by the `hm_user_manager` role.
 - Nezha is the HM user unit (`home/hm/nezha.nix`); there is no system-unit
   fallback.
 - `herdr-core` package/config wrappers remain on the bootstrap path; this

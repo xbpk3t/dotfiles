@@ -34,8 +34,8 @@
   # in every host's home.nix. home/core/init.nix derives homeDirectory.
   home.username = lib.mkForce hostMeta.ssh.user;
 
-  # bootstrap.sh writes ~/.local/bin wrappers; HM owns PATH so the script no
-  # longer has to append a block to .profile/.bashrc/.zshrc.
+  # first-contact writes ~/.local/bin wrappers; HM owns PATH so no shell rc
+  # append is needed.
   home.sessionPath = [ "${config.home.homeDirectory}/.local/bin" ];
 
   # Tailnet SSH entries only; GitHub identity/key stays off (option default).

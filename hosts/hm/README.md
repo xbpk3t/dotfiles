@@ -38,8 +38,11 @@ home/hm/
 
 hosts/_base/hm/
   README.md       # Nix/Ansible/platform boundary + onboarding checklist
-  bootstrap.sh    # first-contact nix-portable/herdr-core installer
-  ansible/        # parameterized playbook + group_vars/host_vars
+  ansible/
+    bootstrap.yml       # one play + roles (build/activate/verify)
+    first-contact.yml   # B-only nix-portable/herdr via agt proxy
+    roles/              # hm_* roles
+    group_vars/ host_vars/
 ```
 
 ## Adding a new hm node
