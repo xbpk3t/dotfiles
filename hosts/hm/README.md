@@ -66,6 +66,7 @@ onboarding (topology/host_vars are part of it).
 ## Build / apply (hm-only)
 
 ```bash
+task nix:hm:first-contact -- --private-key ~/.ssh/id_ed25519  # fresh/reset PA
 task nix:hm:apply NODES=<node>
 task nix:deploy:hm                 # multi-select
 task nix:hm:restore NODES=<node>   # platform-reset recovery

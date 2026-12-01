@@ -21,7 +21,7 @@ Vendor-managed Vela workbench (`lightvela`).
 
 ## Current state (2026-12-01)
 
-The PA is online at `100.119.114.58` / `tag:vps` and deployed with the
+The PA is online at `100.119.114.58` / `tag:vps + tag:hm` and deployed with the
 C-Ansible/B generation:
 
 - `/nix` -> `/root/.nix-portable/nix`; HM generation recorded at
@@ -39,9 +39,11 @@ C-Ansible/B generation:
   apt/systemd package state is still platform-owned and may be unreliable;
   this is not managed by the repo.
 
-P6 (`LUC-606`) deployed and verified the generation. The tailnet ACL alias
-now points at `100.119.114.58`; `tf:plan` is clean. Deploying the agt host
-firewall (for the manual agt proxy fallback) is a separate confirmation.
+LUC-610 follow-up deployed `tag:hm` + `hm_join`, removed the per-host ACL
+alias/`hmPaIp`, and changed agt to allow 7890 from `tailscale0` (ACL
+`tag:hm → agt:7890`). The agt host was deployed; PA→agt proxy returns 200.
+`first-contact.yml` replaced `bootstrap.sh`; it is idempotent on this PA.
+`tf:plan` is clean.
 
 ## Design
 
