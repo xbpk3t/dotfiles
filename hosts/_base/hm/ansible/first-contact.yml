@@ -1,0 +1,194 @@
+---
+# B-only first contact: install nix-portable + herdr-core through the agt
+# mihomo proxy. Connection credentials are provided by the operator
+# (--private-key, or --ask-pass when the platform allows passwords; this PA is
+# key-only). No closure-transfer fallback.
+#
+# After this play, run the main bootstrap.yml (task nix:deploy:hm) for build/
+- name: "Hm PA first contact (B: agt proxy)"
+  hosts: hm
+  gather_facts: false
+  become: false
+
+  tasks:
+    - name: Check Python
+      ansible.builtin.raw: command -v python3
+      register: hm_fc_python
+      changed_when: false
+      failed_when: false
+
+    - name: Install Python (best-effort)
+      ansible.builtin.raw: >-
+        apt-get update -qq &&
+        DEBIAN_FRONTEND=noninteractive apt-get install -y python3
+      when: hm_fc_python.rc != 0
+      changed_when: true
+      failed_when: false
+
+    - name: Ensure local bin directory
+      ansible.builtin.file:
+        path: "{{ hm_home }}/.local/bin"
+        state: directory
+        mode: "0755"
+
+    # force: false keeps an existing binary; the hm_bootstrap role validates it.
+    - name: Download nix-portable
+      ansible.builtin.get_url:
+        url: "{{ hm_nix_portable_url }}"
+        dest: "{{ hm_home }}/.local/bin/nix-portable"
+        mode: "0755"
+        force: false
+        use_proxy: true
+      environment: "{{ hm_first_contact_env }}"
+
+    - name: Initialize nix-portable store  # noqa: command-instead-of-module
+      ansible.builtin.command:
+        argv:
+          - "{{ hm_home }}/.local/bin/nix-portable"
+          - nix
+          - --version
+      environment: "{{ hm_first_contact_env }}"
+      register: hm_fc_nix_version
+      changed_when: false
+      failed_when: false
+
+    - name: Require nix-portable store
+      ansible.builtin.assert:
+        that:
+          - hm_fc_nix_version.rc == 0
+        fail_msg: "nix-portable failed to initialize; check the agt proxy"
+
+    - name: Check existing herdr wrappers
+      ansible.builtin.stat:
+        path: "{{ hm_home }}/.local/bin/{{ item }}"
+      loop:
+        - hc
+        - herdr-core
+      register: hm_fc_herdr_wrappers
+
+    - name: Check hc wrapper works  # noqa: command-instead-of-module
+      ansible.builtin.command:
+        cmd: "{{ hm_home }}/.local/bin/hc --version"
+      register: hm_fc_hc_version
+      changed_when: false
+      failed_when: false
+      when: hm_fc_herdr_wrappers.results[0].stat.exists
+
+    # A wrapper records the store path, but the store can be GC'd or only one
+    # wrapper can be missing. Rebuild wrappers/install whenever either wrapper
+    # is absent or the existing hc does not execute.
+    - name: Install herdr-core and write wrappers when missing
+      when: >-
+        not hm_fc_herdr_wrappers.results[0].stat.exists
+        or not hm_fc_herdr_wrappers.results[1].stat.exists
+        or (hm_fc_hc_version.rc | default(1)) != 0
+      block:
+        - name: Read nix profile  # noqa: command-instead-of-module
+          ansible.builtin.command:
+            argv:
+              - "{{ hm_home }}/.local/bin/nix-portable"
+              - nix
+              - --extra-experimental-features
+              - "nix-command flakes"
+              - --accept-flake-config
+              - profile
+              - list
+          environment: "{{ hm_first_contact_env }}"
+          register: hm_fc_profile
+          changed_when: false
+          failed_when: false
+
+        - name: Find herdr-core hc  # noqa: command-instead-of-shell
+          ansible.builtin.shell:
+            cmd: "ls -1 {{ hm_home }}/.nix-portable/nix/store/*-herdr-core-*/bin/hc"
+          register: hm_fc_hc
+          changed_when: false
+          failed_when: false
+
+        - name: Remove stale herdr-core profile  # noqa: command-instead-of-module
+          ansible.builtin.command:
+            argv:
+              - "{{ hm_home }}/.local/bin/nix-portable"
+              - nix
+              - --extra-experimental-features
+              - "nix-command flakes"
+              - --accept-flake-config
+              - profile
+              - remove
+              - herdr-core
+          environment: "{{ hm_first_contact_env }}"
+          when: hm_fc_hc.rc != 0 and 'herdr-core' in (hm_fc_profile.stdout | default(''))
+          changed_when: true
+          failed_when: false
+
+        - name: Install herdr-core  # noqa: command-instead-of-module
+          ansible.builtin.command:
+            argv:
+              - "{{ hm_home }}/.local/bin/nix-portable"
+              - nix
+              - --extra-experimental-features
+              - "nix-command flakes"
+              - --accept-flake-config
+              - profile
+              - install
+              - github:numtide/llm-agents.nix#herdr-core
+          environment: "{{ hm_first_contact_env }}"
+          when: hm_fc_hc.rc != 0
+          changed_when: true
+
+        - name: Find herdr-core hc after install  # noqa: command-instead-of-shell
+          ansible.builtin.shell:
+            cmd: "ls -1 {{ hm_home }}/.nix-portable/nix/store/*-herdr-core-*/bin/hc"
+          register: hm_fc_hc_final
+          when: hm_fc_hc.rc != 0
+          changed_when: false
+          failed_when: false
+
+        - name: Require herdr-core
+          ansible.builtin.assert:
+            that:
+              - (hm_fc_hc_final.rc | default(hm_fc_hc.rc)) == 0
+              - ((hm_fc_hc_final.stdout_lines | default(hm_fc_hc.stdout_lines)) | length) > 0
+            fail_msg: "herdr-core installed but hc was not found"
+
+        - name: Record hc path
+          ansible.builtin.set_fact:
+            hm_fc_hc_path: >-
+              {{ (hm_fc_hc_final.stdout_lines | default(hm_fc_hc.stdout_lines)) | last }}
+
+        - name: Write herdr wrappers
+          ansible.builtin.copy:
+            dest: "{{ hm_home }}/.local/bin/{{ item.name }}"
+            mode: "0755"
+            content: |
+              #!/usr/bin/env bash
+              if [ -z "${HC_SOCKET:-}" ]; then
+                for s in "/run/user/$(id -u)/herdr-core/default.sock" "{{ hm_home }}/.local/state/herdr-core/default/default.sock"; do
+                  if [ -S "$s" ]; then export HC_SOCKET="$s"; break; fi
+                done
+              fi
+              exec "{{ item.bin }}" "$@"
+          loop:
+            - name: hc
+              bin: "{{ hm_fc_hc_path }}"
+            - name: herdr-core
+              bin: "{{ hm_fc_hc_path | dirname }}/herdr-core"
+
+    - name: Bootstrap paths
+      ansible.builtin.import_role:
+        name: hm_bootstrap
+
+    - name: User manager
+      ansible.builtin.import_role:
+        name: hm_user_manager
+
+    - name: Authorized keys
+      ansible.builtin.import_role:
+        name: hm_authorized_keys
+
+    # Reuse the role's stat+link; zsh is not installed yet at first contact.
+    - name: System extras (herdr links only)
+      ansible.builtin.import_role:
+        name: hm_system_extras
+      vars:
+        hm_system_extras_set_shell: false

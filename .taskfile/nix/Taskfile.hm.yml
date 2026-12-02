@@ -20,10 +20,24 @@ vars:
   SCRIPTS_DIR: "{{.TASKFILE_DIR}}/scripts"
 
 tasks:
+  first-contact:
+    desc: "hm PA first contact（B：agt proxy；key/console 凭据）"
+    summary: |
+      task nix:hm:first-contact [INVENTORY=...] [-- --private-key ~/.ssh/id_ed25519]
+
+      PA 的 sshd 是 PasswordAuthentication no / PermitRootLogin prohibit-password；
+      不要用 --ask-pass；first-contact 只能用已授权的 key 或平台 console 加 key。
+      B-only：nix-portable/herdr 下载走 agt http://100.66.22.92:7890，不做 closure fallback。
+    vars:
+      INVENTORY: '{{.INVENTORY | default "hosts/_base/hm/ansible/inventory/hm.ini"}}'
+    dir: "{{.TASKFILE_DIR}}/../.."
+    cmds:
+      - ansible-playbook -i "{{.INVENTORY}}" hosts/_base/hm/ansible/first-contact.yml {{.CLI_ARGS}}
+
   apply:
     desc: "hm PA 本地 build + activate（全部或指定节点；nix:deploy:hm 的底层入口）"
     summary: |
-      task nix:hm:apply [NODES=hm-lightvela] [-- <ansible args>]
+      task nix:hm:apply [NODES=<node>] [-- <ansible args>]
 
       NODES 省略时作用于所有 ansible-hm 节点。
       交互式多选入口是 task nix:deploy:hm。
@@ -35,9 +49,9 @@ tasks:
           --extra-args "{{.CLI_ARGS}}" {{if .DRY_RUN}}--dry-run{{end}}
 
   restore:
-    desc: "hm PA 平台 reset 后恢复（restore.sh）"
+    desc: "hm PA 平台 reset 后恢复（Ansible --tags restore）"
     summary: |
-      task nix:hm:restore [NODES=hm-lightvela] [-- <ansible args>]
+      task nix:hm:restore [NODES=<node>] [-- <ansible args>]
     cmds:
       - |
         nu "{{.SCRIPTS_DIR}}/deploy.nu" hm \

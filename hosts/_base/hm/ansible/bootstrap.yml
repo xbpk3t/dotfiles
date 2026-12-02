@@ -1,253 +1,57 @@
 ---
 # hm-only PA: build the HM generation on the PA itself, then activate it.
 #
-# Why not deploy-rs: the PA is a systemd-nspawn container; deploy-rs would still
-# need a Nix daemon/store and an SSH activation path. The PA already has a
-# persistent nix-portable store, so a local `nix build` + `activate` is simpler
-# and matches the target-builds-itself model used by the fleet.
+# Nix owns the desired home state; this playbook owns the runtime transitions
+# Nix cannot do: /nix visibility, user manager/linger, authorized_keys, build,
+# activation, and optional shell/link fallbacks. First-contact is separate.
+# Platform reset recovery is the same playbook with `--tags restore`.
 #
 # Build egress goes through the PA's own mihomo TUN (installed by the HM
 # generation): GitHub and cache.nixos.org match the Manual proxy rules, CN
-# mirrors go direct. The first install (before mihomo exists) is bootstrapped
-# manually through the agt proxy; see ansible/README.md.
-- name: hm PA local build + activate
+# mirrors go direct. The first install (before mihomo exists) uses first-contact
+# through the agt proxy; see ansible/README.md.
+- name: Hm-only PA local build + activate
   hosts: hm
   gather_facts: true
   become: false
-  tags: [build, activate, nezha, verify]
 
   tasks:
-    - name: "Preflight: systemd + nix-portable + root"
-      ansible.builtin.assert:
-        that:
-          - ansible_facts.system == "Linux"
-          - ansible_facts.service_mgr == "systemd"
-          - ansible_facts.user_id == "root"
-        fail_msg: "hm target must be Linux/systemd/root (systemd-nspawn expected)"
-        success_msg: "hm target preflight OK ({{ ansible_facts.virtualization_type | default('unknown') }})"
+    - name: Preflight
+      ansible.builtin.import_role:
+        name: hm_preflight
+      tags: [always]
 
-    - name: Check nix-portable store
-      ansible.builtin.stat:
-        path: /root/.nix-portable/nix
-      register: hm_nix_portable
+    - name: Bootstrap
+      ansible.builtin.import_role:
+        name: hm_bootstrap
+      tags: [bootstrap, restore]
 
-    - name: Require nix-portable store
-      ansible.builtin.assert:
-        that:
-          - hm_nix_portable.stat.isdir
-        fail_msg: "/root/.nix-portable/nix missing; run restore.sh/bootstrap first"
+    - name: User manager
+      ansible.builtin.import_role:
+        name: hm_user_manager
+      tags: [user-manager, restore]
 
-    # The build below uses /root/.local/bin/nix. bootstrap.sh only writes
-    # nix-portable + hc/herdr-core wrappers; restore.sh (and the manual Path 0
-    # flow) write the four nix command wrappers. Make this playbook self-contained
-    # for a PA bootstrapped with bootstrap.sh.
-    - name: Check nix-portable binary
-      ansible.builtin.stat:
-        path: /root/.local/bin/nix-portable
-      register: hm_nix_portable_bin
+    - name: Authorized keys
+      ansible.builtin.import_role:
+        name: hm_authorized_keys
+      tags: [authorized-keys, restore]
 
-    - name: Require nix-portable binary
-      ansible.builtin.assert:
-        that:
-          - hm_nix_portable_bin.stat.exists
-          - hm_nix_portable_bin.stat.executable
-        fail_msg: "/root/.local/bin/nix-portable missing/not executable; run bootstrap.sh or restore.sh first"
+    - name: Build
+      ansible.builtin.import_role:
+        name: hm_build
+      tags: [build, restore]
 
-    - name: Ensure /root/.local/bin
-      ansible.builtin.file:
-        path: /root/.local/bin
-        state: directory
-        mode: "0755"
+    - name: Activate
+      ansible.builtin.import_role:
+        name: hm_activate
+      tags: [activate, restore]
 
-    - name: Ensure nix-portable command wrappers
-      ansible.builtin.copy:
-        dest: "/root/.local/bin/{{ item }}"
-        mode: "0755"
-        content: |
-          #!/usr/bin/env bash
-          exec /root/.local/bin/nix-portable {{ item }} "$@"
-      loop:
-        - nix
-        - nix-env
-        - nix-store
-        - nix-build
+    - name: System extras
+      ansible.builtin.import_role:
+        name: hm_system_extras
+      tags: [system-extras, restore]
 
-    - name: Create source tarball on the control node
-      ansible.builtin.command:
-        cmd: >-
-          tar -C {{ hm_source | quote }} -czf {{ hm_tar | quote }}
-          --exclude=.git --exclude=.worktrees --exclude=.claude --exclude=.direnv
-          --exclude=.terraform --exclude=node_modules --exclude=result --exclude=result-* .
-      delegate_to: localhost
-      changed_when: false
-
-    - name: Replace /root/hm-build
-      ansible.builtin.file:
-        path: "{{ hm_remote_src }}"
-        state: absent
-
-    - name: Recreate /root/hm-build
-      ansible.builtin.file:
-        path: "{{ hm_remote_src }}"
-        state: directory
-        mode: "0755"
-
-    - name: Unpack source
-      ansible.builtin.unarchive:
-        src: "{{ hm_tar }}"
-        dest: "{{ hm_remote_src }}"
-
-    - name: Check libpam-systemd
-      ansible.builtin.find:
-        paths: /usr/lib
-        patterns: pam_systemd.so
-        recurse: true
-      register: hm_pam
-
-    - name: Install libpam-systemd (hm-only system-level change)
-      ansible.builtin.apt:
-        name: libpam-systemd
-        state: present
-        update_cache: true
-      when: hm_pam.matched == 0
-
-    - name: Ensure /run/user/0
-      ansible.builtin.file:
-        path: /run/user/0
-        state: directory
-        mode: "0700"
-
-    - name: Enable linger for root
-      ansible.builtin.command:
-        cmd: loginctl enable-linger root
-      changed_when: false
-
-    - name: Start user@0.service
-      ansible.builtin.systemd:
-        name: user@0.service
-        state: started
-
-    # nix-portable binds emptyroot as /; unsandboxed builds write $HOME
-    # (= /homeless-shelter) into that fake root, and Nix then refuses every
-    # later build. Clean both the fake root and the real-host path.
-    - name: Remove stale /homeless-shelter
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - /root/.nix-portable/emptyroot/homeless-shelter
-        - /homeless-shelter
-
-    - name: Build homeConfigurations.{{ inventory_hostname }} locally
-      ansible.builtin.command:
-        cmd: >-
-          /root/.local/bin/nix build --impure --no-link --print-out-paths
-          'path:{{ hm_remote_src }}#homeConfigurations.{{ inventory_hostname }}.activationPackage'
-      environment:
-        HOME: /root
-        PATH: "/root/.local/bin:{{ ansible_env.PATH }}"
-      register: hm_build
-
-    - name: Record the HM generation
-      ansible.builtin.copy:
-        content: "{{ hm_build.stdout_lines | last }}\n"
-        dest: "{{ hm_generation_file }}"
-        mode: "0644"
-
-    - name: Activate HM generation
-      ansible.builtin.command:
-        cmd: "{{ hm_build.stdout_lines | last }}/activate"
-        chdir: /root
-      environment:
-        HOME: /root
-        USER: root
-        XDG_RUNTIME_DIR: /run/user/0
-        PATH: "/root/.local/bin:{{ ansible_env.PATH }}"
-
-    - name: Set root shell to zsh
-      ansible.builtin.user:
-        name: root
-        shell: /root/.nix-profile/bin/zsh
-
-    - name: Install Nezha system unit
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../nezha-agent.service"
-        dest: /etc/systemd/system/nezha-agent.service
-        mode: "0644"
-
-    - name: Enable Nezha agent
-      ansible.builtin.systemd:
-        name: nezha-agent.service
-        daemon_reload: true
-        enabled: true
-        state: started
-
-    - name: Verify hc
-      ansible.builtin.command:
-        cmd: hc --version
-      register: hm_hc
-      changed_when: false
-
-    - name: Verify herdr-core
-      ansible.builtin.command:
-        cmd: herdr-core --version
-      register: hm_herdr
-      changed_when: false
-
-    - name: Verify user manager
-      ansible.builtin.command:
-        cmd: systemctl is-active user@0.service
-      register: hm_user_manager
-      changed_when: false
-
-    - name: Verify Nezha unit
-      ansible.builtin.command:
-        cmd: systemctl is-active nezha-agent.service
-      register: hm_nezha
-      changed_when: false
-
-    - name: Verify Nezha client secret is rendered
-      ansible.builtin.command:
-        cmd: /root/.nix-profile/bin/jq -e '.client_secret | length > 0' /root/.config/nezha/config.json
-      changed_when: false
-
-    - name: Show verification
-      ansible.builtin.debug:
-        msg:
-          - "hc: {{ hm_hc.stdout }}"
-          - "herdr-core: {{ hm_herdr.stdout }}"
-          - "user@0: {{ hm_user_manager.stdout }}"
-          - "nezha-agent: {{ hm_nezha.stdout }}"
-          - "generation: {{ hm_build.stdout_lines | last }}"
-
-# Recovery play: run when the platform started a reset container and overlay
-# state is missing. `ansible-playbook ... --tags restore`.
-- name: hm PA restore (platform reset)
-  hosts: hm
-  gather_facts: false
-  become: false
-  # `never` keeps this out of a plain apply; run with `--tags restore`.
-  tags: [never, restore]
-
-  tasks:
-    - name: Ensure /root/hm-bootstrap
-      ansible.builtin.file:
-        path: /root/hm-bootstrap
-        state: directory
-        mode: "0755"
-
-    - name: Copy restore script
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../restore.sh"
-        dest: /root/hm-bootstrap/restore.sh
-        mode: "0755"
-
-    - name: Copy Nezha unit
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../nezha-agent.service"
-        dest: /root/hm-bootstrap/nezha-agent.service
-        mode: "0644"
-
-    - name: Run restore
-      ansible.builtin.command:
-        cmd: /root/hm-bootstrap/restore.sh
+    - name: Verify
+      ansible.builtin.import_role:
+        name: hm_verify
+      tags: [verify, restore]

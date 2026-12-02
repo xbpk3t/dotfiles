@@ -30,10 +30,19 @@ in
       default = { };
       description = "Contents of ~/.config/herdr-core/config.toml (core only reads it).";
     };
+
+    installPackage = mkOption {
+      type = types.bool;
+      default = true;
+      description = ''
+        Install herdr-core into the HM profile. Disable when the host provides
+        its own package/wrappers: ~/.nix-profile/bin/hc would shadow them.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = [
+    home.packages = lib.optionals cfg.installPackage [
       inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.herdr-core
     ];
 

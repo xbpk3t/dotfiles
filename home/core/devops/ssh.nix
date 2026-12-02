@@ -12,7 +12,7 @@ let
   # 本机不在 tailnet 时没有可用寻址，不生成节点条目（只保留 github）。
   selfOnTailnet = hostMeta ? tailscale && hostMeta.tailscale ? ip;
 
-  # fleet SSH 统一策略：Host 键 = 节点名，地址 = 节点 tailnet IP。
+  # fleet SSH 统一策略：Host 键 = 节点名，地址 = ssh.host / fleet 地址解析。
   # 登录用户默认取全局身份；平台托管节点可用 meta.nix 的 ssh.user 覆盖。
   # 加机器只在 hosts/<group>/<node>/meta.nix 补 tailscale.ip，这里零改动。
   tailnetNodes = mylib.fleet.tailnetNodes;
@@ -28,9 +28,11 @@ let
   };
 
   mkHost =
-    node:
+    name: node:
     {
-      hostname = node.tailscale.ip;
+      # 显式 ssh.host 优先（PA 用 MagicDNS 名，平台 reset 换 IP 不用改 meta），
+      # 否则复用 fleet 的地址解析（tailnet IP / 节点名）。
+      hostname = node.ssh.host or (mylib.fleet.primaryHostForNode name node);
       # meta.nix 的 ssh.user 优先；平台托管的 hm 节点登录用户不是全局 luck。
       user = node.ssh.user or globals.identity.user.username;
     }
@@ -76,7 +78,7 @@ in
         };
       }
       // lib.optionalAttrs selfOnTailnet (
-        lib.mapAttrs' (name: node: lib.nameValuePair name (mkHost node)) tailnetNodes
+        lib.mapAttrs' (name: node: lib.nameValuePair name (mkHost name node)) tailnetNodes
       );
     };
 

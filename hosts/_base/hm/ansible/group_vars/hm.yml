@@ -3,14 +3,49 @@
 # Ansible connects over SSH. Keep the interpreter here (not only in the static
 # inventory) so inventories generated from flake `deployRoutes` behave the same.
 ansible_python_interpreter: /usr/bin/python3
+# Platform reset / new host key: accept the new key without prompting.
+ansible_ssh_common_args: -o StrictHostKeyChecking=accept-new
 
 # The source is the dotfiles tree; the playbook is under hosts/_base/hm/ansible,
 # so ../../../.. is the repo root. `hm_source` can be overridden from the CLI
 # (e.g. a clean `git archive` checkout).
 hm_source: "{{ playbook_dir }}/../../../.."
 hm_tar: /tmp/hm-build-source.tar.gz
-hm_remote_src: /root/hm-build
-hm_generation_file: /root/.hm-generation
+hm_remote_src: "{{ hm_home }}/hm-build"
+hm_generation_file: "{{ hm_home }}/.hm-generation"
+
+# Platform user/home are fleet facts (meta.nix ssh.user); override per node in
+# host_vars. The defaults target the current vendor PAs (root on systemd).
+hm_user: root
+hm_home: /root
+hm_uid: 0
+hm_runtime_dir: "/run/user/{{ hm_uid }}"
+
+# Runtime bootstrap switches. Nix owns home state; Ansible only performs the
+# transitions that Nix cannot (user manager, /nix, keys, activation).
+hm_user_manager: true
+hm_install_pam: false
+hm_system_extras_set_shell: true
+hm_herdr_links: true
+# One-time migration: remove legacy bootstrap regular configs (herdr/nezha)
+# before HM activation. Enable only on nodes that had the old bootstrap path.
+hm_legacy_cleanup: false
+hm_authorized_keys: []
+
+# First-contact (B-only: agt proxy). nix-portable/herdr/HM first install
+# downloads go through the agt mihomo proxy; no closure transfer fallback.
+hm_nix_portable_url: "https://github.com/DavHau/nix-portable/releases/download/v012/nix-portable-x86_64"
+hm_first_contact_proxy: "http://100.66.22.92:7890"
+hm_first_contact_no_proxy: "localhost,127.0.0.1,::1"
+hm_first_contact_env:
+  http_proxy: "{{ hm_first_contact_proxy }}"
+  https_proxy: "{{ hm_first_contact_proxy }}"
+  all_proxy: "{{ hm_first_contact_proxy }}"
+  no_proxy: "{{ hm_first_contact_no_proxy }}"
+  HOME: "{{ hm_home }}"
+  XDG_STATE_HOME: "{{ hm_home }}/.local/state"
+  XDG_DATA_HOME: "{{ hm_home }}/.local/share"
+  XDG_CACHE_HOME: "{{ hm_home }}/.cache"
 
 # Build egress comes from the PA's own mihomo TUN: no proxy env, no mirror
 # override. The one-time bootstrap before mihomo existed used the agt proxy

@@ -1,0 +1,24 @@
+---
+- name: Set user shell to zsh
+  ansible.builtin.user:
+    name: "{{ hm_user }}"
+    shell: "{{ hm_home }}/.nix-profile/bin/zsh"
+  when: hm_system_extras_set_shell
+
+- name: Check herdr wrappers
+  ansible.builtin.stat:
+    path: "{{ hm_home }}/.local/bin/{{ item }}"
+  loop:
+    - hc
+    - herdr-core
+  register: hm_system_extras_herdr_wrappers
+  when: hm_herdr_links
+
+- name: Link herdr wrappers into /usr/local/bin
+  ansible.builtin.file:
+    src: "{{ item.stat.path }}"
+    dest: "/usr/local/bin/{{ item.item }}"
+    state: link
+    force: true
+  loop: "{{ hm_system_extras_herdr_wrappers.results | default([]) }}"
+  when: hm_herdr_links and item.stat.exists

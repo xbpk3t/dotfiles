@@ -22,7 +22,6 @@ let
   # 手机不是 fleet 节点，是唯一留在本地的地址事实。
   phoneIp = "100.123.207.1";
 
-  hmPaIp = fleet.nodes."hm-lightvela".tailscale.ip;
   macosIp = fleet.nodes."macos-ws".tailscale.ip;
   devIp = fleet.nodes."nixos-vps-dev".tailscale.ip;
   # agt 的 DERP 事实（域名/公网 IP）与 DNS/ACME 同源，见 hosts/nixos-vps/agt/meta.nix。
@@ -55,20 +54,23 @@ let
 
   # ── 角色 / 能力模型 ─────────────────────────────────────────────
   # 暴露面 role：vps（公网/低信任）、ws（个人设备/高信任）。
-  # 能力 tag：svc（Tailscale Services host）、exit（exit node）。
-  # tag 是扁平的；一台设备可以叠加多个（dev = vps + svc + exit）。
+  # 能力 tag：svc（Tailscale Services host）、exit（exit node）、
+  # hm（hosts/hm home-only 机器，使用 agt 共享代理）。
+  # tag 是扁平的；一台设备可以叠加多个（dev = vps + svc + exit；
+  # hm PA = vps + hm）。
   tagOwners = {
     "tag:vps" = [ owner ];
     "tag:ws" = [ owner ];
     "tag:svc" = [ owner ];
     "tag:exit" = [ owner ];
+    "tag:hm" = [ owner ];
   };
 
   # ACL host alias。fleet 节点若需要在 grants 里作为 src/dst，也在这里起
   # 别名；ACL 里直接写 hostname 会被控制面拒绝（invalid address）。
+  # hm 机器统一用 tag:hm，不再为每台 PA 起 host alias。
   hosts = {
     "macos-ws" = macosIp;
-    "hermes-wb" = hmPaIp;
     "agt" = agtIp;
     "dev" = devIp;
     "nod-am" = phoneIp;
@@ -142,31 +144,31 @@ let
       ip = [ "*" ];
       via = [ "tag:exit" ];
     }
-    # hm PA local-build exit node：PA 只在构建 HM generation 时用 dev，
+    # hm 机器 local-build exit node：只在构建 HM generation 时用 dev，
     # 构建完成后会清掉 exit node。只允许走 tag:exit。
     {
-      src = [ "hermes-wb" ];
+      src = [ "tag:hm" ];
       dst = [ "autogroup:internet" ];
       ip = [ "*" ];
       via = [ "tag:exit" ];
     }
-    # peer relay：只允许 Mac/hermes 用 agt 做 UDP 中继。
+    # peer relay：只允许 Mac/hm 机器用 agt 做 UDP 中继。
     # 两端都在 NAT 后，Mac 侧对称 NAT；peer relay 只在直连失败时启用，
     # 不改 home DERP，所以不会影响 Mac↔dev（见 LUC-555）。
     {
       src = [
         "macos-ws"
-        "hermes-wb"
+        "tag:hm"
       ];
       dst = [ "agt" ];
       app = {
         "tailscale.com/cap/relay" = [ ];
       };
     }
-    # hm PA 的首次 bootstrap / 手动兜底经 agt mihomo 代理拉 GitHub。
-    # agt 主机防火墙只对 hmPaIp 放行 7890；这里用 host alias 保持同一最小权限。
+    # hm 机器的首次 bootstrap / 手动兜底经 agt mihomo 代理拉 GitHub。
+    # 主机防火墙改为 tailscale0 全放行 7890；ACL 用 tag:hm 限制源。
     {
-      src = [ "hermes-wb" ];
+      src = [ "tag:hm" ];
       dst = [ "agt" ];
       ip = [ "7890" ];
     }
@@ -273,8 +275,8 @@ let
         deny = [ "tag:svc:8008" ];
       }
       {
-        # 回归：hm PA 的默认 build 路径依赖 agt mihomo 代理（7890）。
-        src = "hermes-wb";
+        # 回归：hm 机器的 first-contact/build 依赖 agt mihomo 代理（7890）。
+        src = "tag:hm";
         accept = [ "agt:7890" ];
       }
     ];
@@ -300,7 +302,7 @@ let
   # toJSON（对象 -> JSON 文本 -> 带引号/转义的 HCL 字符串字面量）。
   asHclString = acl: builtins.toJSON (builtins.toJSON acl);
 
-  # 两个角色 key 的公共策略；只有 tags 不同。
+  # auth key 的公共策略；只有 tags 不同。
   joinKeyPolicy = {
     reusable = true;
     ephemeral = false;
@@ -317,7 +319,7 @@ let
       "tag:exit"
       "tag:svc"
     ];
-    hm-lightvela = [ ];
+    hm-lightvela = [ "tag:hm" ];
     macos-ws = [ ];
     nixos-vps-agt = [ ];
     nixos-wsl = [ ];
@@ -374,16 +376,22 @@ in
 
     tailscale_service = serviceResources;
 
-    # 两个 auth key：VPS 自动带 tag:vps，个人设备自动带 tag:ws。
-    # 90 天 reusable；泄露一个只影响一类角色；到期/泄露后 revoke 并轮换该角色 key。
-    # 注意：Tailnet Lock 已在 LUC-556 关闭，控制面只依赖 ACL + tagged key。
-    # 必须先有 ACL 的 tagOwners，才能创建带 tag 的 key。
+    # auth keys：VPS 自动带 tag:vps，个人设备带 tag:ws，hm 机器带
+    # tag:vps + tag:hm（hm_join）。90 天 reusable；泄露一个只影响一类角色；
+    # 到期/泄露后 revoke 并轮换该类 key。Tailnet Lock 已在 LUC-556 关闭，
+    # 控制面只依赖 ACL + tagged key。必须先有 ACL 的 tagOwners。
     tailscale_tailnet_key = {
       vps_join = joinKeyPolicy // {
         tags = [ tailscaleRoles.roles.vps.tag ];
       };
       ws_join = joinKeyPolicy // {
         tags = [ tailscaleRoles.roles.ws.tag ];
+      };
+      hm_join = joinKeyPolicy // {
+        tags = [
+          tailscaleRoles.roles.vps.tag
+          "tag:hm"
+        ];
       };
     };
 
@@ -430,13 +438,19 @@ in
   # 方便把新 key 写入 sops（sensitive output）。
   #   tofu output -raw vps_join_key
   #   tofu output -raw ws_join_key
-  output.vps_join_key = {
-    value = lib.tf.ref "tailscale_tailnet_key.vps_join.key";
-    sensitive = true;
-  };
-
-  output.ws_join_key = {
-    value = lib.tf.ref "tailscale_tailnet_key.ws_join.key";
-    sensitive = true;
+  #   tofu output -raw hm_join_key
+  output = {
+    vps_join_key = {
+      value = lib.tf.ref "tailscale_tailnet_key.vps_join.key";
+      sensitive = true;
+    };
+    ws_join_key = {
+      value = lib.tf.ref "tailscale_tailnet_key.ws_join.key";
+      sensitive = true;
+    };
+    hm_join_key = {
+      value = lib.tf.ref "tailscale_tailnet_key.hm_join.key";
+      sensitive = true;
+    };
   };
 }

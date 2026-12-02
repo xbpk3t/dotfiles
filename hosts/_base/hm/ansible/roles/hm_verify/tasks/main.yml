@@ -1,0 +1,51 @@
+---
+- name: Verify hc
+  ansible.builtin.command:
+    cmd: "{{ hm_home }}/.local/bin/hc --version"
+  register: hm_verify_hc
+  changed_when: false
+
+- name: Verify herdr-core
+  ansible.builtin.command:
+    cmd: "{{ hm_home }}/.local/bin/herdr-core --version"
+  register: hm_verify_herdr
+  changed_when: false
+
+- name: Verify user manager  # noqa: command-instead-of-module
+  ansible.builtin.command:
+    cmd: "systemctl is-active user@{{ hm_uid }}.service"
+  register: hm_verify_user_manager_status
+  changed_when: false
+  when: hm_user_manager
+
+# The HM generation owns the unit file; its presence replaces a separate
+# "nezha enabled" Ansible flag (one source of truth: modules.hm.nezha.enable).
+- name: Check Nezha user unit
+  ansible.builtin.stat:
+    path: "{{ hm_home }}/.config/systemd/user/nezha-agent.service"
+  register: hm_verify_nezha_unit
+  when: hm_user_manager
+
+- name: Start and verify Nezha user unit  # noqa: command-instead-of-shell, command-instead-of-module
+  ansible.builtin.shell:
+    cmd: systemctl --user start nezha-agent.service && systemctl --user is-active nezha-agent.service
+  environment:
+    XDG_RUNTIME_DIR: "{{ hm_runtime_dir }}"
+  register: hm_verify_nezha_user_status
+  changed_when: true
+  when: hm_user_manager and hm_verify_nezha_unit.stat.exists
+
+- name: Verify Nezha client secret is rendered
+  ansible.builtin.command:
+    cmd: "{{ hm_home }}/.nix-profile/bin/jq -e '.client_secret | length > 0' {{ hm_home }}/.config/nezha/config.json"
+  changed_when: false
+  when: hm_user_manager and hm_verify_nezha_unit.stat.exists
+
+- name: Show verification
+  ansible.builtin.debug:
+    msg:
+      - "hc: {{ hm_verify_hc.stdout | default('n/a') }}"
+      - "herdr-core: {{ hm_verify_herdr.stdout | default('n/a') }}"
+      - "user@{{ hm_uid }}: {{ hm_verify_user_manager_status.stdout | default('n/a') }}"
+      - "nezha-user: {{ hm_verify_nezha_user_status.stdout | default('n/a') }}"
+      - "generation: {{ (hm_build_result.stdout_lines | last) if hm_build_result is defined else 'n/a' }}"
