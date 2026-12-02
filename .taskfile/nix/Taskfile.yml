@@ -8,10 +8,17 @@ includes:
   hm: ./Taskfile.hm.yml
   nixos-anywhere: ./Taskfile.nixos-anywhere.yml
   nixos-container: ./Taskfile.nixos-container.yml
+  phone: ./Taskfile.phone.yml
   rollback: ./Taskfile.rollback.yml
   sk: ./Taskfile.sops.yml
   test: ./Taskfile.test.yml
 
 tasks:
   nvf:
+    desc: "刷新 nvfetcher 管理的 pkgs source"
+    # nvfetcher 由 hm 的 infra.nix-tools.packaging.enable 提供；未安装时 precondition
+    # 失败会中止整个 nix:flake:update，避免只更新了 flake inputs 而漏刷 pkgs/_sources。
+    preconditions:
+      - sh: command -v nvfetcher
+        msg: "nvfetcher 不在 PATH：先在 hm 打开 modules.infra.nix-tools.packaging.enable 并重建"
     cmd: nvfetcher -c nvfetcher.toml -o pkgs/_sources

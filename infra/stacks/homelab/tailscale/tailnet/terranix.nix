@@ -106,6 +106,12 @@ let
       dst = [ "dev" ];
       ip = [ "8082" ];
     }
+    # Magpie WebUI（dev host Caddy:3430）。个人设备直连 dev，不走 agt relay。
+    {
+      src = [ "tag:ws" ];
+      dst = [ "dev" ];
+      ip = [ "3430" ];
+    }
     # 个人设备之间：只开 SSH；其他端口用 SSH 隧道或按需加。
     {
       src = [ "tag:ws" ];
@@ -169,16 +175,6 @@ let
     # 主机防火墙改为 tailscale0 全放行 7890；ACL 用 tag:hm 限制源。
     {
       src = [ "tag:hm" ];
-      dst = [ "agt" ];
-      ip = [ "7890" ];
-    }
-    # TODO(volces): 这条 grant 只为 AxonHub 的 volces 渠道（ark.cn-beijing
-    # 只有国内可达）。停用 volces 后，连同 hosts/nixos-vps/agt/default.nix
-    # 里 devIp 的 7890 防火墙放行一起删除。
-    # AxonHub（dev，LA）→ agt mihomo：volces ark 端点只有国内可达，复用与
-    # hm PA 同一个无认证代理；源地址仍只放行单个节点。
-    {
-      src = [ "dev" ];
       dst = [ "agt" ];
       ip = [ "7890" ];
     }

@@ -1,0 +1,163 @@
+{
+  "abi": "arm64-v8a",
+  "lockedAt": 1796210147,
+  "packages": {
+    "org.fdroid.fdroid": {
+      "versionCode": 2000053,
+      "versionName": "2.0.3",
+      "url": "https://f-droid.org/repo/org.fdroid.fdroid_2000053.apk",
+      "sha256": "dac55a0d17b1edf7e7286b48cfbd70c7c52fbb32a00af062c68830a437c47959",
+      "repoFingerprint": "43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab",
+      "signerSha256": [
+        "43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab"
+      ],
+      "preferredSigner": "43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab",
+      "size": 12774751,
+      "mirrors": [
+        "https://fdroid.tetaneutral.net/fdroid/repo/org.fdroid.fdroid_2000053.apk",
+        "https://ftp.agdsn.de/fdroid/repo/org.fdroid.fdroid_2000053.apk",
+        "https://ftp.fau.de/fdroid/repo/org.fdroid.fdroid_2000053.apk",
+        "https://ftp.gwdg.de/pub/android/fdroid/repo/org.fdroid.fdroid_2000053.apk"
+      ]
+    },
+    "com.tailscale.ipn": {
+      "versionCode": 299086440,
+      "versionName": "1.104.7-tfb3b9b296-g226f029a3",
+      "url": "https://f-droid.org/repo/com.tailscale.ipn_299086440.apk",
+      "sha256": "239684daee6ca51d0a4049698be875cf4fc8d10e3d1dd4eefa0f1b18cd0b98fe",
+      "repoFingerprint": "43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab",
+      "signerSha256": [
+        "3705f184cb67d683e76ecc203cc9cc357e6448c50e59002419085b4c286df0e8"
+      ],
+      "preferredSigner": "3705f184cb67d683e76ecc203cc9cc357e6448c50e59002419085b4c286df0e8",
+      "size": 105752164,
+      "mirrors": [
+        "https://fdroid.tetaneutral.net/fdroid/repo/com.tailscale.ipn_299086440.apk",
+        "https://ftp.agdsn.de/fdroid/repo/com.tailscale.ipn_299086440.apk",
+        "https://ftp.fau.de/fdroid/repo/com.tailscale.ipn_299086440.apk",
+        "https://ftp.gwdg.de/pub/android/fdroid/repo/com.tailscale.ipn_299086440.apk"
+      ]
+    },
+    "com.termux": {
+      "versionCode": 1002,
+      "versionName": "0.118.3",
+      "url": "https://f-droid.org/repo/com.termux_1002.apk",
+      "sha256": "e6265a57eb5ca363808488e3b01955958bed93bc0c8a0d281849b363b11027ec",
+      "repoFingerprint": "43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab",
+      "signerSha256": [
+        "228fb2cfe90831c1499ec3ccaf61e96e8e1ce70766b9474672ce427334d41c42"
+      ],
+      "preferredSigner": "228fb2cfe90831c1499ec3ccaf61e96e8e1ce70766b9474672ce427334d41c42",
+      "size": 113880067,
+      "mirrors": [
+        "https://fdroid.tetaneutral.net/fdroid/repo/com.termux_1002.apk",
+        "https://ftp.agdsn.de/fdroid/repo/com.termux_1002.apk",
+        "https://ftp.fau.de/fdroid/repo/com.termux_1002.apk",
+        "https://ftp.gwdg.de/pub/android/fdroid/repo/com.termux_1002.apk"
+      ]
+    },
+    "com.termux.nix": {
+      "versionCode": 188037,
+      "versionName": "0.118.0_v0.3.7_nix",
+      "url": "https://f-droid.org/repo/com.termux.nix_188037.apk",
+      "sha256": "0f6ba82d69296c33c66ee5d10aa18463e4953c2a6c3fd10e7e778c2cdae03303",
+      "repoFingerprint": "43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab",
+      "signerSha256": [
+        "f56bca16b6ff24cc70c38b97f3fd5cadccac81e5a3681218130979374eb8c285"
+      ],
+      "preferredSigner": "f56bca16b6ff24cc70c38b97f3fd5cadccac81e5a3681218130979374eb8c285",
+      "size": 3313351,
+      "mirrors": [
+        "https://fdroid.tetaneutral.net/fdroid/repo/com.termux.nix_188037.apk",
+        "https://ftp.agdsn.de/fdroid/repo/com.termux.nix_188037.apk",
+        "https://ftp.fau.de/fdroid/repo/com.termux.nix_188037.apk",
+        "https://ftp.gwdg.de/pub/android/fdroid/repo/com.termux.nix_188037.apk"
+      ]
+    },
+    "io.homeassistant.companion.android.minimal": {
+      "versionCode": 25506,
+      "versionName": "2026.11.1-minimal",
+      "url": "https://f-droid.org/repo/io.homeassistant.companion.android.minimal_25506.apk",
+      "sha256": "61d96f4bcfb1f890aa10dd66dbeba55ffcdea8d98be56989360dbbffd0e81f49",
+      "repoFingerprint": "43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab",
+      "signerSha256": [
+        "17485250a03a0f2b3f292a054f595a9e794beef80cf910f7b3bbb8098abf6d50"
+      ],
+      "preferredSigner": "17485250a03a0f2b3f292a054f595a9e794beef80cf910f7b3bbb8098abf6d50",
+      "size": 55029282,
+      "mirrors": [
+        "https://fdroid.tetaneutral.net/fdroid/repo/io.homeassistant.companion.android.minimal_25506.apk",
+        "https://ftp.agdsn.de/fdroid/repo/io.homeassistant.companion.android.minimal_25506.apk",
+        "https://ftp.fau.de/fdroid/repo/io.homeassistant.companion.android.minimal_25506.apk",
+        "https://ftp.gwdg.de/pub/android/fdroid/repo/io.homeassistant.companion.android.minimal_25506.apk"
+      ]
+    },
+    "tech.lolli.toolbox": {
+      "versionCode": 184403,
+      "versionName": "1.0.1844",
+      "url": "https://f-droid.org/repo/tech.lolli.toolbox_184403.apk",
+      "sha256": "5d0f7d8f0faabd68a0a5da3c0c4e53a8e7214b834f927fb93763c9e6fd7e96d8",
+      "repoFingerprint": "43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab",
+      "signerSha256": [
+        "5e8b245185aaa53736f932106a2364a9948ac3c2c2d972abd10fb0a868f42d5d"
+      ],
+      "preferredSigner": "5e8b245185aaa53736f932106a2364a9948ac3c2c2d972abd10fb0a868f42d5d",
+      "size": 44351648,
+      "mirrors": [
+        "https://fdroid.tetaneutral.net/fdroid/repo/tech.lolli.toolbox_184403.apk",
+        "https://ftp.agdsn.de/fdroid/repo/tech.lolli.toolbox_184403.apk",
+        "https://ftp.fau.de/fdroid/repo/tech.lolli.toolbox_184403.apk",
+        "https://ftp.gwdg.de/pub/android/fdroid/repo/tech.lolli.toolbox_184403.apk"
+      ]
+    },
+    "org.localsend.localsend_app": {
+      "versionCode": 643,
+      "versionName": "1.18.2",
+      "url": "https://f-droid.org/repo/org.localsend.localsend_app_643.apk",
+      "sha256": "82ec3568fba2aa5295b9aae8b76f701d7a4703d86b9f8bad749472038fbaeab3",
+      "repoFingerprint": "43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab",
+      "signerSha256": [
+        "3220c353a73cfbd0c2f3052471c445324cf452bcba26de1c473a52fe5c44e1d6"
+      ],
+      "preferredSigner": "3220c353a73cfbd0c2f3052471c445324cf452bcba26de1c473a52fe5c44e1d6",
+      "size": 46558706,
+      "mirrors": [
+        "https://fdroid.tetaneutral.net/fdroid/repo/org.localsend.localsend_app_643.apk",
+        "https://ftp.agdsn.de/fdroid/repo/org.localsend.localsend_app_643.apk",
+        "https://ftp.fau.de/fdroid/repo/org.localsend.localsend_app_643.apk",
+        "https://ftp.gwdg.de/pub/android/fdroid/repo/org.localsend.localsend_app_643.apk"
+      ]
+    },
+    "com.carriez.flutter_hbb": {
+      "versionCode": 105030002,
+      "versionName": "1.5.3",
+      "url": "https://f-droid.org/repo/com.carriez.flutter_hbb_105030002.apk",
+      "sha256": "2ef581e7f7956ea102cd107a596d68a9a929f607d0eb5887d2d0199a9d71df3b",
+      "repoFingerprint": "43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab",
+      "signerSha256": [
+        "85366b10ecadff33e10c53250444a125203908285363c27fc62a561f9660fa48"
+      ],
+      "preferredSigner": "85366b10ecadff33e10c53250444a125203908285363c27fc62a561f9660fa48",
+      "size": 29200580,
+      "mirrors": [
+        "https://fdroid.tetaneutral.net/fdroid/repo/com.carriez.flutter_hbb_105030002.apk",
+        "https://ftp.agdsn.de/fdroid/repo/com.carriez.flutter_hbb_105030002.apk",
+        "https://ftp.fau.de/fdroid/repo/com.carriez.flutter_hbb_105030002.apk",
+        "https://ftp.gwdg.de/pub/android/fdroid/repo/com.carriez.flutter_hbb_105030002.apk"
+      ]
+    },
+    "com.github.metacubex.clash.meta": {
+      "versionCode": 211037,
+      "versionName": "2.11.37.Meta",
+      "url": "https://github.com/MetaCubeX/ClashMetaForAndroid/releases/download/v2.11.37/cmfa-2.11.37-meta-universal-release.apk",
+      "sha256": "2c76a5c88a150294f1dfcb79b2b54ce3c79c75a705b055087571c47a6907f76a",
+      "signerSha256": [
+        "5f5571af767fe0f611292aa088b445a05f725fb8262fb80a13b69e4d809ae1f1"
+      ],
+      "source": "github:MetaCubeX/ClashMetaForAndroid"
+    }
+  },
+  "repoTimestamps": {
+    "https://f-droid.org/repo": 1796064801709
+  }
+}

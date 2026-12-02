@@ -19,3 +19,13 @@
 	}
 	respond 403
 }
+
+# Magpie WebUI：容器发布在 127.0.0.1:3431；Docker 在 tailnet IP 上直接发布时，
+# DNAT 后的 forward 会被本机 nftables/iptables 组合吃掉，改由 host Caddy 暴露。
+:3430 {
+	@tailnet remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+	handle @tailnet {
+		reverse_proxy http://127.0.0.1:3431
+	}
+	respond 403
+}

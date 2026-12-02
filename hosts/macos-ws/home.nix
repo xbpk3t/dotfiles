@@ -8,7 +8,7 @@
   modules = {
     infra = {
       basePackages.enable = true;
-      android.enable = false;
+      android.enable = true;
       nix-tools = {
         enable = true;
         packaging.enable = true;

@@ -1,35 +1,5 @@
 #!/usr/bin/env nu
 
-# 读取并校验 apps manifest。
-def load-apps-config [config_path: string]: nothing -> record {
-    let config_abs = ($config_path | path expand)
-
-    if not ($config_abs | path exists) {
-        error make {
-            msg: $'Config file not found: ($config_abs)'
-        }
-    }
-
-    let config = (
-        try {
-            open $config_abs
-        } catch {|err|
-            error make {msg: $'Failed to read apps config ($config_abs): ($err.msg)'}
-        }
-    )
-
-    if (($config | describe) != 'record') {
-        error make {
-            msg: $'Invalid apps config: ($config_abs)'
-        }
-    }
-
-    {
-        fdroid: ($config.fdroid? | default [])
-        manual: ($config.manual? | default [])
-    }
-}
-
 def normalize-debloat-group [
     items: list<any>
     action_name: string
@@ -157,21 +127,6 @@ def run-adb [args: list<string>]: nothing -> record {
     $result
 }
 
-def run-fdroidcl [args: list<string>]: nothing -> record {
-    let result = (^fdroidcl ...$args | complete)
-
-    if $result.exit_code != 0 {
-        let stderr_text = ($result.stderr | str trim)
-
-        error make {
-            msg: $'fdroidcl command failed: fdroidcl ($args | str join " ")'
-            help: $stderr_text
-        }
-    }
-
-    $result
-}
-
 # 当前实现只面向单设备；如果没有 device，这里直接失败。
 def ensure-adb-device []: nothing -> nothing {
     let result = (run-adb ['get-state'])
@@ -200,23 +155,6 @@ def get-disabled-packages [user_id: string]: nothing -> list<string> {
     | each {|line| $line | str replace 'package:' '' }
     | where {|line| $line != '' }
     | sort
-}
-
-def print-app-check-table [apps: list<record>, installed_packages: list<string>]: nothing -> nothing {
-    $apps
-    | each {|app|
-        let package_name = ($app.pkg? | default '')
-
-        {
-            pkg: $package_name
-            name: ($app.name? | default '')
-            status: (if ($installed_packages | any {|pkg| $pkg == $package_name }) { 'installed' } else { 'missing' })
-            url: ($app.url? | default '')
-            des: ($app.des? | default '')
-        }
-    }
-    | sort-by pkg
-    | table -e
 }
 
 def ensure-package-field [item: record]: nothing -> string {
@@ -501,68 +439,6 @@ def apply-uninstall-user0 [package_name: string, user_id: string]: nothing -> st
     'applied'
 }
 
-def "main apps-check" [
-    --config (-c): string
-    --user-id (-u): string = '0'
-] {
-    let checked_user_id = (normalize-user-id $user_id)
-    let config = (load-apps-config $config)
-    let fdroid_apps = ($config.fdroid | default [])
-    let manual_apps = ($config.manual | default [])
-    let all_apps = ($fdroid_apps | append $manual_apps)
-
-    ensure-adb-device
-
-    let installed_packages = (get-installed-packages $checked_user_id)
-    print-app-check-table $all_apps $installed_packages
-}
-
-def "main apps-install" [
-    --config (-c): string
-    --user-id (-u): string = '0'
-]: nothing -> nothing {
-    let checked_user_id = (normalize-user-id $user_id)
-    let config = (load-apps-config $config)
-    let fdroid_apps = ($config.fdroid | default [])
-    let manual_apps = ($config.manual | default [])
-
-    ensure-adb-device
-
-    let installed_packages = (get-installed-packages $checked_user_id)
-
-    if (($fdroid_apps | is-empty) and ($manual_apps | is-empty)) {
-        print 'apps.yml is empty'
-        return
-    }
-
-    if not ($fdroid_apps | is-empty) {
-        print 'Updating fdroid indexes...'
-        run-fdroidcl ['update'] | ignore
-    }
-
-    $fdroid_apps | each {|app|
-        let package_name = (ensure-package-field $app)
-
-        if ($installed_packages | any {|pkg| $pkg == $package_name }) {
-            print $'[skip] ($package_name) already installed'
-        } else {
-            print $'[install] ($package_name) via fdroidcl'
-            run-fdroidcl ['install' $package_name] | ignore
-        }
-    } | ignore
-
-    $manual_apps | each {|app|
-        let package_name = (ensure-package-field $app)
-
-        if ($installed_packages | any {|pkg| $pkg == $package_name }) {
-            print $'[ok] manual app already installed: ($package_name)'
-        } else {
-            let description = ($app.des? | default '')
-            print $'[manual] install ($package_name) yourself ($description)'
-        }
-    } | ignore
-}
-
 def "main debloat-check" [
     --config (-c): string
     --user-id (-u): string = '0'
@@ -668,5 +544,5 @@ def "main diag-debloat-full" [
 }
 
 def main [] {
-    print 'Usage: droid.nu <apps-check|apps-install|debloat-check|debloat-apply|diag-debloat-log|diag-debloat-jobs|diag-debloat-battery|diag-debloat-full> [flags]'
+    print 'Usage: droid.nu <debloat-check|debloat-apply|diag-debloat-log|diag-debloat-jobs|diag-debloat-battery|diag-debloat-full> [flags]'
 }

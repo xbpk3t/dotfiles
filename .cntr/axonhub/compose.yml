@@ -8,6 +8,8 @@
 #     9router → resin:2260（HTTP 正向代理）→ proxy node → OpenCode Zen
 #     Dashboard: ssh -L 2260:localhost:2260 nixos-vps-dev → http://localhost:2260
 #   cpa — CLI Proxy API（仅 127.0.0.1:8317，SSH tunnel 管理）
+#   magpie — WorkBuddy 账号池网关（3425 仅 Docker 内网；3430 绑 dev tailnet IP）
+#     上游：AxonHub → http://magpie:3425 → WorkBuddy 国内版/国际版
 #
 # 已移除（2026-11-16）：
 #   cpamp         — CPA Full Mode 管理面板（usage/xAI 巡检）；不再需要
@@ -240,6 +242,45 @@ services:
         max-file: "5"
 
 
+  # Magpie — WorkBuddy（国内版/国际版）与其它订阅的账号池网关，AxonHub 的
+  # 一个上游 channel。
+  #
+  # 拓扑：AxonHub → http://magpie:3425 → WorkBuddy
+  #   - 3425 不发布到宿主机，只有同 Docker 网络的 axonhub 能访问；Magpie 仍要求
+  #     gateway key（`magpie gateway-key add axonhub`）。
+  #   - 3430 只发布到 127.0.0.1；对外由 dev host Caddy 的 :3430 暴露给 tailnet
+  #     （Docker 直接发布到 tailnet IP 时 DNAT 后的 forward 会被本机防火墙吃掉）。
+  #   - /config 保存 OAuth 登录态、gateway keys、插件与用量；重建容器不丢。
+  #   - latest + watchtower：升级可能改 gateway key 校验或插件版本，升级后先
+  #     `magpie plugin update`，必要时重新建 key。
+  #   - WebUI: http://nixos-vps-dev.tailf19540.ts.net:3430/?k=$DEFAULT_SK
+  magpie:
+    image: ghcr.io/yetone/magpie:latest
+    container_name: magpie
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3431:3430"
+    volumes:
+      - magpie_config:/config
+    environment:
+      MAGPIE_WEB_KEY: ${DEFAULT_SK:?DEFAULT_SK is required}
+    command: ["web", "--addr", "0.0.0.0:3430", "--no-open"]
+    mem_limit: 1g
+    memswap_limit: 1g
+    # Magpie 没有 /health 端点；确认网关端口在监听即可。
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 3 bash -c ': > /dev/tcp/127.0.0.1/3425'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+
 networks:
   edge:
     name: edge
@@ -253,3 +294,4 @@ volumes:
   postgres_data:
   9router-data:
   cpa_plugins:
+  magpie_config:

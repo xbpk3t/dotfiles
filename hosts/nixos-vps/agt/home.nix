@@ -33,7 +33,7 @@ in
   modules = {
     infra = {
       basePackages.enable = true;
-      android.enable = true;
+      android.enable = false;
     };
 
     devops = {

@@ -10,11 +10,7 @@
 let
   inherit (globals.networking) nameservers;
   linuxFonts = (import ../../../modules/fonts.nix { inherit pkgs; }).linux;
-  # TODO(volces): devIp（Caddyfile）和 tailnet ACL 里 dev → agt:7890 的 grant
-  # 只为 AxonHub 的 volces 渠道；停用 volces 后一起删除。
-  # dev 上的 AxonHub 需要访问只有国内可达的 volces ark 端点，复用 agt mihomo。
-  # 注意：LUC-585 后 client 流量也经 agt relay，agt 上行同时承载 client↔dev
-  # 与 dev→volces 两段；volces 请求会额外占用 agt 带宽。
+  # dev 的 tailnet IP：只作为 Caddyfile 上游（agt relay → dev Caddy）。
   devIp = mylib.fleet.nodes."nixos-vps-dev".tailscale.ip;
   # Caddyfile 保持为真实文件，pre-commit 才能跑 caddy fmt/adapt；
   # 构建时把占位符替换成 dev 的 tailnet IP。
@@ -71,7 +67,7 @@ in
   # tailscale0 会让 hm → agt:7890 的 SYN 被丢弃。
   #
   # 7890 对 tailscale0 放行，源限制交给 tailnet ACL：
-  # tag:hm → agt:7890，dev → agt:7890。这里不再按 per-PA IP 做第二层过滤，
+  # tag:hm → agt:7890。这里不再按 per-PA IP 做第二层过滤，
   # 因此新增 hm 机器不需要改 agt 配置。该代理无认证，ACL 配错会扩大暴露面。
   networking.firewall = {
     extraCommands = lib.mkIf (config.networking.firewall.backend == "iptables") ''
