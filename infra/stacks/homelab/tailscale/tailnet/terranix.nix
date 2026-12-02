@@ -106,6 +106,12 @@ let
       dst = [ "dev" ];
       ip = [ "8082" ];
     }
+    # Magpie WebUI（dev host Caddy:3430）。个人设备直连 dev，不走 agt relay。
+    {
+      src = [ "tag:ws" ];
+      dst = [ "dev" ];
+      ip = [ "3430" ];
+    }
     # 个人设备之间：只开 SSH；其他端口用 SSH 隧道或按需加。
     {
       src = [ "tag:ws" ];

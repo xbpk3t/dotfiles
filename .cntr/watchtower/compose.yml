@@ -15,6 +15,7 @@ services:
       - resin
       - cpa
       - openlist
+      - magpie
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
