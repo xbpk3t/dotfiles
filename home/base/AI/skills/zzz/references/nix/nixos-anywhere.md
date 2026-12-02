@@ -60,7 +60,7 @@ desc: nixos-anywhere VPS 刷机 runbook：磁盘/阶段/closure/构建/首启验
 1. ssh-keygen -R <IP> 或 StrictHostKeyChecking=accept-new（刷机后 host key 变化；deploy-rs 非交互）。
 2. 检查 hostname -s、id luck（1000/100）、`loginctl show-user luck | grep Linger=`（按 host 配置：dev/agt=yes；minimal/无 HM 如 rn2=no）、/run/secrets 和 /run/user/1000/secrets、systemctl is-active sshd fail2ban、lsinitrd /boot/initrd | grep virtio、nixos-option system.stateVersion。
 3. 检查 /etc/fstab：grep -c NIXOS_SWAP /etc/fstab、findmnt --verify、swapon --show；检查 df -h /。
-4. 从 host 配置读取要检查的关键服务（user/system 按 host 配置，不要写死）；如 agt 的 dagu、cloudcli、restic-backup.timer、derper/tailscale、mihomo、nezha。
+4. 从 host 配置读取要检查的关键服务（user/system 按 host 配置，不要写死）；如 agt 的 dagu、restic-backup.timer、derper/tailscale、mihomo、nezha。
 5. 若未用 --chown 注入：chown -R luck:users /home/luck，再跑 home-manager/deploy。无 HM 的 minimal 节点（如 rn2）跳过 HM/deploy。
 
 ### Deploy And Recover

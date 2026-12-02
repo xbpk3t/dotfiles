@@ -4,7 +4,6 @@ _: {
     ./mcp.nix
     ./codex.nix
     ./claude.nix
-    ./cloudcli.nix
     ./dagu.nix
     ./dsh.nix
     ./ocr.nix
