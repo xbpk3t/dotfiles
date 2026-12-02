@@ -122,6 +122,13 @@ rec {
       url = "github:numtide/system-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # nix-android: 声明式手机状态（apps/settings），controller 固定在 macOS。
+    # 跟随每周 flake.lock 更新；alpha 工具，周更后在 macOS 跑 android:phone:plan 冒烟。
+    nix-android = {
+      url = "github:devindudeman/nix-android";
+      inputs.nixpkgs.follows = "nixpkgs-darwin";
+    };
   };
 
   outputs =

@@ -8,13 +8,11 @@ let
   cfg = config.modules.infra.android;
 in
 {
-  options.modules.infra.android.enable =
-    lib.mkEnableOption "Android tools (fdroidcl / android-tools / scrcpy)";
+  options.modules.infra.android.enable = lib.mkEnableOption "Android tools (android-tools / scrcpy)";
 
   config.home.packages = lib.optionals cfg.enable (
     with pkgs;
     [
-      fdroidcl
       android-tools
       scrcpy
     ]

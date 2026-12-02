@@ -336,6 +336,11 @@ assert lib.assertMsg (
             };
           };
 
+      # nix-android CLI: 只在 macOS controller 上暴露（手机连在 macos-ws）。
+      packages = lib.optionalAttrs (system == "aarch64-darwin") {
+        android-rebuild = inputs.nix-android.packages.${system}.android-rebuild;
+      };
+
       # 注意：`checks` 是仓库默认质量闸门的统一入口。
       # deploy-rs checks 负责 deployment safety，libChecks 负责仓库内的基础回归测试，
       # hostEvalChecks 负责「flake 输出的每个 host 都能完整求值」的契约。
@@ -409,6 +414,13 @@ assert lib.assertMsg (
     # 跨 Nix / Terraform 共享的 infra facts，见 infra/facts.nix。
     # terranix stack 直接 import 该文件；这个 flake 输出只用于调试/查看。
     infraFacts = import ../infra/facts.nix;
+
+    # nix-android: 手机配置只由 macOS（aarch64-darwin）作为 controller 驱动。
+    androidConfigurations.phone = inputs.nix-android.lib.mkDevice {
+      system = "aarch64-darwin";
+      modules = [ (mylib.relativeToRoot "android/phone.nix") ];
+      lockFile = mylib.relativeToRoot "android/apps.lock.json";
+    };
 
     darwinConfigurations = mergedDarwinConfigurations;
     # 部署路由事实：deploy-rs / sm / ansible-hm 三条 track 的节点列表来源。
