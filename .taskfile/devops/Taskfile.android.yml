@@ -1,10 +1,6 @@
 ---
 version: "3"
 
-includes:
-  # nix-android 的 apps/settings 轨单独维护；debloat/diag 仍走本文件的 droid.nu。
-  phone: ./Taskfile.phone.yml
-
 vars:
   DROID_SCRIPT: "{{.TASKFILE_DIR}}/android/droid.nu"
   DROID_DEBLOAT_FILE: "{{.TASKFILE_DIR}}/android/debloat.yml"
@@ -45,7 +41,7 @@ tasks:
       - task: '{{.TASK}}'
     vars:
       TASK:
-        sh: gum choose --header "选择 mobile 任务" phone:plan phone:switch phone:status phone:update phone:import phone:build debloat:check debloat:apply
+        sh: gum choose --header "选择 mobile 任务" debloat:check debloat:apply
 
   # ── debloat / diag：nix-android 不支持系统包，保留 droid.nu ──────────
   debloat:check:

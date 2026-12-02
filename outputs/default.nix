@@ -418,8 +418,8 @@ assert lib.assertMsg (
     # nix-android: 手机配置只由 macOS（aarch64-darwin）作为 controller 驱动。
     androidConfigurations.phone = inputs.nix-android.lib.mkDevice {
       system = "aarch64-darwin";
-      modules = [ (mylib.relativeToRoot "android/phone.nix") ];
-      lockFile = mylib.relativeToRoot "android/apps.lock.json";
+      modules = [ (mylib.relativeToRoot ".taskfile/nix/nix-android/phone.nix") ];
+      lockFile = mylib.relativeToRoot ".taskfile/nix/nix-android/apps.lock.json";
     };
 
     darwinConfigurations = mergedDarwinConfigurations;

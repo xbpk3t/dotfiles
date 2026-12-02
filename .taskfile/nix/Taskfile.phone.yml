@@ -2,8 +2,8 @@
 version: "3"
 
 # nix-android：手机 apps/settings 的声明式入口。
-# 与 Taskfile.android.yml（debloat/diag 遗留轨）分开维护，
-# 在 android 命名空间下暴露为 android:phone:*。
+# 与 legacy android 轨（Taskfile.android.yml 的 debloat/diag）分开维护，
+# 在 nix 命名空间下暴露为 nix:phone:*。
 
 vars:
   # nix run 需要仓库根；全局 task -g 的 taskfile 在 Nix store 里，不能用 TASKFILE_DIR 推导。
@@ -19,30 +19,30 @@ tasks:
 
   import:
     desc: 从手机导入当前状态草稿（不写设备）
-    summary: "task -g android:phone:import [SERIAL=...]"
+    summary: "task -g nix:phone:import [SERIAL=...]"
     dir: "{{.DROID_REPO_ROOT}}"
     cmds:
       - task: _ensure:adb
       - 'nix run .#android-rebuild -- import --serial "${SERIAL:-$(adb get-serialno)}"'
 
   update:
-    desc: 锁定 app 源到 android/apps.lock.json（不连手机）
-    summary: "task -g android:phone:update"
+    desc: 锁定 app 源到 .taskfile/nix/nix-android/apps.lock.json（不连手机）
+    summary: "task -g nix:phone:update"
     dir: "{{.DROID_REPO_ROOT}}"
     cmds:
-      - 'nix run .#android-rebuild -- update --flake .#phone --lock android/apps.lock.json'
-      - 'git add android/apps.lock.json'
+      - 'nix run .#android-rebuild -- update --flake .#phone --lock .taskfile/nix/nix-android/apps.lock.json'
+      - 'git add .taskfile/nix/nix-android/apps.lock.json'
 
   build:
     desc: 本地构建 phone.nix manifest（不连手机）
-    summary: "task -g android:phone:build"
+    summary: "task -g nix:phone:build"
     dir: "{{.DROID_REPO_ROOT}}"
     cmds:
       - 'nix run .#android-rebuild -- build --flake .#phone'
 
   plan:
     desc: 预览 phone.nix 与手机的差异（只读）
-    summary: "task -g android:phone:plan [SERIAL=...]"
+    summary: "task -g nix:phone:plan [SERIAL=...]"
     dir: "{{.DROID_REPO_ROOT}}"
     cmds:
       - task: _ensure:adb
@@ -50,7 +50,7 @@ tasks:
 
   switch:
     desc: 收敛手机到 phone.nix 声明的状态
-    summary: "task -g android:phone:switch [SERIAL=...]"
+    summary: "task -g nix:phone:switch [SERIAL=...]"
     dir: "{{.DROID_REPO_ROOT}}"
     cmds:
       - task: _ensure:adb
@@ -58,7 +58,7 @@ tasks:
 
   status:
     desc: 查看上次 switch 以来的漂移
-    summary: "task -g android:phone:status [SERIAL=...]"
+    summary: "task -g nix:phone:status [SERIAL=...]"
     dir: "{{.DROID_REPO_ROOT}}"
     cmds:
       - task: _ensure:adb
@@ -66,7 +66,7 @@ tasks:
 
   assist:
     desc: 逐个引导安装缺失的 Play 应用
-    summary: "task -g android:phone:assist [SERIAL=...]"
+    summary: "task -g nix:phone:assist [SERIAL=...]"
     dir: "{{.DROID_REPO_ROOT}}"
     cmds:
       - task: _ensure:adb
