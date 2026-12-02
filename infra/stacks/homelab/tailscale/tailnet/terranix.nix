@@ -172,16 +172,6 @@ let
       dst = [ "agt" ];
       ip = [ "7890" ];
     }
-    # TODO(volces): 这条 grant 只为 AxonHub 的 volces 渠道（ark.cn-beijing
-    # 只有国内可达）。停用 volces 后，连同 hosts/nixos-vps/agt/default.nix
-    # 里 devIp 的 7890 防火墙放行一起删除。
-    # AxonHub（dev，LA）→ agt mihomo：volces ark 端点只有国内可达，复用与
-    # hm PA 同一个无认证代理；源地址仍只放行单个节点。
-    {
-      src = [ "dev" ];
-      dst = [ "agt" ];
-      ip = [ "7890" ];
-    }
     # NOTE(2026-11-21): 维护通道，不是最终信任模型。
     # agt 是公网 VPS；这里只允许 agt → macos-ws:22，用于从 agt 部署/维护 Mac。
     # 等有固定的、可信的开发机后删除这条 grant，恢复 vps↛ws。
