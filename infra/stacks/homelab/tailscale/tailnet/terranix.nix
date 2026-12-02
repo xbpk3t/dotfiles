@@ -457,18 +457,18 @@ in
   #   tofu output -raw vps_join_key
   #   tofu output -raw ws_join_key
   #   tofu output -raw hm_join_key
-  output.vps_join_key = {
-    value = lib.tf.ref "tailscale_tailnet_key.vps_join.key";
-    sensitive = true;
-  };
-
-  output.ws_join_key = {
-    value = lib.tf.ref "tailscale_tailnet_key.ws_join.key";
-    sensitive = true;
-  };
-
-  output.hm_join_key = {
-    value = lib.tf.ref "tailscale_tailnet_key.hm_join.key";
-    sensitive = true;
+  output = {
+    vps_join_key = {
+      value = lib.tf.ref "tailscale_tailnet_key.vps_join.key";
+      sensitive = true;
+    };
+    ws_join_key = {
+      value = lib.tf.ref "tailscale_tailnet_key.ws_join.key";
+      sensitive = true;
+    };
+    hm_join_key = {
+      value = lib.tf.ref "tailscale_tailnet_key.hm_join.key";
+      sensitive = true;
+    };
   };
 }
