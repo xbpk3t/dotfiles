@@ -1,11 +1,11 @@
 ---
 # B-only first contact: install nix-portable + herdr-core through the agt
-# mihomo proxy. Connection credentials are provided by the operator
-# (--private-key, or --ask-pass when the platform allows passwords; this PA is
-# key-only). No closure-transfer fallback.
+# mihomo proxy, falling back to direct egress when the proxy is unreachable.
+# Connection credentials are provided by the operator (--private-key, or
+# --ask-pass when the platform allows passwords). No closure-transfer fallback.
 #
 # After this play, run the main bootstrap.yml (task nix:deploy:hm) for build/
-- name: "Hm PA first contact (B: agt proxy)"
+- name: "Hm PA first contact (B: agt proxy / direct fallback)"
   hosts: hm
   gather_facts: false
   become: false
@@ -25,6 +25,23 @@
       changed_when: true
       failed_when: false
 
+    - name: Gather facts
+      ansible.builtin.setup:
+
+    # Prefer the agt proxy (works before the PA's own mihomo exists); fall
+    # back to direct egress when tailscale is not joined yet.
+    - name: Check agt proxy reachability
+      ansible.builtin.raw: >-
+        command -v curl >/dev/null 2>&1 &&
+        curl -sS --max-time 5 -o /dev/null {{ hm_first_contact_proxy }}
+      register: hm_fc_proxy
+      changed_when: false
+      failed_when: false
+
+    - name: Select first-contact egress
+      ansible.builtin.set_fact:
+        hm_fc_env: "{{ hm_first_contact_env if hm_fc_proxy.rc == 0 else hm_first_contact_env_direct }}"
+
     - name: Ensure local bin directory
       ansible.builtin.file:
         path: "{{ hm_home }}/.local/bin"
@@ -39,7 +56,7 @@
         mode: "0755"
         force: false
         use_proxy: true
-      environment: "{{ hm_first_contact_env }}"
+      environment: "{{ hm_fc_env }}"
 
     - name: Initialize nix-portable store  # noqa: command-instead-of-module
       ansible.builtin.command:
@@ -47,7 +64,7 @@
           - "{{ hm_home }}/.local/bin/nix-portable"
           - nix
           - --version
-      environment: "{{ hm_first_contact_env }}"
+      environment: "{{ hm_fc_env }}"
       register: hm_fc_nix_version
       changed_when: false
       failed_when: false
@@ -93,7 +110,7 @@
               - --accept-flake-config
               - profile
               - list
-          environment: "{{ hm_first_contact_env }}"
+          environment: "{{ hm_fc_env }}"
           register: hm_fc_profile
           changed_when: false
           failed_when: false
@@ -116,7 +133,7 @@
               - profile
               - remove
               - herdr-core
-          environment: "{{ hm_first_contact_env }}"
+          environment: "{{ hm_fc_env }}"
           when: hm_fc_hc.rc != 0 and 'herdr-core' in (hm_fc_profile.stdout | default(''))
           changed_when: true
           failed_when: false
@@ -132,7 +149,7 @@
               - profile
               - install
               - github:numtide/llm-agents.nix#herdr-core
-          environment: "{{ hm_first_contact_env }}"
+          environment: "{{ hm_fc_env }}"
           when: hm_fc_hc.rc != 0
           changed_when: true
 
@@ -185,6 +202,14 @@
     - name: Authorized keys
       ansible.builtin.import_role:
         name: hm_authorized_keys
+
+    - name: Age key
+      ansible.builtin.import_role:
+        name: hm_age_key
+
+    - name: Tailscale
+      ansible.builtin.import_role:
+        name: hm_tailscale
 
     # Reuse the role's stat+link; zsh is not installed yet at first contact.
     - name: System extras (herdr links only)

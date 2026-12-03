@@ -21,18 +21,27 @@ vars:
 
 tasks:
   first-contact:
-    desc: "hm PA first contact（B：agt proxy；key/console 凭据）"
+    desc: "hm PA first contact（inventory 自动生成；key/password 凭据）"
     summary: |
-      task nix:hm:first-contact [INVENTORY=...] [-- --private-key ~/.ssh/id_ed25519]
+      task nix:hm:first-contact NODES=<node> [INVENTORY=...] [-- --ask-pass | --private-key ...]
 
-      PA 的 sshd 是 PasswordAuthentication no / PermitRootLogin prohibit-password；
-      不要用 --ask-pass；first-contact 只能用已授权的 key 或平台 console 加 key。
-      B-only：nix-portable/herdr 下载走 agt http://100.66.22.92:7890，不做 closure fallback。
+      NODES 必填；inventory 默认从 .#deployRoutes 生成，不再依赖静态 hm.ini。
+      平台允许密码时用 --ask-pass；否则用已授权 key 或平台 console 加 key。
+      nix-portable/herdr 下载走 agt proxy；first-contact 不做 closure fallback。
     vars:
-      INVENTORY: '{{.INVENTORY | default "hosts/_base/hm/ansible/inventory/hm.ini"}}'
+      NODES: '{{.NODES | default ""}}'
+      INVENTORY: '{{.INVENTORY | default ""}}'
+    preconditions:
+      - sh: 'test -n "{{.NODES}}"'
+        msg: "NODES is required (e.g. NODES=hm-aliyun)"
     dir: "{{.TASKFILE_DIR}}/../.."
     cmds:
-      - ansible-playbook -i "{{.INVENTORY}}" hosts/_base/hm/ansible/first-contact.yml {{.CLI_ARGS}}
+      - |
+        nu "{{.SCRIPTS_DIR}}/deploy.nu" hm \
+          --nodes "{{.NODES}}" \
+          --inventory "{{.INVENTORY}}" \
+          --playbook "hosts/_base/hm/ansible/first-contact.yml" \
+          --extra-args "{{.CLI_ARGS}}"
 
   apply:
     desc: "hm PA 本地 build + activate（全部或指定节点；nix:deploy:hm 的底层入口）"

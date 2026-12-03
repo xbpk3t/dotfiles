@@ -23,11 +23,39 @@
     mode: "0700"
   when: hm_user_manager
 
+# loginctl can be broken on microVM PAs (e.g. Ubuntu 22.04/systemd 249
+# without systemd-userdbd). The linger marker is just a file; write it
+# directly so systemd-logind starts user@<uid> at boot.
+- name: Ensure systemd-logind
+  ansible.builtin.systemd:
+    name: systemd-logind
+    state: started
+  failed_when: false
+  when: hm_user_manager
+
 - name: Enable linger
   ansible.builtin.command:
-    cmd: "loginctl enable-linger {{ hm_user }}"
+    # logind can hang on broken microVM PAs; the marker fallback below is enough.
+    cmd: "timeout 5 loginctl enable-linger {{ hm_user }}"
+  register: hm_user_manager_linger
   changed_when: false
+  failed_when: false
   when: hm_user_manager
+
+- name: Ensure linger directory
+  ansible.builtin.file:
+    path: /var/lib/systemd/linger
+    state: directory
+    mode: "0755"
+  when: hm_user_manager and (hm_user_manager_linger.rc | default(0)) != 0
+
+- name: Fallback linger marker
+  ansible.builtin.copy:
+    content: ""
+    dest: "/var/lib/systemd/linger/{{ hm_user }}"
+    force: false
+    mode: "0644"
+  when: hm_user_manager and (hm_user_manager_linger.rc | default(0)) != 0
 
 - name: Start user manager
   ansible.builtin.systemd:

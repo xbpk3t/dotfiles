@@ -18,6 +18,35 @@
   changed_when: false
   when: hm_user_manager
 
+# mihomo is optional: only verify it when the HM generation actually owns
+# the unit. Hosts that do not import home/hm/mihomo.nix should not fail here.
+- name: Check mihomo user unit
+  ansible.builtin.stat:
+    path: "{{ hm_home }}/.config/systemd/user/mihomo.service"
+  register: hm_verify_mihomo_unit
+  when: hm_user_manager
+
+- name: Verify mihomo user unit  # noqa: command-instead-of-module
+  ansible.builtin.command:
+    cmd: systemctl --user is-active mihomo.service
+  environment:
+    XDG_RUNTIME_DIR: "{{ hm_runtime_dir }}"
+  register: hm_verify_mihomo
+  changed_when: false
+  failed_when: false
+  when: hm_user_manager and (hm_verify_mihomo_unit.stat.exists | default(false))
+
+- name: Verify mihomo TUN
+  ansible.builtin.command:
+    cmd: ip link show Meta
+  register: hm_verify_mihomo_tun
+  changed_when: false
+  failed_when: false
+  when: >-
+    hm_user_manager
+    and (hm_verify_mihomo_unit.stat.exists | default(false))
+    and (hm_verify_mihomo.stdout | default('')) == 'active'
+
 # The HM generation owns the unit file; its presence replaces a separate
 # "nezha enabled" Ansible flag (one source of truth: modules.hm.nezha.enable).
 - name: Check Nezha user unit
@@ -47,5 +76,7 @@
       - "hc: {{ hm_verify_hc.stdout | default('n/a') }}"
       - "herdr-core: {{ hm_verify_herdr.stdout | default('n/a') }}"
       - "user@{{ hm_uid }}: {{ hm_verify_user_manager_status.stdout | default('n/a') }}"
+      - "mihomo: {{ hm_verify_mihomo.stdout | default('n/a') }}"
+      - "mihomo-tun: {{ 'up' if (hm_verify_mihomo_tun.rc | default(1)) == 0 else 'n/a' }}"
       - "nezha-user: {{ hm_verify_nezha_user_status.stdout | default('n/a') }}"
       - "generation: {{ (hm_build_result.stdout_lines | last) if hm_build_result is defined else 'n/a' }}"

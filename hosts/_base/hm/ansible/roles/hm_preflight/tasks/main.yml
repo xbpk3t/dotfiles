@@ -1,12 +1,73 @@
 ---
-- name: "Preflight: Linux + systemd + expected user"
+- name: "Preflight: Linux + systemd + root contract"
   ansible.builtin.assert:
     that:
       - ansible_facts.system == "Linux"
       - ansible_facts.service_mgr == "systemd"
+      - hm_user == "root"
       - ansible_facts.user_id == hm_user
       - (ansible_facts.user_uid | string) == (hm_uid | string)
       - ansible_facts.env.HOME == hm_home
       - hm_runtime_dir == "/run/user/" ~ (hm_uid | string)
-    fail_msg: "hm target must be Linux/systemd/{{ hm_user }} with home={{ hm_home }}, uid={{ hm_uid }}, runtime={{ hm_runtime_dir }}"
+    fail_msg: "hm target must be Linux/systemd/root (root-only) with home={{ hm_home }}, uid={{ hm_uid }}, runtime={{ hm_runtime_dir }}"
     success_msg: "hm target preflight OK ({{ ansible_facts.virtualization_type | default('unknown') }})"
+
+- name: "Preflight: stat home"
+  ansible.builtin.stat:
+    path: "{{ hm_home }}"
+  register: hm_preflight_home
+
+- name: "Preflight: persistent writable home"
+  ansible.builtin.assert:
+    that:
+      - hm_preflight_home.stat.exists
+      - hm_preflight_home.stat.isdir
+      - hm_preflight_home.stat.writeable
+    fail_msg: "hm_home {{ hm_home }} must exist and be writable"
+
+- name: "Preflight: home filesystem type"
+  ansible.builtin.command:
+    cmd: "findmnt -no FSTYPE -T {{ hm_home | quote }}"
+  register: hm_preflight_home_fstype
+  changed_when: false
+  failed_when: false
+
+- name: "Preflight: home must be persistent"
+  ansible.builtin.assert:
+    that:
+      - hm_preflight_home_fstype.rc == 0
+      - (hm_preflight_home_fstype.stdout | trim) not in ['tmpfs', 'ramfs']
+    fail_msg: "hm_home {{ hm_home }} is on {{ hm_preflight_home_fstype.stdout | default('unknown') }}; persistent home is required"
+
+- name: "Preflight: user manager unit"  # noqa: command-instead-of-module
+  ansible.builtin.command:
+    cmd: "systemctl cat user@.service"
+  register: hm_preflight_user_manager
+  changed_when: false
+  failed_when: false
+
+- name: "Preflight: systemd user manager required"
+  ansible.builtin.assert:
+    that:
+      - hm_preflight_user_manager.rc == 0
+    fail_msg: "systemd user manager (user@.service) is required for sops/mihomo/nezha user units"
+
+- name: "Preflight: /nix state"
+  ansible.builtin.stat:
+    path: /nix
+    follow: false
+  register: hm_preflight_nix
+
+- name: "Preflight: read /nix target"
+  ansible.builtin.command:
+    cmd: "readlink -f /nix"
+  register: hm_preflight_nix_target
+  changed_when: false
+  failed_when: false
+  when: hm_preflight_nix.stat.exists
+
+- name: "Preflight: /nix must be absent or the nix-portable store symlink"
+  ansible.builtin.assert:
+    that:
+      - not hm_preflight_nix.stat.exists or (hm_preflight_nix.stat.islnk and hm_preflight_nix_target.stdout == hm_home ~ "/.nix-portable/nix")
+    fail_msg: "/nix exists but is not a symlink to {{ hm_home }}/.nix-portable/nix; fix manually"
