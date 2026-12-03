@@ -1,4 +1,8 @@
 # nixos-ws-lnxx20a: Lenovo 小新 Air 2020（下周到货）。
+#
+# TODO(lnxx20a): 到货后补 hardware 事实，zram/sysctl 会据此调档：
+#   hardware = { memGiB = <free -g>; cpuCores = <nproc>; bwMbps = 1000; rttMs = 50; };
+# 注意 sysctl.nix 的 assertion：写了 hardware 就必须四项齐全。
 # 到货后按 hardware.nix 的 TODO 补 facter/磁盘，并确认 GPU 开关；之后再补 deploy 块。
 {
   kind = "nixos";

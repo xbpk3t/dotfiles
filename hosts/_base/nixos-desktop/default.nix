@@ -45,6 +45,29 @@
 
   modules = {
     kernel = {
+      # 桌面内存压力比 VPS 更容易被浏览器/构建/容器同时打满；
+      # earlyoom 兜全局耗尽，systemd-oomd 兜单个 cgroup 假死。
+      earlyoom = {
+        enable = true;
+        prefer = [
+          "chromium"
+          "chrome"
+          "node"
+          "nix.*"
+          "cargo"
+          "rustc"
+          "java"
+          "claude"
+        ];
+        avoid = [
+          "systemd"
+          "sshd"
+          "gnome-shell"
+          "gnome-session"
+          "Xwayland"
+          "dbus-daemon"
+        ];
+      };
       fhs.enable = true;
       journald.enable = true;
       logind.enable = true;
