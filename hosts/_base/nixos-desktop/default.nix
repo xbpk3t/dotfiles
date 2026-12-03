@@ -1,0 +1,81 @@
+# NixOS 桌面类型层：GUI 会话栈 + 自有 NixOS 机器的系统基线。
+#
+# 消费者：hosts/nixos-ws/*（vps 验证体 + 真机）、将来的 hosts/nixos-homelab/*。
+#
+# 边界：
+#   - 本层拥有：capability imports、桌面/内核能力开关、resolved、nix-tools、
+#     tailscale、mihomo-client、system.stateVersion。
+#   - 机器/安装结果留在节点：引导器、磁盘/fileSystems、hardware/facter、GPU、
+#     网卡形态（NetworkManager vs networkd）。
+#   - 本层开关一律 mkDefault，节点用普通赋值覆盖；VPS 验证体用 mkForce 关掉
+#     笔记本向的 power/TLP。
+{
+  globals,
+  hostMeta,
+  inputs,
+  lib,
+  mylib,
+  stateVersion,
+  ...
+}:
+{
+  imports = [
+    inputs.sops-nix.nixosModules.sops
+    ../../../modules/nixos/kernel
+    ../../../modules/nixos/desktop
+    ../../../modules/nixos/infra
+    (mylib.relativeToRoot "secrets/default.nix")
+  ];
+
+  networking = {
+    hostName = lib.mkDefault hostMeta.hostName;
+    inherit (globals.networking) nameservers;
+    useHostResolvConf = lib.mkForce false;
+  };
+
+  services.resolved = {
+    enable = true;
+    settings.Resolve.FallbackDNS = globals.networking.nameservers;
+  };
+
+  system.stateVersion = lib.mkDefault stateVersion;
+
+  # 旧 nixos-ws 的系统开关（N3：原有项整批搬过来，防止漏项）。
+  boot.enableContainers = true;
+
+  modules = {
+    kernel = {
+      fhs.enable = true;
+      journald.enable = true;
+      logind.enable = true;
+      ntp.enable = true;
+      openssh.enable = true;
+      vm.enable = true;
+    };
+
+    desktop = {
+      gnome.enable = true;
+      audio.enable = true;
+      openssh-desktop.enable = true;
+      # 笔记本/台机电源策略（TLP/upower）。VPS 验证体 mkForce false。
+      power.enable = lib.mkDefault true;
+      tuptime.enable = true;
+      vm.enable = true;
+    };
+
+    infra.nix-tools = {
+      enable = true;
+      # 桌面默认 GC；VPS 等角色层（plain 赋值）可以覆盖。
+      gc = {
+        keepGenerations = lib.mkDefault 3;
+        maxAge = lib.mkDefault "7d";
+        dates = lib.mkDefault "daily";
+      };
+    };
+
+    networking = {
+      tailscale.enable = lib.mkDefault true;
+      mihomo-client.enable = lib.mkDefault true;
+    };
+  };
+}
