@@ -4,7 +4,7 @@
 #   /etc/systemd/*.conf.d/ drop-in（distro systemd 自动读取）。
 # 保持与 nixos 轨同语义，不接管服务单元、不 mask。
 #
-# 这是 sm-vps 基线能力（日志/会话管理必需）；由 hosts/sm-vps/default.nix 显式开启
+# 这是 sm-vps 基线能力（日志/会话管理必需）；由 hosts/_base/sm-vps/default.nix 显式开启
 # modules.sm.systemd.enable。
 { lib, config, ... }:
 let

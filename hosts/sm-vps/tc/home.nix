@@ -7,7 +7,7 @@
 { mylib, ... }:
 {
   imports = [
-    ../home.nix
+    ../../_base/sm-vps/home.nix
     (mylib.relativeToRoot "home/core")
     (mylib.relativeToRoot "secrets/default.nix")
   ];

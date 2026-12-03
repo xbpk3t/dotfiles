@@ -65,7 +65,7 @@ CNTR_DIR=./.cntr CNTR_DRY_RUN=true task cntr:reconcile
 - **9router Dashboard**：`http://9router.tailf19540.ts.net/`
   - Tailnet 侧：`infra/stacks/homelab/tailscale/tailnet` 的
     `tailscale_service.ninerouter` 定义 `svc:9router`（`tcp:80`）。
-  - Host 侧：`hosts/nixos-vps/default.nix` 的 `services.tailscale.serve` 把
+  - Host 侧：`hosts/_base/nixos-vps/default.nix` 的 `services.tailscale.serve` 把
     `tcp:80` 转到 `http://127.0.0.1:20228`。
   - **Tag 要求**：Tailscale Services 的 service host 必须是 tagged device；
     `nixos-vps-dev` 由 Terraform 打 `tag:svc`。ACL 的

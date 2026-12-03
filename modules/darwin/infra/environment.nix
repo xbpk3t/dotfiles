@@ -6,7 +6,7 @@
 #   - environment.systemPackages（mihomo） → networking/mihomo-client.nix
 #
 # 【实机/基线依据】本文件每行均经
-#   `nix eval .#darwinConfigurations.macos-ws.config.environment.<x>`
+#   `nix eval .#darwinConfigurations.macos-ws-mba.config.environment.<x>`
 #   结合与 NixOS kernel/openssh.nix 基线的对照才落下，不设空壳、不硬塞无效项。
 {
   lib,

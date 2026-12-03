@@ -29,7 +29,7 @@ desc: nixos-anywhere VPS 刷机 runbook：磁盘/阶段/closure/构建/首启验
 ## Workflow
 
 ### Read Entry
-1. 读 flake.nix、.taskfile/nix/Taskfile.nixos-anywhere.yml、.taskfile/nix/scripts/nixos-anywhere.nu、hosts/<group>/<node>/{meta,default,home,disko,hardware}.nix、secrets/default.nix、.sops.yaml、lib/mkHost.nix。
+1. 读 flake.nix、.taskfile/nix/Taskfile.nixos-anywhere.yml、.taskfile/nix/scripts/nixos-anywhere.nu、hosts/<family>/<machine>/{meta,default,home,disko,hardware}.nix、secrets/default.nix、.sops.yaml、lib/mkHost.nix。
 2. 确认 `.#nixosConfigurations.<NODE>` 存在且 eval 通过（`nix eval --impure --raw .#nixosConfigurations.<NODE>.config.system.build.toplevel.drvPath`）；确认 flake.lock 已提交；确认 Linear issue 范围与验收项。不要自建 bootstrap host 或临时 flake。
 
 ### Preflight
@@ -46,7 +46,7 @@ desc: nixos-anywhere VPS 刷机 runbook：磁盘/阶段/closure/构建/首启验
 
 ### Closure Gate
 1. 构建并量完整配置：`nix build --impure --no-link --print-out-paths .#nixosConfigurations.<NODE>.config.system.build.toplevel | xargs nix path-info -S`。
-2. ≤1.7G：直接刷完整配置。>1.7G：先刷 system-only：临时把 `hosts/<group>/<node>/home.nix` 改名为 `home.nix.disabled`（mkHost 会省略 HM），commit、构建/量 closure、刷机；刷完恢复并 commit。
+2. ≤1.7G：直接刷完整配置。>1.7G：先刷 system-only：临时把 `hosts/<family>/<machine>/home.nix` 改名为 `home.nix.disabled`（mkHost 会省略 HM），commit、构建/量 closure、刷机；刷完恢复并 commit。
 3. installer 的 /nix/store 是内存 overlay（≈目标 RAM；4G 机器约 2G），不是目标盘；2G RAM 机器阈值更低。**不要先验地加 `--no-disko-deps`**：先确认 installer 里有 `sgdisk`/`mkfs.ext4`/`mkfs.vfat`/`mkswap`/`partprobe`。本仓实测 nixos-images 25.05 kexec installer 没有这些工具，必须上传标准 disko 依赖（实测 356MB）。1GB 机器用 `STAGED=true`：kexec 后启用旧 swap，再 disko,install。
 4. `--no-substitute-on-destination` 只改变谁下载 closure，不降低 RAM 预算。
 

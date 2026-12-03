@@ -59,8 +59,8 @@ let
     };
 
     # —— 家庭设备（host 名作节点名；注释里写明角色说明）——
-    # macos-ws：macOS 工作站（MacBook M4 Pro）
-    macos-ws = {
+    # macos-ws-mba：macOS 工作站（MacBook M4 Pro）
+    macos-ws-mba = {
       deviceType = lib.mkForce "laptop";
       deviceIcon = "os.apple";
       hardware.info = "MacBook M4 Pro";
@@ -132,7 +132,7 @@ let
 
       connections = {
         eth1 = [
-          (mkConnection "macos-ws" "en0")
+          (mkConnection "macos-ws-mba" "en0")
         ];
         wan1 = mkConnection "internet" "*";
       };

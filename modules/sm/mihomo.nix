@@ -16,7 +16,7 @@
 #   2) 绑定 tailnet/私网 IP + lan-allowed-ips 白名单（喂给信任客户端）
 #   3) external-controller 绑 127.0.0.1（远程管理走 SSH 隧道）
 # 并给 serviceConfig 补 AmbientCapabilities/CapabilityBoundingSet = CAP_NET_ADMIN。
-# sm-vps-tc（SGP 直连公网）当前禁用本模块，见 hosts/sm-vps/default.nix。
+# sm-vps-tc（SGP 直连公网）当前禁用本模块，见 hosts/_base/sm-vps/default.nix。
 #
 # enable 开关：config.modules.networking.mihomo-client.enable（服务角色开关，默认 false）
 # 对齐 nixos 轨 modules.infra.singbox-server.enable 命名。
@@ -35,7 +35,7 @@ in
 {
   _file = ./mihomo.nix;
 
-  # 显式默认关闭：hosts/sm-vps/default.nix 曾声明 modules.networking.mihomo-client.enable = false
+  # 显式默认关闭：hosts/_base/sm-vps/default.nix 曾声明 modules.networking.mihomo-client.enable = false
   # （直连公网 VPS 上无认证开放代理暴露面，S1）；该声明在 shared 下因模块不 import
   # 引发 unknown option。默认值收进模块自身后 hosts 无需再声明。
   options.modules.networking.mihomo-client = {
