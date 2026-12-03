@@ -9,11 +9,12 @@
 
   modules = {
     # 验证体没有电池/背光：关掉笔记本电源策略，其余桌面栈保留以验证真实 closure。
-    # Phase 4：先关掉 scx，单独验证 XanMod 内核；真机测量后再决定组合。
+    # Phase 5：内核回默认，单独验证 ananicy（与 scx 互斥）。
     desktop = {
       power.enable = lib.mkForce false;
       scx.enable = false;
-      kernel.variant = "xanmod";
+      kernel.variant = "default";
+      ananicy.enable = true;
     };
 
     # 两套 base 对 mihomo-client 的 mkDefault 相反（VPS=false / desktop=true），
