@@ -93,6 +93,16 @@ rec {
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # msime（水杉输入法）：同层的另一个 fcitx5 引擎（候选旁给英文释义/读音），
+    # Linux 侧还带一个并列的 IBus engine，并自带 `nixosModules.default` = `programs.msime`
+    # （插件、CLI 与 online/voice/clipboard 三个 provider 用户单元）。
+    # 它把插件按使用方的 pkgs 构建，同样不存在 addon/fcitx5 不同源的问题。
+    # 默认不启用，开关在 modules/nixos/desktop/fcitx5.nix。
+    msime = {
+      url = "github:metasequoiaime/msime";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # nixos-cli - Modern NixOS management CLI
     nixos-cli = {
       url = "github:water-sucks/nixos";
