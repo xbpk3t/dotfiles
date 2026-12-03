@@ -5,7 +5,7 @@
 }:
 {
   imports = [
-    ../_base/nixos-wsl
+    ../../_base/nixos-wsl
     inputs.sops-nix.nixosModules.sops
     # NixOS-WSL：systemd、/etc/wsl.conf、Windows interop 都由它接管。
     inputs.nixos-wsl.nixosModules.default

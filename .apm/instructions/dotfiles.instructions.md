@@ -45,8 +45,9 @@ task tf:validate           # Terraform validate
 ### 分层结构
 
 ```
-hosts/<group>/<node>/  # 每台机器的 identity：meta.nix (跨机事实) + default.nix (系统) + home.nix (用户)
-hosts/<group>/         # group base：共享的 capability import / 策略；节点目录 import 它
+hosts/<family>/<machine>/  # 机器 identity：meta.nix (跨机事实) + default.nix (系统) + home.nix (用户)
+hosts/<family>/            # 家族命名空间：只放 machine 子目录；节点永远在 leaf，名字 = <family>-<machine>
+hosts/_base/<name>/        # 共享层（类型层/家族层）：default.nix + home.nix + 默认 disko/hardware，不进 hostname
 home/base/             # 跨平台共享的用户 app 配置 (AI/desktop/langs/ms/works 等)
 home/core/             # 更底层/通用的用户配置 (devops/infra)
 home/darwin/           # macOS 专属 home-manager 配置
@@ -94,12 +95,13 @@ lib/fleet/             # 扫描 hosts/**/meta.nix，派生节点名与跨机拓�
 ### 模块设计原则
 
 - `modules/nixos/{kernel,desktop,infra}` 中的能力型模块只定义 options 和实现本身，不要在角色包装中加 `enable = true`
-- 角色是否启用某能力，直接在 `hosts/<name>/default.nix` 中声明；自定义参数也直接在 host 层处理
+- 角色是否启用某能力，直接在 `hosts/<family>/<machine>/default.nix` 中声明；自定义参数也直接在 host 层处理
 - 遇到容易与上游 NixOS 选项混淆的模块名时，命名要体现语义边界（如区分 systemd watchdog 与 `services.watchdogd`）
 
 ### 目录约定
 
-- `hosts/<name>/`：每台机器的 identity，包含 `default.nix`（系统配置）和 `home.nix`（用户配置）
+- `hosts/<family>/<machine>/`：每台机器的 identity，包含 `default.nix`（系统配置）和 `home.nix`（用户配置）
+- `hosts/_base/<name>/`：类型层/家族层共享配置（system `default.nix` + `home.nix` + 默认 `disko.nix`/`hardware.nix`）
 - `pkgs/`：存放自己打包的 nix package
 - `compound/`：沉淀已解决问题和可复用实践（不在本仓库，在 docs monorepo 侧）
 - `docs/` 中的文档只读，不随意修改
@@ -145,5 +147,5 @@ lib/fleet/             # 扫描 hosts/**/meta.nix，派生节点名与跨机拓�
 - **SOPS 安全**：`secrets/` 包含加密密钥，永远不要尝试解密后明文提交。检查 diff 时确认只有密文变更
 - **Impure 评估**：部署和部分 eval 命令需要 `--impure`，因为仓库中存在未 track 的源码目录会阻断 pure flake evaluation。这是有意为之，不要尝试"修复"
 - **跨平台注意**：macOS 用 `nix-darwin`，NixOS 用 `nixosSystem`，非 NixOS Debian 用 `system-manager`（sm 轨）。同一份 home-manager 配置在不同平台上可能有不同的可用包集合
-- **`hosts/<group>/<node>/` 是机器的 identity**：新增机器时创建目录，包含 `meta.nix`（跨机事实）、`default.nix`（系统级）和 `home.nix`（用户级）；`lib/fleet` 自动发现并派生节点名，无需手动注册 flake outputs
+- **`hosts/<family>/<machine>/` 是机器的 identity**：新增机器时在已有家族下建 machine 目录（或先建新家族目录），包含 `meta.nix`（跨机事实）、`default.nix`（系统级）和 `home.nix`（用户级）；节点名 = `<family>-<machine>`，`lib/fleet` 自动发现，无需手动注册 flake outputs。目录约定是强制的：顶层目录不许有 `meta.nix`，家族目录里除 `_` 前缀外只允许节点目录，共享层一律放 `hosts/_base/`
 - **flake.lock 是部署的关键契约**：它锁定了所有 inputs 的版本，部署到任何机器都使用同一份 lock，保证 fleet 一致性

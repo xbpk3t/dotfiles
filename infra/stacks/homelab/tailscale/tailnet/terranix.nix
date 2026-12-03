@@ -22,7 +22,7 @@ let
   # 手机不是 fleet 节点，是唯一留在本地的地址事实。
   phoneIp = "100.123.207.1";
 
-  macosIp = fleet.nodes."macos-ws".tailscale.ip;
+  macosIp = fleet.nodes."macos-ws-mba".tailscale.ip;
   devIp = fleet.nodes."nixos-vps-dev".tailscale.ip;
   # agt 的 DERP 事实（域名/公网 IP）与 DNS/ACME 同源，见 hosts/nixos-vps/agt/meta.nix。
   agtNode = fleet.nodes."nixos-vps-agt";
@@ -70,7 +70,7 @@ let
   # 别名；ACL 里直接写 hostname 会被控制面拒绝（invalid address）。
   # hm 机器统一用 tag:hm，不再为每台 PA 起 host alias。
   hosts = {
-    "macos-ws" = macosIp;
+    "macos-ws-mba" = macosIp;
     "agt" = agtIp;
     "dev" = devIp;
     "nod-am" = phoneIp;
@@ -130,9 +130,9 @@ let
       dst = [ "tag:svc" ];
       ip = [ "8008" ];
     }
-    # macos-ws 上的 Nezha agent → hub。只开 8008，不扩大 ws→vps 的其他端口。
+    # macos-ws-mba 上的 Nezha agent → hub。只开 8008，不扩大 ws→vps 的其他端口。
     {
-      src = [ "macos-ws" ];
+      src = [ "macos-ws-mba" ];
       dst = [ "tag:svc" ];
       ip = [ "8008" ];
     }
@@ -163,7 +163,7 @@ let
     # 不改 home DERP，所以不会影响 Mac↔dev（见 LUC-555）。
     {
       src = [
-        "macos-ws"
+        "macos-ws-mba"
         "tag:hm"
       ];
       dst = [ "agt" ];
@@ -179,11 +179,11 @@ let
       ip = [ "7890" ];
     }
     # NOTE(2026-11-21): 维护通道，不是最终信任模型。
-    # agt 是公网 VPS；这里只允许 agt → macos-ws:22，用于从 agt 部署/维护 Mac。
+    # agt 是公网 VPS；这里只允许 agt → macos-ws-mba:22，用于从 agt 部署/维护 Mac。
     # 等有固定的、可信的开发机后删除这条 grant，恢复 vps↛ws。
     {
       src = [ "agt" ];
-      dst = [ "macos-ws" ];
+      dst = [ "macos-ws-mba" ];
       ip = [ "22" ];
     }
   ];
@@ -260,14 +260,14 @@ let
         deny = [ "tag:ws:22" ];
       }
       {
-        # macos-ws 上的 Nezha agent → hub gRPC。
-        src = "macos-ws";
+        # macos-ws-mba 上的 Nezha agent → hub gRPC。
+        src = "macos-ws-mba";
         accept = [ "tag:svc:8008" ];
       }
       {
         src = "nod-am";
         accept = map (name: "${name}:80") serviceNames;
-        # 8008 只给 macos-ws，不随 tag:ws 扩散到手机。
+        # 8008 只给 macos-ws-mba，不随 tag:ws 扩散到手机。
         deny = [ "tag:svc:8008" ];
       }
       {
@@ -316,9 +316,9 @@ let
       "tag:svc"
     ];
     hm-lightvela = [ "tag:hm" ];
-    macos-ws = [ ];
+    macos-ws-mba = [ ];
     nixos-vps-agt = [ ];
-    nixos-wsl = [ ];
+    nixos-wsl-corp = [ ];
   };
 
   tfName = lib.replaceStrings [ "-" ] [ "_" ];
@@ -412,7 +412,7 @@ in
   data.tailscale_device.servers = {
     # 旧 HCL 对所有设备关闭了 key 过期。terranix 迁移后只保留 dev/agt，
     # 若直接 destroy 旧的 device_key 会在 provider Delete 时重新启用过期
-    # （macos-ws 2026-11-25 到期）。把 client 也纳入管理，保持不过期。
+    # （macos-ws-mba 2026-11-25 到期）。把 client 也纳入管理，保持不过期。
     for_each = lib.genAttrs (lib.attrNames devices) (_: true);
     hostname = lib.tf.ref "each.key";
   };

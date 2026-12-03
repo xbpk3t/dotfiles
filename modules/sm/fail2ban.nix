@@ -12,7 +12,7 @@
 #      与 NixOS 行为一致。版本 1.1.1/master 同样未修这个 bug，但正常路径不触发。
 #   3. Type=simple（shipped unit 就是 simple，不是 forking——forking + 前台会卡 activating）。
 #
-# 这是 sm-vps 基线能力（安全硬化必需）；由 hosts/sm-vps/default.nix 显式开启
+# 这是 sm-vps 基线能力（安全硬化必需）；由 hosts/_base/sm-vps/default.nix 显式开启
 # modules.sm.fail2ban.enable。
 {
   pkgs,

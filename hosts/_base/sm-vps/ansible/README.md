@@ -30,11 +30,11 @@ task nix:deploy:smoke → 验证（etc/unit/secret/tailnet/SSH）
 
 ```bash
 # 1. 装依赖 collection
-ansible-galaxy collection install -r hosts/sm-vps/ansible/requirements.yml
+ansible-galaxy collection install -r hosts/_base/sm-vps/ansible/requirements.yml
 
 # 2. 首次 bootstrap（需 root 密码）
-ansible-playbook -i hosts/sm-vps/ansible/inventory/sm_vps.ini \
-  hosts/sm-vps/ansible/bootstrap.yml --ask-pass
+ansible-playbook -i hosts/_base/sm-vps/ansible/inventory/sm_vps.ini \
+  hosts/_base/sm-vps/ansible/bootstrap.yml --ask-pass
 
 #   或 root 密码走环境变量（CI/非交互）：
 #   ANSIBLE_PASSWORD='<root密码>' ansible-playbook ... bootstrap.yml

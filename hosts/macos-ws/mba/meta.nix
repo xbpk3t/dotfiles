@@ -1,4 +1,4 @@
-# macos-ws: fleet-visible facts only.
+# macos-ws-mba: fleet-visible facts only.
 {
   kind = "darwin";
   system = "aarch64-darwin";

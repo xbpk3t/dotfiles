@@ -1,7 +1,7 @@
 # Fleet registry: node-keyed view over hosts/**/meta.nix.
 #
-# 节点发现规则见下方 scanTop：顶层目录有 meta.nix 是单节点，否则是 group，
-# 子目录里的 meta.nix 是节点；节点名由相对路径派生。
+# 节点发现规则见下方 scanTop：hosts/<family>/<machine>/，节点名 = "<family>-<machine>"；
+# 顶层目录只能是家族（不许有 meta.nix），共享层统一放 hosts/_base/。
 #
 # 这里是“跨机拓扑”的唯一入口：
 #   - nodes / tailnetNodes：按节点名索引的扁平表
@@ -19,6 +19,9 @@ let
   isDir = type: type == "directory";
 
   topEntries = builtins.readDir hostsDir;
+
+  # 家族名 / 机器名只允许小写字母、数字与单个中划线（它们会拼进 hostname）。
+  nameSegment = name: builtins.match "[a-z0-9]+(-[a-z0-9]+)*" name != null;
 
   # sing-box 的协议端口/path 是 fleet 约定，不是每台机器的事实：默认值只在
   # 这里维护，meta 只写真正变化的字段（label、域名）。
@@ -70,9 +73,9 @@ let
           // lib.mapAttrs (protocol: defaults: defaults // sb.${protocol}) declaredDefaults;
       };
 
-  # 节点名 = hosts/ 下的相对路径，把 "/" 换成 "-"：
+  # 节点名 = hosts/ 下的相对路径，把 "/" 换成 "-"（永远是两段：家族 / 机器）：
   #   hosts/nixos-vps/dev      -> nixos-vps-dev
-  #   hosts/macos-ws           -> macos-ws
+  #   hosts/macos-ws/mba       -> macos-ws-mba
   #   hosts/sm-vps/tc          -> sm-vps-tc
   # meta.nix 不再写 hostName；这里统一派生，避免第二份身份源。
   scanNode =
@@ -90,7 +93,7 @@ let
       #   - 显式 deploy.driver 优先（未来新 driver 的扩展点）
       #   - kind = "home"（厂商托管 PA）→ ansible-hm
       #   - 其他带 deploy 块的节点 → deploy-rs
-      #   - 没有 deploy 块且不是 home → 不可远程部署（如 nixos-wsl 首装）
+      #   - 没有 deploy 块且不是 home → 不可远程部署（如 nixos-wsl-corp 首装）
       deployDriver =
         if meta ? deploy && meta.deploy ? driver then
           meta.deploy.driver
@@ -123,21 +126,26 @@ let
       inherit deployDriver;
     };
 
-  # 顶层目录两种形态：
-  #   - 有 meta.nix       -> 单节点（目录名即节点名）
-  #   - 无 meta.nix       -> group；子目录里每个 meta.nix 是一个节点
-  # `_base` / 其他 `_` 前缀目录不参与发现（顶层目录与 group 内子目录同一规则）。
+  # 目录约定（严格两层，违反 = eval 期报错）：
+  #   hosts/<family>/<machine>/   节点永远在 leaf；节点名 = "<family>-<machine>"
+  #   hosts/_base/<name>/         共享层（类型层/家族层），不进 hostname
+  # 家族目录里除 `_` 前缀外不允许出现非节点目录（共享层统一放 _base）。
   scanTop =
     topName:
     let
       topPath = hostsDir + "/${topName}";
       entries = builtins.readDir topPath;
+      dirs = lib.filterAttrs (_: isDir) entries;
       children = lib.filterAttrs (
-        childName: childType:
-        isDir childType
-        && !(lib.hasPrefix "_" childName)
-        && builtins.pathExists (topPath + "/${childName}/meta.nix")
-      ) entries;
+        childName: _:
+        !(lib.hasPrefix "_" childName) && builtins.pathExists (topPath + "/${childName}/meta.nix")
+      ) dirs;
+      strays = lib.filter (childName: !(lib.hasPrefix "_" childName) && !(children ? ${childName})) (
+        lib.attrNames dirs
+      );
+      kinds = lib.unique (
+        lib.mapAttrsToList (childName: _: (import (topPath + "/${childName}/meta.nix")).kind) children
+      );
       childNodes = lib.mapAttrs' (
         childName: _:
         lib.nameValuePair "${topName}-${childName}" (
@@ -145,21 +153,22 @@ let
         )
       ) children;
     in
-    if entries ? "meta.nix" then
-      assert lib.assertMsg (children == { })
-        "fleet: '${topName}' has meta.nix and child node meta.nix; a directory must be either a node or a group";
-      {
-        ${topName} = {
-          ${topName} = scanNode topName topPath;
-        };
-      }
-    else
-      assert lib.assertMsg (
-        children != { }
-      ) "fleet: group '${topName}' has no meta.nix and no child node meta.nix";
-      {
-        ${topName} = childNodes;
-      };
+    assert lib.assertMsg (!(entries ? "meta.nix"))
+      "fleet: '${topName}' is a top-level node; nodes must live at hosts/<family>/<machine>/, shared layers at hosts/_base/<name>/";
+    assert lib.assertMsg (nameSegment topName)
+      "fleet: family '${topName}' must be lowercase [a-z0-9-] (it becomes part of every hostname)";
+    assert lib.assertMsg (children != { })
+      "fleet: family '${topName}' has no machines; add hosts/${topName}/<machine>/ or delete the directory";
+    assert lib.assertMsg (strays == [ ])
+      "fleet: hosts/${topName}/ has non-node dirs: ${lib.concatStringsSep ", " strays} (prefix with _ for a non-node dir, or move shared layers to hosts/_base/)";
+    assert lib.assertMsg (lib.all nameSegment (
+      lib.attrNames children
+    )) "fleet: machine dirs under hosts/${topName}/ must be lowercase [a-z0-9-]";
+    assert lib.assertMsg (lib.length kinds == 1)
+      "fleet: family '${topName}' mixes kinds (${lib.concatStringsSep ", " kinds}); a family is one kind of machine";
+    {
+      ${topName} = childNodes;
+    };
 
   groups = lib.foldl' (acc: topName: acc // (scanTop topName)) { } (
     lib.filter (name: isDir topEntries.${name} && !(lib.hasPrefix "_" name)) (lib.attrNames topEntries)

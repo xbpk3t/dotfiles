@@ -7,7 +7,7 @@
 { mylib, ... }:
 {
   imports = [
-    ../home.nix
+    ../../_base/sm-vps/home.nix
   ]
   ++ map mylib.relativeToRoot [
     "home/core/init.nix"

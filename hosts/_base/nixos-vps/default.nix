@@ -20,8 +20,8 @@ in
     # 并写 delta；sops secret set 由节点自行选择（full 或 minimal）。
     inputs.sops-nix.nixosModules.sops
     inputs.disko.nixosModules.disko
-    ../../modules/nixos/kernel
-    ../../modules/nixos/infra
+    ../../../modules/nixos/kernel
+    ../../../modules/nixos/infra
     ./disko.nix
     ./hardware.nix
   ];

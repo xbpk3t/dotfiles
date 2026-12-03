@@ -6,7 +6,7 @@ max_active_runs: 1
 
 # dagu 没有 runs-on，用 DAG-level precondition 做主机 gate。
 preconditions:
-  - condition: '[ "$(hostname -s)" = "macos-ws" ]'
+  - condition: '[ "$(hostname -s)" = "macos-ws-mba" ]'
 
 
 
