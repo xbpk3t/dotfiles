@@ -3,6 +3,8 @@
   imports = [
     ../../_base/nixos-desktop
     ./hardware.nix
+    # 本地 build-vm 的验证变体（只影响 VM，不影响真机）。
+    ./vm.nix
   ];
 
   # ── 旧 nixos-ws 的机器级策略（N3：原样搬来，到货实测再调）──

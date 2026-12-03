@@ -28,4 +28,17 @@
     smartd.enable = lib.mkForce false;
     fstrim.enable = lib.mkForce false;
   };
+
+  # 从 Mac 经 tailnet 用 RDP 看 GNOME（GNOME Remote Desktop 的 headless
+  # remote-login 模式，官方支持无 GPU 服务器，不需要 vkms）。
+  # 只对 tailscale0 放行，不暴露公网。
+  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 3389 ];
+
+  # GDM 未登录时会尝试自动挂起；headless 验证期间禁掉。
+  systemd.sleep.settings.Sleep = {
+    AllowSuspend = "no";
+    AllowHibernation = "no";
+    AllowSuspendThenHibernate = "no";
+    AllowHybridSleep = "no";
+  };
 }
