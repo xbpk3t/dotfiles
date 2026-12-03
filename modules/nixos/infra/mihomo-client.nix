@@ -126,5 +126,16 @@ in
         FallbackDNS = mkDefault config.networking.nameservers;
       };
     };
+
+    # DHCP 下发的 per-link DNS 会绕过 TUN：systemd-resolved 对 link 级 DNS 用
+    # SO_BINDTODEVICE 绑该网卡直发，mihomo 的 dns-hijack(any:53) 只看得见进 TUN
+    # 的查询，那条路拿到的是上游真实应答 —— 包括 AAAA。本机没有 IPv6 出口时，
+    # 客户端按 RFC3484 优先连 AAAA，握手被直接 reset（SSL connect error 35 /
+    # unexpected eof while reading），表现为所有 cachix/numtide 拉取全灭。
+    # 丢掉 DHCP DNS 后解析统一落到 Global DNS：那条路经 TUN 被 mihomo 接管，
+    # A 给 fake-ip、AAAA 给 NODATA，客户端只剩 IPv4 可走。
+    networking.dhcpcd.extraConfig = mkIf config.networking.useDHCP ''
+      nooption domain_name_servers
+    '';
   };
 }
