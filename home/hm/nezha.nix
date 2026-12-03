@@ -38,12 +38,16 @@ in
       disable_force_update = true;
     };
 
-    # Keep the path for manual use. force handles any legacy regular file;
-    # without it HM activation can collide.
-    home.file.".config/nezha/config.json" = {
-      force = true;
-      source = config.lib.file.mkOutOfStoreSymlink config.sops.templates."nezha-config".path;
-    };
+    # The sops template is rendered at activation time; create the symlink
+    # there instead of home.file + mkOutOfStoreSymlink. The latter adds the
+    # rendered path to the build sandbox as an input, so a fresh PA fails
+    # before sops has ever rendered it (unable to start build process).
+    home.activation.nezhaConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      run mkdir -p "$HOME/.config/nezha"
+      run ln -sf ${
+        lib.escapeShellArg (toString config.sops.templates."nezha-config".path)
+      } "$HOME/.config/nezha/config.json"
+    '';
 
     systemd.user.services.nezha-agent = {
       Unit = {
