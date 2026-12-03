@@ -85,6 +85,14 @@ rec {
       inputs.nixpkgs.follows = "nixpkgs-darwin";
     };
 
+    # WowType：微信输入法风格的 fcitx5 拼音引擎（自带雾凇词库 + 整句模型，纯离线）。
+    # `release` 分支只在正式发版时被上游 CI 移到新 tag，等价于「跟正式版」；具体版本仍由 flake.lock 钉住。
+    # 只消费 overlay（见 outputs/default.nix），让 addon 和 host 的 fcitx5 出自同一份 pkgs。
+    wowtype = {
+      url = "github:Gloridust/WowType/release";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # nixos-cli - Modern NixOS management CLI
     nixos-cli = {
       url = "github:water-sucks/nixos";

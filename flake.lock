@@ -1657,7 +1657,8 @@
         "reclaim-code-entropy-skills": "reclaim-code-entropy-skills",
         "sops-nix": "sops-nix",
         "stylix": "stylix",
-        "system-manager": "system-manager"
+        "system-manager": "system-manager",
+        "wowtype": "wowtype"
       }
     },
     "rust-overlay": {
@@ -2006,6 +2007,27 @@
       "original": {
         "owner": "numtide",
         "repo": "flake-utils",
+        "type": "github"
+      }
+    },
+    "wowtype": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795628263,
+        "narHash": "sha256-XARDMPlHIcGguuZ2yMhTyvrvX+3Rq+/pCj1c5RCFKw4=",
+        "owner": "Gloridust",
+        "repo": "WowType",
+        "rev": "af506728714377b6c416045dc5baf06fadeb8014",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Gloridust",
+        "ref": "release",
+        "repo": "WowType",
         "type": "github"
       }
     }

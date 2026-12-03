@@ -56,6 +56,8 @@
     desktop = {
       gnome.enable = true;
       audio.enable = true;
+      # 输入法框架 + 默认引擎（WowType，菜单 modules.desktop.fcitx5.wowtype.enable）。
+      fcitx5.enable = true;
       openssh-desktop.enable = true;
       # 笔记本/台机电源策略（TLP/upower）。VPS 验证体 mkForce false。
       power.enable = lib.mkDefault true;
