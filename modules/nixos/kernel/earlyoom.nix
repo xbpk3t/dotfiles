@@ -44,6 +44,10 @@ in
         "Xvfb"
         "x11vnc"
         "openbox"
+        # herdr-core 是会话控制面，自身常驻只有几 MB；它一死就没有东西能
+        # 回收会话（herdr 起的 transient unit 是 Restart=no），agt 上只能
+        # reboot。宁可让 earlyoom 去杀 claude。
+        "herdr-core"
       ];
       description = ''
         Process-name regexes to avoid killing, so the box stays reachable.
@@ -63,8 +67,12 @@ in
       # 给 user.slice / 用户自有 slice 设 ManagedOOMMemoryPressure=kill
       # （nixpkgs 默认 80% 压力、持续 20s）。该开关默认关闭时 oomctl 的
       # 监控列表为空，02b172b5 因此误判 oomd 无用并关掉了它。
-      # 触发时 oomd 杀压力最大的叶子 cgroup；agt 上即 herdr 的 hc-hold
-      # 服务（所有 Claude 会话同居一个 cgroup，会整组被杀，属预期代价）。
+      # 注意 PSI 门槛只在真正卡住时才够得着，所以它只能是「已经卡死」的
+      # 兜底：memory.high 造成的匀速节流它看不到（agt 的 user.slice 已因此
+      # 不再设 MemoryHigh，见 hosts/nixos-vps/agt/default.nix，限额下移到
+      # hc-hold-* 会话组的 memory.max）。
+      # 触发时 oomd 杀压力最大的叶子 cgroup；agt 上即 herdr 的会话组
+      # （同组会一起被杀，属预期代价）。
       enableUserSlices = true;
     };
 

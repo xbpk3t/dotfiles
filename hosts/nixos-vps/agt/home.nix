@@ -164,6 +164,24 @@ in
     zzz.enable = true;
   };
 
+  # herdr 会话组的内存硬上限（LUC-562）。
+  #
+  # herdr-core 用 `systemd-run --user --unit=hc-hold-<hash>` 起会话组，unit 名
+  # 带哈希，没法按全名写 drop-in；systemd 支持「名字前缀」drop-in
+  # （hc-hold-.service.d 覆盖所有同前缀单元），对 transient unit 实测生效。
+  #
+  # 只给 memory.max，不给 memory.high：high 是节流阀，page cache 也计入
+  # memory.current，设低了会让整组在空闲时也恒定回收抖动（LUC-562 实测开机
+  # 23 分钟 high 事件 1.7 万次、oom_kill 为 0，整机假死只能 reboot）。
+  # 超 max 时内核在组内 OOM kill 最大的进程，也就是会话自己；herdr-core
+  # 是另一个 cgroup，不受影响，能继续回收/重开会话。
+  xdg.configFile."systemd/user/hc-hold-.service.d/memory.conf".text = ''
+    # 由 hosts/nixos-vps/agt/home.nix 生成，请勿手改。
+    [Service]
+    MemoryMax=2400M
+    MemorySwapMax=1G
+  '';
+
   # Restic 备份：Desktop + agent state → R2。
   home.packages = [ pkgs.restic ];
 

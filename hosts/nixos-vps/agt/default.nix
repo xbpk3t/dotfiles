@@ -28,8 +28,12 @@ in
     # 重载机太激进，60s 兼顾兜底与避免正常抖动误重启。
     systemd.manager.watchdog.runtimeSec = "60s";
 
-    # 4G agent 当前没有容器；Docker 守护进程常驻约 120M，agt 上关闭。
-    kernel.vm.docker.enable = false;
+    kernel = {
+      # 内存压力采样：假死时的 PSI / memory.events 必须落在 journal 里（LUC-562）。
+      memwatch.enable = true;
+      # 4G agent 当前没有容器；Docker 守护进程常驻约 120M，agt 上关闭。
+      vm.docker.enable = false;
+    };
 
     networking = {
       tailscale = {
@@ -127,13 +131,25 @@ in
 
     # 4G agent 机的用户会话硬上限：把 OOM 限制在 user.slice 内，
     # 避免 Chromium/Claude 把内核/系统服务一起拖死。dev(6G) 不继承。
+    #
+    # LUC-562 二次复盘（2026-12-03）：这里**不要**再设 MemoryHigh。
+    # memory.high 是节流阀不是 killer：2400M 低于该 cgroup 的常态占用
+    # （page cache 计入 memory.current，实测 anon 572M + file 1422M），
+    # 于是整机空闲时也恒在 high 上抖动——开机 23 分钟 high 事件 1.7 万次，
+    # max/oom_kill 事件为 0。这个状态下「没人 kill」是设计行为：
+    #   * earlyoom 看全局 MemAvailable，被 cgroup 余量托住，永远 >10%；
+    #   * oomd 的 PSI 在匀速节流下上不去，80%/30s 够不着；
+    #   * PID1 健康，softdog 不触发。
+    # 20:17 那次复现给了一个正面证据：oomd 确实在 user.slice PSI 88.29%
+    # 持续 30s 后杀掉了 hc-hold 整组 145 个进程（会话全灭、机器没重启就恢复）。
+    # 也就是说这条路的代价是「先彻底卡死 30s+，再连坐整组」；它不该是常态
+    # 治理手段。只留 memory.max：超限即 cgroup OOM kill（快速失败、只死一个
+    # 会话），不再有「一直节流但永不 kill」的中间态。memwatch 负责留曲线。
     slices."user".sliceConfig = {
-      MemoryHigh = "2400M";
-      MemoryMax = "2700M";
+      MemoryMax = "2900M";
       # 只限 RAM 不够：cgroup 默认可以无限用 swap，溢出会进 zram/磁盘。
       # 但 swap 用量本身就是 zram 的 RAM 占用（不可回收）：LUC-562 里 2G
-      # 上限让 zram 吃掉隐藏内存、全局 MemAvailable 见底时 earlyoom 的
-      # swap 门槛又永不成立。收紧到 1G，配合上面的阈值提前 kill。
+      # 上限让 zram 吃掉隐藏内存。它现在是兜底，不是主判据。
       MemorySwapMax = "1G";
     };
   };
