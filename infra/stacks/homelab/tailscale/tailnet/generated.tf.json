@@ -3,6 +3,7 @@
     "tailscale_device": {
       "servers": {
         "for_each": {
+          "aliyun-local": true,
           "hermes-wb": true,
           "macos-ws": true,
           "nixos-vps-agt": true,
@@ -14,6 +15,14 @@
     }
   },
   "moved": [
+    {
+      "from": "tailscale_device_key.devices[\"aliyun-local\"]",
+      "to": "tailscale_device_key.servers[\"aliyun-local\"]"
+    },
+    {
+      "from": "tailscale_device_tags.devices[\"aliyun-local\"]",
+      "to": "tailscale_device_tags.aliyun_local"
+    },
     {
       "from": "tailscale_device_key.devices[\"hermes-wb\"]",
       "to": "tailscale_device_key.servers[\"hermes-wb\"]"
@@ -88,6 +97,16 @@
       }
     },
     "tailscale_device_tags": {
+      "aliyun_local": {
+        "depends_on": [
+          "tailscale_acl.main"
+        ],
+        "device_id": "${data.tailscale_device.servers[\"aliyun-local\"].id}",
+        "tags": [
+          "tag:hm",
+          "tag:vps"
+        ]
+      },
       "hermes_wb": {
         "depends_on": [
           "tailscale_acl.main"

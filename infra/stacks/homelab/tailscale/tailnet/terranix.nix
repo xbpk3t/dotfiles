@@ -316,6 +316,7 @@ let
       "tag:svc"
     ];
     hm-lightvela = [ "tag:hm" ];
+    hm-aliyun = [ "tag:hm" ];
     macos-ws = [ ];
     nixos-vps-agt = [ ];
     nixos-wsl = [ ];

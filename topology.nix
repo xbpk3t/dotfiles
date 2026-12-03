@@ -46,6 +46,18 @@ let
       };
     };
 
+    # hm-aliyun：厂商托管的 Aliyun PA 工作台（kind = "home"，KVM microVM）。
+    hm-aliyun = {
+      deviceType = "cloud-server";
+      deviceIcon = "os.debian";
+      hardware.info = "Aliyun PA microVM (KVM/dragonball)";
+      interfaces = {
+        eth0 = {
+          network = "wan";
+        };
+      };
+    };
+
     # —— 家庭设备（host 名作节点名；注释里写明角色说明）——
     # macos-ws：macOS 工作站（MacBook M4 Pro）
     macos-ws = {
@@ -96,6 +108,7 @@ let
         (mkConnection "sm-vps-hk" "eth0")
         (mkConnection "sm-vps-tc" "eth0")
         (mkConnection "hm-lightvela" "host0")
+        (mkConnection "hm-aliyun" "eth0")
       ];
     };
 
