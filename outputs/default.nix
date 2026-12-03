@@ -47,6 +47,10 @@ let
       overlays = [
         customPkgsOverlay
         inputs.mcp-servers-nix.overlays.default
+        # WowType（fcitx5 addon）用 overlay 而不是 inputs.wowtype.packages.${system}：
+        # 它被 fcitx5 进程加载，必须和宿主同一份 pkgs 里的 fcitx5 同源；按 host 切
+        # stable/rolling 时 packages.${system} 会拿另一份 nixpkgs 的 fcitx5。
+        inputs.wowtype.overlays.default
       ];
     };
 
