@@ -11,6 +11,12 @@
     # 验证体没有电池/背光：关掉笔记本电源策略，其余桌面栈保留以验证真实 closure。
     desktop.power.enable = lib.mkForce false;
 
+    # Phase 3：只在验证体上开 scx，真机等测量后再决定。
+    desktop.scx = {
+      enable = true;
+      scheduler = "scx_bpfland";
+    };
+
     # 两套 base 对 mihomo-client 的 mkDefault 相反（VPS=false / desktop=true），
     # 这里按 ws 桌面语义取 true，与真机保持一致。
     networking.mihomo-client.enable = lib.mkForce true;
