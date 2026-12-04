@@ -9,7 +9,7 @@
           "nixos-vps-dev": true,
           "nixos-wsl-gs": true
         },
-        "hostname": "${each.key}"
+        "name": "${each.key}.tailf19540.ts.net"
       }
     }
   },
