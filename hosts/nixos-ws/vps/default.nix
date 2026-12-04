@@ -8,10 +8,12 @@
   ];
 
   modules = {
-    # 验证体没有电池/背光：关掉笔记本电源策略，其余桌面栈保留以验证真实 closure。
+    # 验证体没有电池/背光/打印机/扫描仪/指纹：关掉笔记本向的桌面能力，
+    # 其余桌面栈保留以验证真实 closure。
     # Phase 6：只取 nyx 的 CachyOS 内核，关掉 ananicy/scx，保持单变量。
     desktop = {
       power.enable = lib.mkForce false;
+      peripherals.enable = lib.mkForce false;
       scx.enable = false;
       ananicy.enable = false;
       kernel = {
