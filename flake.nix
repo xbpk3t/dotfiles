@@ -63,6 +63,15 @@ rec {
     stylix = {
       url = "github:nix-community/stylix";
       inputs.nixpkgs.follows = "nixpkgs-darwin";
+
+      # stylix 的传递依赖 gnome-shell 指向 gitlab.gnome.org，而 Nix 的 gitlab
+      # fetcher 走 /api/v4/projects/.../repository/archive.tar.gz，该端点在
+      # 多数网络下返回 406，导致干净环境 / 新 CI runner 拉不到 input。
+      # GitHub 镜像上有同一个 commit，换成它：树内容一致 → narHash 不变。
+      inputs.gnome-shell = {
+        url = "github:GNOME/gnome-shell/e0fdc4c13250e9a9b8ea9594c83925274f4a5dca";
+        flake = false;
+      };
     };
 
     nix-index-database = {
