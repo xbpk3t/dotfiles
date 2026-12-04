@@ -44,6 +44,10 @@ let
     "nixos-wsl" = "nixos-wsl-gs";
   };
 
+  # 改名后的设备名。通用 moved 块要跳过它们，否则同一目标会有两个来源，
+  # Terraform 报 "Ambiguous move statements"。
+  renamedTargets = lib.attrValues deviceRenames;
+
   # Tailscale Services 的唯一定义：ACL 的 autoApprovers/grants/tests 与
   # terraform resource 都从这里派生，避免服务名多处漂移。
   # 列表顺序决定 ACL 里的服务顺序（保持生成物稳定）。
@@ -441,6 +445,10 @@ in
   # 迁移旧 HCL 的 per-device 地址，避免 destroy→create：
   # - device_key 的 Delete 会 SetKey(key_expiry_disabled=false)，重新启用过期；
   # - device_tags 的 Delete 会清空设备 tag，dev 的 svc 服务会出现空 tag 窗口。
+  #
+  # 改名过的设备（deviceRenames 的目标）在这里跳过：它们的 state 已经在
+  # `servers[旧名]` 上，直接由下面的改名 moved 接到新地址。若两条都写，
+  # Terraform 会报 "Ambiguous move statements"（同一目标两个来源）。
   moved =
     lib.concatMap (device: [
       {
@@ -451,7 +459,7 @@ in
         from = "tailscale_device_tags.devices[\"${device}\"]";
         to = "tailscale_device_tags.${tfName device}";
       }
-    ]) (lib.attrNames devices)
+    ]) (builtins.filter (d: !(builtins.elem d renamedTargets)) (lib.attrNames devices))
     # 节点改名（LUC-628: macos-ws -> macos-ws-mba、nixos-wsl -> nixos-wsl-gs）。
     # 不声明这两条的话，plan 会把旧地址上的 device_key / device_tags 当作要
     # destroy 的资源：key 删除会重新启用过期，tags 删除会短暂清空设备 tag。
