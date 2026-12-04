@@ -178,73 +178,8 @@ rec {
         # 并自动生成 checks.<system>.nix-unit（随 `nix flake check` 一起跑）。
         # Why: 用它把 host 元数据一致性断言挂进默认质量闸门，与现有写好的 mkEvalCheck 互补。
         inputs.nix-unit.modules.flake.default
-        (
-          { lib, ... }:
-          {
-            options.globals = lib.mkOption {
-              description = "Cross-host shared configuration that is not host identity metadata.";
-              type = lib.types.attrs;
-            };
-
-            config.globals = {
-              # Gateway 模型 id：claude/codex/worktrunk 共用，升级只改这里。
-              # 存裸 id；claude 的 alias 再拼 CC 侧 1M context 标记 [1m]。
-              models = {
-                dsf = "deepseek-v4.1-flash";
-                gpt = "gpt-6-astra";
-              };
-
-              # LLM gateway origin：claude/codex/opencode/dsh/ocr 共用。
-              # 存裸 origin（anthropic 协议直接用）；OpenAI 兼容路径由各端自行拼 /v1。
-              # 服务别名（DNS-only A 指向 agt relay）；agt 负责 TLS + kernel-TCP relay。
-              # 注意：dev 本地 client 也会绕 agt 一次；后续可按 host 覆盖。
-              llmGateway = "https://llm.lucc.dev";
-
-              # 全局身份常量：所有 host 共享。
-              # Why: user/time/editor 不是 fleet topology，不该每个节点在
-              # fleet registry 里复制一份；per-host 差异由 host 模块覆盖。
-              identity = {
-                user = {
-                  username = "luck";
-                  mail = "yyzw@live.com";
-                };
-                time = {
-                  timeZone = "Asia/Shanghai";
-                };
-                editor = {
-                  command = "hx";
-                  desktopEntry = "Helix.desktop";
-                  lazygitPreset = "helix";
-                };
-              };
-
-              networking.nameservers = [
-                "119.29.29.29"
-                "223.5.5.5"
-                "2400:3200::1"
-                "2606:4700:4700::1111"
-              ];
-
-              # Global system preferences shared across hosts.
-              # 用户密码 hash 走 sops（ME_PASS_HASH），见 secrets/default.nix。
-              auth = {
-                # Human/ops keys trusted across the fleet.
-                adminKeys = [
-                  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDth3yFJZ2p5tID2W2AHI3s6t6B8oU3nSVBIJANNxyIG nixos-cntr"
-                  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF7x+rABbX8F5M7o3JhuzC3nifn3/ePgLXp5WaW/8FiE nixos-vps"
-                  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFbnHbU+syywmhd+ywtJwsc8+IKuuph5Ol+TmxC8pZHH luck@macos-ws"
-                ];
-
-                # Dedicated deploy keys, trusted on VPS hosts only. Keeping
-                # these separate from adminKeys lets a compromised node's
-                # deploy key be rotated without touching human access.
-                deployKeys = [
-                  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIzVmb4UevRyQgVJ649u1fc7yghYic3gdK7BF4dryEmn nixos-vps-agt-deploy"
-                ];
-              };
-            };
-          }
-        )
+        # globals：类型化 option 挂在 den.schema.conf 上（所有 entity 继承）。
+        ./modules/den/globals.nix
         ./outputs
       ]
       ++ [

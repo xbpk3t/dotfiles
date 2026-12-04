@@ -15,7 +15,10 @@ let
 
   # 仓库内自定义 lib，供 hosts/modules/home 共享。
   mylib = import ../lib { inherit lib; };
-  inherit (config) globals;
+
+  # globals 现在是 den.schema.conf 上的类型化 option（modules/den/globals.nix）。
+  # perSystem 与 specialArgs 仍需要它的纯值，所以从同一份 lib/globals.nix 读。
+  globals = import ../lib/globals.nix;
 
   # pkgs 构造 + specialArgs 装配已抽到 lib/special-args.nix，
   # 让 den 与 legacy 两条路径共用同一份实现（避免迁移期漂移，见 LUC-645）。
