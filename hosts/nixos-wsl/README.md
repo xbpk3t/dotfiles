@@ -1,19 +1,19 @@
 # nixos-wsl
 
 > 当前验证实例：厂商 PA `0cadhjae-vmez89`（Windows Server 2022）；WSL 节点
-> tailnet IP `100.95.55.36`，同时写回 `hosts/nixos-wsl/meta.nix`。
+> tailnet IP `100.95.55.36`，同时写回 `hosts/nixos-wsl/gs/meta.nix`。
 
 Windows 上的 WSL2 NixOS host。目标不是把 WSL 做成生产机，而是：
 
-- 验证 fleet 的 NixOS 系统配置能在 nixos-wsl 下 `nixos-rebuild`；
+- 验证 fleet 的 NixOS 系统配置能在 nixos-wsl-gs 下 `nixos-rebuild`；
 - 给公司里的 Windows 机器一份可复用的 WSL host 模板；
 - 需要时作为 tailnet client 接入（默认不做 exit node / DERP）。
 
 目录约定：
 
 - `hosts/_base/nixos-wsl/`：所有 WSL host 的公共基线（common base）
-- `hosts/nixos-wsl/`：当前这台厂商 PA 的 host 差异（目前只有 import base）
-- `hosts/nixos-wsl/{meta,default}.nix`：由 `lib/fleet` / `lib/mkHost` 自动生成 flake 输出
+- `hosts/nixos-wsl/gs/`：当前这台厂商 PA 的 host 差异（目前只有 import base）
+- `hosts/nixos-wsl/gs/{meta,default}.nix`：由 `lib/fleet` / `lib/mkHost` 自动生成 flake 输出
 
 这版只做**系统配置**，不挂 home-manager / home-core。需要 HM 时，在 output 的
 `home-modules` 里先加最小 HM，再考虑 `home/core`。
@@ -97,7 +97,7 @@ sudo tar -xzf /mnt/c/Users/<you>/Downloads/dotfiles.tar.gz -C /home/luck/dotfile
 sudo chown -R 1001:100 /home/luck/dotfiles
 
 cd /home/luck/dotfiles
-sudo nixos-rebuild boot --flake .#nixos-wsl
+sudo nixos-rebuild boot --flake .#nixos-wsl-gs
 ```
 
 > 首次把默认用户从 `nixos` 改成 `luck` 时，**不要用 `switch`**。NixOS-WSL
@@ -136,7 +136,7 @@ tailscale ip -4          # 记录 WSL 节点的 tailnet IP
 tailscale status
 ```
 
-把 IP 写回 `hosts/nixos-wsl/meta.nix`：
+把 IP 写回 `hosts/nixos-wsl/gs/meta.nix`：
 
 ```nix
 {
@@ -219,7 +219,7 @@ Windows 重启后，Windows 侧的 Tailscale/sshd 会自启，但 WSL 发行版�
   服务包装。
 
 云电脑平台如果存在 idle 自动关机，需要向平台申请豁免；否则会周期性断电。Windows 侧
-Tailscale/sshd 会自愈，但 WSL 里的 `nixos-wsl` 节点需要重新拉起。
+Tailscale/sshd 会自愈，但 WSL 里的 `nixos-wsl-gs` 节点需要重新拉起。
 
 ## 慢网络/离线环境
 
@@ -227,7 +227,7 @@ Tailscale/sshd 会自愈，但 WSL 里的 `nixos-wsl` 节点需要重新拉起�
 toplevel closure 和 flake input sources 一起导出：
 
 ```sh
-nix build .#nixosConfigurations.nixos-wsl.config.system.build.toplevel
+nix build .#nixosConfigurations.nixos-wsl-gs.config.system.build.toplevel
 nix-store -qR ./result > system-paths.txt
 
 nix flake archive --json \
@@ -243,7 +243,7 @@ nix-store --export $(cat paths.txt) | zstd -3 > nixos-wsl-store.nar.zst
 
 ```sh
 zstd -d -c /mnt/c/.../nixos-wsl-store.nar.zst | sudo nix-store --import
-sudo nixos-rebuild boot --flake .#nixos-wsl --option substituters ''
+sudo nixos-rebuild boot --flake .#nixos-wsl-gs --option substituters ''
 # 已首次 boot 过、只是增量更新时用 switch
 ```
 
@@ -271,7 +271,7 @@ hostname
 systemctl is-active sshd
 tailscale status
 tailscale ip -4
-sudo nixos-rebuild switch --flake /home/luck/dotfiles#nixos-wsl   # 二次幂等
+sudo nixos-rebuild switch --flake /home/luck/dotfiles#nixos-wsl-gs   # 二次幂等
 ```
 
 再从 Windows 侧 `wsl --shutdown`，重新 `wsl -d NixOS`，确认默认用户是 `luck`，

@@ -4,6 +4,10 @@ rec {
   inputs = {
     flake-parts.url = "github:hercules-ci/flake-parts";
 
+    # den: aspect/entity 层的配置组合框架（LUC-645）。
+    # 与 flake-parts 正交：den 管 host/user/aspect 求值，flake-parts 管 perSystem 输出。
+    den.url = "github:denful/den";
+
     # 主仓库默认收敛到 rolling branch。
     # Why:
     # - 大多数桌面/开发 host 继续跟随 nixpkgs-unstable，降低 branch maintenance 成本
@@ -16,6 +20,15 @@ rec {
     # 本仓顶层 nixpkgs 可正常按 input 刷新，无需 recreate。
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
     nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-26.05";
+
+    # Chaotic Nyx：只取 CachyOS 内核（Phase 6 的 boot-time 实验）。
+    # 不启用它的 overlay / 其他模块，避免 mesa/kernel 之外的包被动替换；
+    # 内核包以 `inputs.chaotic.packages.<system>.linux_cachyos` 的形式直接消费。
+    # 用 nyxpkgs-unstable 分支是上游给 unstable nixpkgs 的正式入口。
+    chaotic = {
+      url = "github:chaotic-cx/nyx/nyxpkgs-unstable";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
     # home-manager, used for managing user configuration
     home-manager = {
@@ -50,6 +63,15 @@ rec {
     stylix = {
       url = "github:nix-community/stylix";
       inputs.nixpkgs.follows = "nixpkgs-darwin";
+
+      # stylix 的传递依赖 gnome-shell 指向 gitlab.gnome.org，而 Nix 的 gitlab
+      # fetcher 走 /api/v4/projects/.../repository/archive.tar.gz，该端点在
+      # 多数网络下返回 406，导致干净环境 / 新 CI runner 拉不到 input。
+      # GitHub 镜像上有同一个 commit，换成它：树内容一致 → narHash 不变。
+      inputs.gnome-shell = {
+        url = "github:GNOME/gnome-shell/e0fdc4c13250e9a9b8ea9594c83925274f4a5dca";
+        flake = false;
+      };
     };
 
     nix-index-database = {
@@ -83,6 +105,24 @@ rec {
     mcp-servers-nix = {
       url = "github:natsukium/mcp-servers-nix";
       inputs.nixpkgs.follows = "nixpkgs-darwin";
+    };
+
+    # WowType：微信输入法风格的 fcitx5 拼音引擎（自带雾凇词库 + 整句模型，纯离线）。
+    # `release` 分支只在正式发版时被上游 CI 移到新 tag，等价于「跟正式版」；具体版本仍由 flake.lock 钉住。
+    # 只消费 overlay（见 outputs/default.nix），让 addon 和 host 的 fcitx5 出自同一份 pkgs。
+    wowtype = {
+      url = "github:Gloridust/WowType/release";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # msime（水杉输入法）：同层的另一个 fcitx5 引擎（候选旁给英文释义/读音），
+    # Linux 侧还带一个并列的 IBus engine，并自带 `nixosModules.default` = `programs.msime`
+    # （插件、CLI 与 online/voice/clipboard 三个 provider 用户单元）。
+    # 它把插件按使用方的 pkgs 构建，同样不存在 addon/fcitx5 不同源的问题。
+    # 默认不启用，开关在 modules/nixos/desktop/fcitx5.nix。
+    msime = {
+      url = "github:metasequoiaime/msime";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # nixos-cli - Modern NixOS management CLI
@@ -135,77 +175,22 @@ rec {
     inputs@{ flake-parts, ... }:
     flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [
+        # den：aspect/entity 求值层（LUC-645 Phase 1）。
+        # 与 flake-parts 共存：den 负责 den.hosts/den.aspects → configurations，
+        # flake-parts 继续负责 perSystem（checks/devShells/topology/apps）。
+        inputs.den.flakeModule
+        # hosts/**/meta.nix → den.hosts / den.homes（meta.nix 即 host entity）。
+        ./modules/den/hosts.nix
+        ./modules/den/aspects.nix
+        ./modules/den/instantiate.nix
         # nix-unit 的 flake-parts module：提供 perSystem.nix-unit.{inputs,tests}，
         # 并自动生成 checks.<system>.nix-unit（随 `nix flake check` 一起跑）。
         # Why: 用它把 host 元数据一致性断言挂进默认质量闸门，与现有写好的 mkEvalCheck 互补。
         inputs.nix-unit.modules.flake.default
-        (
-          { lib, ... }:
-          {
-            options.globals = lib.mkOption {
-              description = "Cross-host shared configuration that is not host identity metadata.";
-              type = lib.types.attrs;
-            };
-
-            config.globals = {
-              # Gateway 模型 id：claude/codex/worktrunk 共用，升级只改这里。
-              # 存裸 id；claude 的 alias 再拼 CC 侧 1M context 标记 [1m]。
-              models = {
-                dsf = "deepseek-v4.1-flash";
-                gpt = "gpt-6-astra";
-              };
-
-              # LLM gateway origin：claude/codex/opencode/dsh/ocr 共用。
-              # 存裸 origin（anthropic 协议直接用）；OpenAI 兼容路径由各端自行拼 /v1。
-              # 服务别名（DNS-only A 指向 agt relay）；agt 负责 TLS + kernel-TCP relay。
-              # 注意：dev 本地 client 也会绕 agt 一次；后续可按 host 覆盖。
-              llmGateway = "https://llm.lucc.dev";
-
-              # 全局身份常量：所有 host 共享。
-              # Why: user/time/editor 不是 fleet topology，不该每个节点在
-              # fleet registry 里复制一份；per-host 差异由 host 模块覆盖。
-              identity = {
-                user = {
-                  username = "luck";
-                  mail = "yyzw@live.com";
-                };
-                time = {
-                  timeZone = "Asia/Shanghai";
-                };
-                editor = {
-                  command = "hx";
-                  desktopEntry = "Helix.desktop";
-                  lazygitPreset = "helix";
-                };
-              };
-
-              networking.nameservers = [
-                "119.29.29.29"
-                "223.5.5.5"
-                "2400:3200::1"
-                "2606:4700:4700::1111"
-              ];
-
-              # Global system preferences shared across hosts.
-              # 用户密码 hash 走 sops（ME_PASS_HASH），见 secrets/default.nix。
-              auth = {
-                # Human/ops keys trusted across the fleet.
-                adminKeys = [
-                  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDth3yFJZ2p5tID2W2AHI3s6t6B8oU3nSVBIJANNxyIG nixos-cntr"
-                  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF7x+rABbX8F5M7o3JhuzC3nifn3/ePgLXp5WaW/8FiE nixos-vps"
-                  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFbnHbU+syywmhd+ywtJwsc8+IKuuph5Ol+TmxC8pZHH luck@macos-ws"
-                ];
-
-                # Dedicated deploy keys, trusted on VPS hosts only. Keeping
-                # these separate from adminKeys lets a compromised node's
-                # deploy key be rotated without touching human access.
-                deployKeys = [
-                  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIzVmb4UevRyQgVJ649u1fc7yghYic3gdK7BF4dryEmn nixos-vps-agt-deploy"
-                ];
-              };
-            };
-          }
-        )
+        # globals：类型化 option 挂在 den.schema.conf 上（所有 entity 继承）。
+        ./modules/den/globals.nix
+        # meta.nix 的类型化 schema + den strict 实体校验。
+        ./modules/den/schema.nix
         ./outputs
       ]
       ++ [

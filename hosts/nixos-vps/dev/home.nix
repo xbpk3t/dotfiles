@@ -8,7 +8,7 @@ let
 in
 {
   imports = [
-    ../home.nix
+    ../../_base/nixos-vps/home.nix
   ]
   ++ map mylib.relativeToRoot [
     # server 是 curated cockpit：不整包 import home/base。

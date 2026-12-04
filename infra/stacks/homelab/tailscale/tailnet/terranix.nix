@@ -22,13 +22,31 @@ let
   # 手机不是 fleet 节点，是唯一留在本地的地址事实。
   phoneIp = "100.123.207.1";
 
-  macosIp = fleet.nodes."macos-ws".tailscale.ip;
+  macosIp = fleet.nodes."macos-ws-mba".tailscale.ip;
   devIp = fleet.nodes."nixos-vps-dev".tailscale.ip;
   # agt 的 DERP 事实（域名/公网 IP）与 DNS/ACME 同源，见 hosts/nixos-vps/agt/meta.nix。
   agtNode = fleet.nodes."nixos-vps-agt";
   agtIp = agtNode.tailscale.ip;
 
   owner = "xbpk3t@github";
+
+  # tailnet 的 DNS 后缀（MagicDNS）。
+  # `data.tailscale_device` 用 `name`（DNS name）查设备时需要拼全名；
+  # 见下方 data.tailscale_device.servers 里为什么不用 hostname。
+  tailnetDnsSuffix = "tailf19540.ts.net";
+
+  # 节点改名记录：旧设备名 -> 新设备名。
+  # 只用于生成 `moved` 块，避免 Terraform 把旧地址上的 device_key/tags
+  # 当成要销毁的资源（会短暂重开 key 过期 / 清空 tag）。
+  # 改名稳定后可以删掉对应条目（moved 块留着也无害）。
+  deviceRenames = {
+    "macos-ws" = "macos-ws-mba";
+    "nixos-wsl" = "nixos-wsl-gs";
+  };
+
+  # 改名后的设备名。通用 moved 块要跳过它们，否则同一目标会有两个来源，
+  # Terraform 报 "Ambiguous move statements"。
+  renamedTargets = lib.attrValues deviceRenames;
 
   # Tailscale Services 的唯一定义：ACL 的 autoApprovers/grants/tests 与
   # terraform resource 都从这里派生，避免服务名多处漂移。
@@ -70,7 +88,7 @@ let
   # 别名；ACL 里直接写 hostname 会被控制面拒绝（invalid address）。
   # hm 机器统一用 tag:hm，不再为每台 PA 起 host alias。
   hosts = {
-    "macos-ws" = macosIp;
+    "macos-ws-mba" = macosIp;
     "agt" = agtIp;
     "dev" = devIp;
     "nod-am" = phoneIp;
@@ -130,9 +148,9 @@ let
       dst = [ "tag:svc" ];
       ip = [ "8008" ];
     }
-    # macos-ws 上的 Nezha agent → hub。只开 8008，不扩大 ws→vps 的其他端口。
+    # macos-ws-mba 上的 Nezha agent → hub。只开 8008，不扩大 ws→vps 的其他端口。
     {
-      src = [ "macos-ws" ];
+      src = [ "macos-ws-mba" ];
       dst = [ "tag:svc" ];
       ip = [ "8008" ];
     }
@@ -163,7 +181,7 @@ let
     # 不改 home DERP，所以不会影响 Mac↔dev（见 LUC-555）。
     {
       src = [
-        "macos-ws"
+        "macos-ws-mba"
         "tag:hm"
       ];
       dst = [ "agt" ];
@@ -179,11 +197,11 @@ let
       ip = [ "7890" ];
     }
     # NOTE(2026-11-21): 维护通道，不是最终信任模型。
-    # agt 是公网 VPS；这里只允许 agt → macos-ws:22，用于从 agt 部署/维护 Mac。
+    # agt 是公网 VPS；这里只允许 agt → macos-ws-mba:22，用于从 agt 部署/维护 Mac。
     # 等有固定的、可信的开发机后删除这条 grant，恢复 vps↛ws。
     {
       src = [ "agt" ];
-      dst = [ "macos-ws" ];
+      dst = [ "macos-ws-mba" ];
       ip = [ "22" ];
     }
   ];
@@ -260,14 +278,14 @@ let
         deny = [ "tag:ws:22" ];
       }
       {
-        # macos-ws 上的 Nezha agent → hub gRPC。
-        src = "macos-ws";
+        # macos-ws-mba 上的 Nezha agent → hub gRPC。
+        src = "macos-ws-mba";
         accept = [ "tag:svc:8008" ];
       }
       {
         src = "nod-am";
         accept = map (name: "${name}:80") serviceNames;
-        # 8008 只给 macos-ws，不随 tag:ws 扩散到手机。
+        # 8008 只给 macos-ws-mba，不随 tag:ws 扩散到手机。
         deny = [ "tag:svc:8008" ];
       }
       {
@@ -316,9 +334,9 @@ let
       "tag:svc"
     ];
     hm-lightvela = [ "tag:hm" ];
-    macos-ws = [ ];
+    macos-ws-mba = [ ];
     nixos-vps-agt = [ ];
-    nixos-wsl = [ ];
+    nixos-wsl-gs = [ ];
   };
 
   tfName = lib.replaceStrings [ "-" ] [ "_" ];
@@ -412,24 +430,54 @@ in
   data.tailscale_device.servers = {
     # 旧 HCL 对所有设备关闭了 key 过期。terranix 迁移后只保留 dev/agt，
     # 若直接 destroy 旧的 device_key 会在 provider Delete 时重新启用过期
-    # （macos-ws 2026-11-25 到期）。把 client 也纳入管理，保持不过期。
+    # （macos-ws-mba 2026-11-25 到期）。把 client 也纳入管理，保持不过期。
     for_each = lib.genAttrs (lib.attrNames devices) (_: true);
-    hostname = lib.tf.ref "each.key";
+
+    # 用设备的 tailnet DNS name 查，而不是 hostname。
+    # Why：provider 的 `hostname` 匹配设备**自己上报的 OS hostname**；
+    # 在控制台改名只改 tailnet 设备名（DNS name），OS hostname 要等机器
+    # 应用新配置后才变。用 hostname 会让 plan 依赖「机器是否已重新部署」，
+    # 改名过渡期直接把 plan 打红（实测 could not find device）。
+    name = "\${each.key}.${tailnetDnsSuffix}";
   };
 
   # 迁移旧 HCL 的 per-device 地址，避免 destroy→create：
   # - device_key 的 Delete 会 SetKey(key_expiry_disabled=false)，重新启用过期；
   # - device_tags 的 Delete 会清空设备 tag，dev 的 svc 服务会出现空 tag 窗口。
-  moved = lib.concatMap (device: [
-    {
-      from = "tailscale_device_key.devices[\"${device}\"]";
-      to = "tailscale_device_key.servers[\"${device}\"]";
-    }
-    {
-      from = "tailscale_device_tags.devices[\"${device}\"]";
-      to = "tailscale_device_tags.${tfName device}";
-    }
-  ]) (lib.attrNames devices);
+  #
+  # 改名过的设备（deviceRenames 的目标）在这里跳过：它们的 state 已经在
+  # `servers[旧名]` 上，直接由下面的改名 moved 接到新地址。若两条都写，
+  # Terraform 会报 "Ambiguous move statements"（同一目标两个来源）。
+  moved =
+    lib.concatMap (device: [
+      {
+        from = "tailscale_device_key.devices[\"${device}\"]";
+        to = "tailscale_device_key.servers[\"${device}\"]";
+      }
+      {
+        from = "tailscale_device_tags.devices[\"${device}\"]";
+        to = "tailscale_device_tags.${tfName device}";
+      }
+    ]) (builtins.filter (d: !(builtins.elem d renamedTargets)) (lib.attrNames devices))
+    # 节点改名（LUC-628: macos-ws -> macos-ws-mba、nixos-wsl -> nixos-wsl-gs）。
+    # 不声明这两条的话，plan 会把旧地址上的 device_key / device_tags 当作要
+    # destroy 的资源：key 删除会重新启用过期，tags 删除会短暂清空设备 tag。
+    ++ lib.concatMap (
+      old:
+      let
+        new = deviceRenames.${old};
+      in
+      [
+        {
+          from = "tailscale_device_key.servers[\"${old}\"]";
+          to = "tailscale_device_key.servers[\"${new}\"]";
+        }
+        {
+          from = "tailscale_device_tags.${tfName old}";
+          to = "tailscale_device_tags.${tfName new}";
+        }
+      ]
+    ) (lib.attrNames deviceRenames);
 
   # 方便把新 key 写入 sops（sensitive output）。
   #   tofu output -raw vps_join_key

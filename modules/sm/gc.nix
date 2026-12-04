@@ -4,7 +4,7 @@
 # 死路径。nix 二进制用 nixpkgs 的 pkgs.nix，经 daemon socket 与 Determinate
 # nix-daemon 通信（协议兼容）。
 #
-# 这是 sm-vps 基线能力（防止 /nix/store 无限增长）；由 hosts/sm-vps/default.nix 显式开启
+# 这是 sm-vps 基线能力（防止 /nix/store 无限增长）；由 hosts/_base/sm-vps/default.nix 显式开启
 # modules.sm.gc.enable。
 # 对抗式审查 N1：8.4G store / 2490 死路径 / 无任何自动回收。
 {

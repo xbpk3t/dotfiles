@@ -18,7 +18,7 @@ let
 in
 {
   imports = [
-    ../default.nix
+    ../../_base/nixos-vps/default.nix
     ../../../secrets/default.nix
   ];
 

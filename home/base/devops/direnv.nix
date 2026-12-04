@@ -23,7 +23,7 @@ in
       # package.nix 里强制 env.CGO_ENABLED = 0，但上游 GNUmakefile 在 Darwin 上又加
       # -linkmode=external，导致构建时报
       # "-linkmode=external requires external (cgo) linking, but cgo is not enabled"。
-      # 在上游修复或锁版本回退前，先禁用 direnv / nix-direnv，避免 macos-ws deploy 失败。
+      # 在上游修复或锁版本回退前，先禁用 direnv / nix-direnv，避免 macos-ws-mba deploy 失败。
       # direnv
       devbox
 

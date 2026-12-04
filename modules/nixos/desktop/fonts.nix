@@ -29,7 +29,8 @@ in
       defaultFonts = {
         serif = [
           # 西文: 衬线字体（笔画末端有修饰(衬线)的字体，通常用于印刷。）
-          "Source Serif 4"
+          # family 名来自 pkgs.source-serif-pro 的 name table，不是包名。
+          "Source Serif Pro"
           # 中文: 宋体（港台称明體）
           "Source Han Serif SC" # 思源宋体
           "Source Han Serif TC"
@@ -37,13 +38,10 @@ in
         # SansSerif 也简写做 Sans, Sans 在法语中就是「without」或者「无」的意思
         sansSerif = [
           # 西文: 无衬线字体（指笔画末端没有修饰(衬线)的字体，通常用于屏幕显示）
-          "PingFang SC"
-          "PingFang TC"
-          "PingFang HK"
-
-          "Source Sans 3"
-          # 中文: 黑体
-          "LXGW WenKai Screen" # 霞鹜文楷 屏幕阅读版
+          "Source Sans Pro"
+          # 中文: 黑体。用 LXGW Neo XiHei（霞鹜新晰黑）而不是 WenKai：
+          # UI 需要黑体，WenKai 是楷体，放在 UI 链里笔画过细。
+          "LXGW Neo XiHei"
           "Source Han Sans SC" # 思源黑体
           "Source Han Sans TC"
         ];
@@ -53,8 +51,9 @@ in
           "Maple Mono NF CN" # 中英文宽度完美 2:1 的字体
           "Source Han Mono SC" # 思源等宽
           "Source Han Mono TC"
-          # 西文
-          "JetBrains Mono"
+          # 西文。注意 nerd-fonts.jetbrains-mono 的实际 family 名带空格：
+          # "JetBrainsMono Nerd Font Mono"，不是 "JetBrains Mono"。
+          "JetBrainsMono Nerd Font Mono"
         ];
         emoji = [ "Noto Color Emoji" ];
       };

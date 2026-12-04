@@ -15,7 +15,7 @@ let
 in
 {
   imports = [
-    ../default.nix
+    ../../_base/nixos-vps/default.nix
     # Single fleet secret file; rn2 holds the fleet key.
     ../../../secrets/default.nix
   ];

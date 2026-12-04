@@ -1,7 +1,6 @@
 {
   lib,
   config,
-  pkgs,
   ...
 }:
 let
@@ -16,18 +15,10 @@ in
     services.kdeconnect = {
       enable = true;
       indicator = true;
-      # package = pkgs.gnomeExtensions.gsconnect;
     };
 
-    # XDG portal 只保留 GNOME/GTK，避免与其他 compositor portal 冲突
-    xdg.portal = {
-      enable = true;
-      extraPortals = [ pkgs.xdg-desktop-portal-gnome ];
-      config.common.default = [
-        "gnome"
-        "gtk"
-      ];
-    };
+    # portal 归 NixOS 层（modules/nixos/desktop/portal.nix）统一管理；
+    # 这里不再重复定义 config.common.default，避免两份配置静默分叉。
 
     # GNOME 体验调优（通过 dconf，集中常用手感项）
     dconf.settings = {

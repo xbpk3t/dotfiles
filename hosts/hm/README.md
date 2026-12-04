@@ -76,9 +76,9 @@ Platform-reset recovery is `task nix:hm:restore` (Ansible `--tags restore`).
 
 See `hosts/_base/hm/README.md` for the boundary and exceptions.
 
-## Why not `hosts/sm-vps/ansible`?
+## Why not `hosts/_base/sm-vps/ansible`?
 
-`hosts/sm-vps/ansible` is a **system bootstrap** for a real Debian/Ubuntu VM
+`hosts/_base/sm-vps/ansible` is a **system bootstrap** for a real Debian/Ubuntu VM
 that we control through root: it creates `luck`, installs system Nix, pushes
 the fleet age key, manages Tailscale, and hardens sshd. On a vendor PA those
 assumptions are wrong and the sshd/Tailscale steps can lock us out. The `hm`

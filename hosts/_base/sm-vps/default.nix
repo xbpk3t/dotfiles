@@ -11,7 +11,7 @@
 {
   imports = [
     # sm 模块树（基线能力直接 enable；服务角色读 modules.infra.*.enable）
-    ../../modules/sm
+    ../../../modules/sm
   ];
 
   modules.sm = {

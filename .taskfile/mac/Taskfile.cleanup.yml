@@ -1,7 +1,7 @@
 version: "3"
 
 # macOS 存储清理（用户态）
-# root 权限清理（nix generations）走 launchd daemon（hosts/macos-ws/default.nix）。
+# root 权限清理（nix generations）走 launchd daemon（hosts/macos-ws/mba/default.nix）。
 # 调度：dagu mac.yml 每月 1 号；也可手动 `task mac:cleanup`。
 
 tasks:
