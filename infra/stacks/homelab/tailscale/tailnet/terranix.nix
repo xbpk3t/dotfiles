@@ -30,6 +30,11 @@ let
 
   owner = "xbpk3t@github";
 
+  # tailnet 的 DNS 后缀（MagicDNS）。
+  # `data.tailscale_device` 用 `name`（DNS name）查设备时需要拼全名；
+  # 见下方 data.tailscale_device.servers 里为什么不用 hostname。
+  tailnetDnsSuffix = "tailf19540.ts.net";
+
   # Tailscale Services 的唯一定义：ACL 的 autoApprovers/grants/tests 与
   # terraform resource 都从这里派生，避免服务名多处漂移。
   # 列表顺序决定 ACL 里的服务顺序（保持生成物稳定）。
@@ -415,7 +420,13 @@ in
     # 若直接 destroy 旧的 device_key 会在 provider Delete 时重新启用过期
     # （macos-ws-mba 2026-11-25 到期）。把 client 也纳入管理，保持不过期。
     for_each = lib.genAttrs (lib.attrNames devices) (_: true);
-    hostname = lib.tf.ref "each.key";
+
+    # 用设备的 tailnet DNS name 查，而不是 hostname。
+    # Why：provider 的 `hostname` 匹配设备**自己上报的 OS hostname**；
+    # 在控制台改名只改 tailnet 设备名（DNS name），OS hostname 要等机器
+    # 应用新配置后才变。用 hostname 会让 plan 依赖「机器是否已重新部署」，
+    # 改名过渡期直接把 plan 打红（实测 could not find device）。
+    name = "\${each.key}.${tailnetDnsSuffix}";
   };
 
   # 迁移旧 HCL 的 per-device 地址，避免 destroy→create：
