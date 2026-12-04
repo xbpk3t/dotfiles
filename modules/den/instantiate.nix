@@ -47,13 +47,17 @@ let
   #
   # `users.<name>.imports` is what actually registers a home: without it
   # `home-manager.users` stays empty and `users.<name>.packages` gets no
-  # home-manager-path (that was the only drv difference vs the legacy path).
-  # `userImports` is supplied per host by modules/den/aspects.nix (which knows
-  # which hosts have a home.nix); `homeExtraModules` are the shared ones.
+  # home-manager-path.
+  #
+  # Imports are PER USER (host.__userHomeImports, built by modules/den/hosts.nix):
+  # the primary user follows the host's home.nix chain, additional users follow
+  # the `home/<user>/default.nix` convention. Giving every user the primary's
+  # imports would silently clone one profile onto all accounts.
   mkHomeManagerModule =
-    host: userImports:
+    host:
     let
       specialArgs = mkSpecialArgs host.system mylib host;
+      userImports = host.__userHomeImports or { };
     in
     {
       home-manager = {
@@ -61,8 +65,8 @@ let
         useUserPackages = true;
         backupFileExtension = null;
         extraSpecialArgs = specialArgs;
-        users = lib.genAttrs (lib.attrNames host.users) (_: {
-          imports = userImports ++ homeExtraModules;
+        users = lib.genAttrs (lib.attrNames host.users) (user: {
+          imports = (userImports.${user} or [ ]) ++ homeExtraModules;
         });
       };
     };
@@ -91,9 +95,9 @@ in
             modules =
               modules
               ++ nixosExtraModules
-              ++ lib.optionals (host.__homeImports or [ ] != [ ]) [
+              ++ lib.optionals (host.__userHomeImports or { } != { }) [
                 inputs.home-manager.nixosModules.home-manager
-                (mkHomeManagerModule host (host.__homeImports or [ ]))
+                (mkHomeManagerModule host)
               ];
           }
         else if host.class == "darwin" then
@@ -114,9 +118,9 @@ in
                   nixpkgs.pkgs = specialArgs.pkgs;
                 })
               ]
-              ++ lib.optionals (host.__homeImports or [ ] != [ ]) [
+              ++ lib.optionals (host.__userHomeImports or { } != { }) [
                 inputs.home-manager.darwinModules.home-manager
-                (mkHomeManagerModule host (host.__homeImports or [ ]))
+                (mkHomeManagerModule host)
               ];
           }
         else if host.class == "systemManager" then

@@ -19,4 +19,10 @@
     # 未入网前先用 MagicDNS 名占位，满足 fleet 可寻址断言。
     host = "nixos-ws-lnxx20a";
   };
+
+  # 多用户占位（LUC-645 Phase 5）。
+  # 保留一个与主用户刻意不同的 test 账号，用来证明 den 的多用户能力没退化。
+  # 只放在这台未到货的机器上，不影响生产节点。
+  # home 配置走约定：home/test/default.nix。
+  users.test = { };
 }

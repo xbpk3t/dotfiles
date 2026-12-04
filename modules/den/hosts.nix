@@ -17,9 +17,14 @@
 #   den.hosts.<sys>.<name>        class = "systemManager" -> systemConfigs.<name>
 #   den.homes.<sys>."<user>@<name>"                        -> homeConfigurations."<user>@<name>"
 # That replaces the old single node with two outputs plus hand-written pairing.
-{ lib, ... }:
+{ config, lib, ... }:
 let
   inherit (import ../../lib/fleet/nodes.nix { inherit lib; }) nodes;
+
+  # The fleet's primary human user comes from globals.identity (flake.nix),
+  # never from meta.nix. Additional users are declared per host in meta.nix
+  # (`users.<name> = { }`), which is the multi-user extension point.
+  primaryUser = config.globals.identity.user.username;
 
   # kind -> den host class. `home` is not a host class at all: it only ever
   # produces a standalone home, so it is filtered out of den.hosts below.
@@ -50,9 +55,7 @@ let
 
   # The fleet's single human user. `globals.identity.user.username` is the
   # source of truth (flake.nix); meta.nix must not repeat it.
-  # TODO(Phase 5): read this from globals once specialArgs are reworked, and
-  # allow per-host `users` in meta.nix for the multi-user case.
-  defaultUser = "luck";
+  defaultUser = primaryUser;
 
   # A host has Home Manager content when its directory contains home.nix
   # (mirrors lib/mkHost.nix's `hasHome`).
@@ -62,33 +65,56 @@ let
   # the supported system list.
   bySystem = lib.groupBy (node: node.system) (lib.attrValues hostNodes);
 
+  # Home Manager entry point per user.
+  #
+  # Convention (keeps the wiring declarative, no per-host code):
+  #   primary user -> hosts/<family>/<machine>/home.nix   (the existing chain)
+  #   other users  -> home/<user>/default.nix             (shared, user-scoped)
+  # A user with no file simply gets no home modules.
+  homeImportsFor =
+    node: user:
+    let
+      hostHome = node.path + "/home.nix";
+      sharedHome = ../../home + "/${user}/default.nix";
+    in
+    if user == primaryUser then
+      lib.optional (builtins.pathExists hostHome) hostHome
+    else
+      lib.optional (builtins.pathExists sharedHome) sharedHome;
+
+  # The primary user is always present; meta.nix `users` ADDS accounts, it does
+  # not replace the primary one.
+  usersFor =
+    node: if node.kind == "sm" then { } else { ${primaryUser} = { }; } // (node.users or { });
+
   mkHostEntry =
     node:
+    let
+      users = usersFor node;
+      userHomeImports = lib.mapAttrs (user: _: homeImportsFor node user) users;
+    in
     (removeAttrs node [ "kind" ])
     // {
       class = hostClassOf node.kind;
-      # den's `users` attrset. A single default user keeps today's behaviour;
-      # `meta.users` (when present) replaces it so a host can declare more.
+      # den's `users` attrset: the primary user by default, or `meta.users`.
       #
-      # systemManager (S2): the HOME is a separate den.homes entity, and the
-      # sm system config has no user account of its own (legacy
-      # lib/mkHost.nix's mkSmSystem passes system-modules only, no users).
-      # Declaring users here would make den emit users.users.<n> into the
-      # system-manager config, which has no `group` to satisfy the assertion.
-      users =
-        if node.kind == "sm" then
-          { }
-        else
-          node.users or {
-            ${defaultUser} = { };
-          };
+      # systemManager (S2): the HOME is a separate den.homes entity, and the sm
+      # system config has no user account of its own (legacy lib/mkHost.nix's
+      # mkSmSystem passes system-modules only, no users). Declaring users here
+      # would make den emit users.users.<n> into the system-manager config,
+      # which has no `group` to satisfy the assertion.
+      inherit users;
     }
-    // lib.optionalAttrs (hasHome node) {
-      # Home Manager entry points for this host, read by
-      # modules/den/instantiate.nix as `host.__homeImports`.
+    // lib.optionalAttrs (lib.any (v: v != [ ]) (lib.attrValues userHomeImports)) {
+      # Read by modules/den/instantiate.nix as `host.__userHomeImports`.
       # Kept on the host ENTITY (not the aspect): den treats unknown aspect
       # keys as content and would silently ignore them.
-      __homeImports = [ (node.path + "/home.nix") ];
+      #
+      # Presence rule: only hosts where SOME user has home imports get the
+      # Home Manager module. A per-user map with all-empty lists (hosts without
+      # home.nix) must NOT count as "has a home" — that would register
+      # home-manager.users.<n> with no modules and fail on home.stateVersion.
+      __userHomeImports = userHomeImports;
     };
 
   hostsBySystem = lib.mapAttrs (
