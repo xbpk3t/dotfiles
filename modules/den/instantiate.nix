@@ -16,12 +16,14 @@
 {
   inputs,
   lib,
-  config,
   ...
 }:
 let
   mylib = import ../../lib { inherit lib; };
-  inherit (config) globals;
+  # globals is a typed den.schema.conf option (modules/den/globals.nix); the
+  # plain values live in lib/globals.nix so specialArgs and perSystem share one
+  # source without reading flake-parts config.
+  globals = import ../../lib/globals.nix;
 
   specialArgsLib = import ../../lib/special-args.nix {
     inherit

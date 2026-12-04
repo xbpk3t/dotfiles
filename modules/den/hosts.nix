@@ -17,14 +17,15 @@
 #   den.hosts.<sys>.<name>        class = "systemManager" -> systemConfigs.<name>
 #   den.homes.<sys>."<user>@<name>"                        -> homeConfigurations."<user>@<name>"
 # That replaces the old single node with two outputs plus hand-written pairing.
-{ config, lib, ... }:
+{ lib, ... }:
 let
   inherit (import ../../lib/fleet/nodes.nix { inherit lib; }) nodes;
 
-  # The fleet's primary human user comes from globals.identity (flake.nix),
-  # never from meta.nix. Additional users are declared per host in meta.nix
-  # (`users.<name> = { }`), which is the multi-user extension point.
-  primaryUser = config.globals.identity.user.username;
+  # The fleet's primary human user comes from globals.identity (lib/globals.nix),
+  # never from meta.nix. The same values back the typed
+  # `den.schema.conf.globals` option (modules/den/globals.nix), so aspects and
+  # this file cannot drift. Additional users come from meta.nix `users.<name>`.
+  primaryUser = (import ../../lib/globals.nix).identity.user.username;
 
   # kind -> den host class. `home` is not a host class at all: it only ever
   # produces a standalone home, so it is filtered out of den.hosts below.
