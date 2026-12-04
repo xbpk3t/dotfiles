@@ -59,6 +59,8 @@
     desktop = {
       stylix.enable = true;
       gnome.enable = true;
+      # Raycast 风格启动器；GNOME 扩展 + 快捷键一并由该模块管理。
+      vicinae.enable = true;
       # 旧 nixos-ws 显式关闭；需要时在节点覆盖。
       zed.enable = false;
       ghostty.enable = false;
