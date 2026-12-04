@@ -62,6 +62,22 @@
     {
       "from": "tailscale_device_tags.devices[\"nixos-wsl-gs\"]",
       "to": "tailscale_device_tags.nixos_wsl_gs"
+    },
+    {
+      "from": "tailscale_device_key.servers[\"macos-ws\"]",
+      "to": "tailscale_device_key.servers[\"macos-ws-mba\"]"
+    },
+    {
+      "from": "tailscale_device_tags.macos_ws",
+      "to": "tailscale_device_tags.macos_ws_mba"
+    },
+    {
+      "from": "tailscale_device_key.servers[\"nixos-wsl\"]",
+      "to": "tailscale_device_key.servers[\"nixos-wsl-gs\"]"
+    },
+    {
+      "from": "tailscale_device_tags.nixos_wsl",
+      "to": "tailscale_device_tags.nixos_wsl_gs"
     }
   ],
   "output": {

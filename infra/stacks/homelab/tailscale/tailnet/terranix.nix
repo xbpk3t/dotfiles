@@ -35,6 +35,15 @@ let
   # 见下方 data.tailscale_device.servers 里为什么不用 hostname。
   tailnetDnsSuffix = "tailf19540.ts.net";
 
+  # 节点改名记录：旧设备名 -> 新设备名。
+  # 只用于生成 `moved` 块，避免 Terraform 把旧地址上的 device_key/tags
+  # 当成要销毁的资源（会短暂重开 key 过期 / 清空 tag）。
+  # 改名稳定后可以删掉对应条目（moved 块留着也无害）。
+  deviceRenames = {
+    "macos-ws" = "macos-ws-mba";
+    "nixos-wsl" = "nixos-wsl-gs";
+  };
+
   # Tailscale Services 的唯一定义：ACL 的 autoApprovers/grants/tests 与
   # terraform resource 都从这里派生，避免服务名多处漂移。
   # 列表顺序决定 ACL 里的服务顺序（保持生成物稳定）。
@@ -432,16 +441,36 @@ in
   # 迁移旧 HCL 的 per-device 地址，避免 destroy→create：
   # - device_key 的 Delete 会 SetKey(key_expiry_disabled=false)，重新启用过期；
   # - device_tags 的 Delete 会清空设备 tag，dev 的 svc 服务会出现空 tag 窗口。
-  moved = lib.concatMap (device: [
-    {
-      from = "tailscale_device_key.devices[\"${device}\"]";
-      to = "tailscale_device_key.servers[\"${device}\"]";
-    }
-    {
-      from = "tailscale_device_tags.devices[\"${device}\"]";
-      to = "tailscale_device_tags.${tfName device}";
-    }
-  ]) (lib.attrNames devices);
+  moved =
+    lib.concatMap (device: [
+      {
+        from = "tailscale_device_key.devices[\"${device}\"]";
+        to = "tailscale_device_key.servers[\"${device}\"]";
+      }
+      {
+        from = "tailscale_device_tags.devices[\"${device}\"]";
+        to = "tailscale_device_tags.${tfName device}";
+      }
+    ]) (lib.attrNames devices)
+    # 节点改名（LUC-628: macos-ws -> macos-ws-mba、nixos-wsl -> nixos-wsl-gs）。
+    # 不声明这两条的话，plan 会把旧地址上的 device_key / device_tags 当作要
+    # destroy 的资源：key 删除会重新启用过期，tags 删除会短暂清空设备 tag。
+    ++ lib.concatMap (
+      old:
+      let
+        new = deviceRenames.${old};
+      in
+      [
+        {
+          from = "tailscale_device_key.servers[\"${old}\"]";
+          to = "tailscale_device_key.servers[\"${new}\"]";
+        }
+        {
+          from = "tailscale_device_tags.${tfName old}";
+          to = "tailscale_device_tags.${tfName new}";
+        }
+      ]
+    ) (lib.attrNames deviceRenames);
 
   # 方便把新 key 写入 sops（sensitive output）。
   #   tofu output -raw vps_join_key
