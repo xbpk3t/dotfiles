@@ -303,6 +303,21 @@
         "type": "github"
       }
     },
+    "den": {
+      "locked": {
+        "lastModified": 1796340810,
+        "narHash": "sha256-SSOuZpWLCbkrn7aW0RhyUZwX4Ee1GqlsQYf4OtXQguE=",
+        "owner": "denful",
+        "repo": "den",
+        "rev": "34a03556065c7b37b5547a8c28b4e52e72c6b6e1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "denful",
+        "repo": "den",
+        "type": "github"
+      }
+    },
     "deploy-rs": {
       "inputs": {
         "flake-compat": "flake-compat",
@@ -1731,6 +1746,7 @@
         "chaotic": "chaotic",
         "cloudflare-security-audit-skills": "cloudflare-security-audit-skills",
         "darwin": "darwin",
+        "den": "den",
         "deploy-rs": "deploy-rs",
         "determinate": "determinate",
         "disko": "disko",

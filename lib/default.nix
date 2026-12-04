@@ -1,11 +1,9 @@
 { lib, ... }:
 let
-  # Import all library functions
-  macosSystem = import ./macos.nix;
-  nixosSystem = import ./nixos.nix;
-  # sm-vps 平行轨：standalone Home Manager + system-manager
-  homeStandalone = import ./home-standalone.nix;
-  systemManager = import ./system-manager.nix;
+  # LUC-645 Phase 4: 配置实例化已移交 den（见 modules/den/instantiate.nix）。
+  # 旧构造器 nixosSystem / macosSystem / homeStandalone / systemManager 已删除，
+  # 这里只保留与框架无关的领域逻辑与派生视图。
+  #
   # 跨机拓扑 registry（node-keyed）
   fleet = import ./fleet { inherit lib; };
   vpsSysctl = import ./vps-sysctl.nix { inherit lib; };
@@ -37,10 +35,6 @@ let
 in
 {
   inherit
-    macosSystem
-    nixosSystem
-    homeStandalone
-    systemManager
     fleet
     vpsSysctl
     desktopPowerProfile

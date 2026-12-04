@@ -4,6 +4,10 @@ rec {
   inputs = {
     flake-parts.url = "github:hercules-ci/flake-parts";
 
+    # den: aspect/entity 层的配置组合框架（LUC-645）。
+    # 与 flake-parts 正交：den 管 host/user/aspect 求值，flake-parts 管 perSystem 输出。
+    den.url = "github:denful/den";
+
     # 主仓库默认收敛到 rolling branch。
     # Why:
     # - 大多数桌面/开发 host 继续跟随 nixpkgs-unstable，降低 branch maintenance 成本
@@ -162,6 +166,14 @@ rec {
     inputs@{ flake-parts, ... }:
     flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [
+        # den：aspect/entity 求值层（LUC-645 Phase 1）。
+        # 与 flake-parts 共存：den 负责 den.hosts/den.aspects → configurations，
+        # flake-parts 继续负责 perSystem（checks/devShells/topology/apps）。
+        inputs.den.flakeModule
+        # hosts/**/meta.nix → den.hosts / den.homes（meta.nix 即 host entity）。
+        ./modules/den/hosts.nix
+        ./modules/den/aspects.nix
+        ./modules/den/instantiate.nix
         # nix-unit 的 flake-parts module：提供 perSystem.nix-unit.{inputs,tests}，
         # 并自动生成 checks.<system>.nix-unit（随 `nix flake check` 一起跑）。
         # Why: 用它把 host 元数据一致性断言挂进默认质量闸门，与现有写好的 mkEvalCheck 互补。

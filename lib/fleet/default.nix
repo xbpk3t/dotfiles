@@ -1,9 +1,8 @@
-# Fleet registry: node-keyed view over hosts/**/meta.nix.
+# Fleet registry: derived cross-host views over the nodes discovered by nodes.nix.
 #
-# 节点发现规则见下方 scanTop：hosts/<family>/<machine>/，节点名 = "<family>-<machine>"；
-# 顶层目录只能是家族（不许有 meta.nix），共享层统一放 hosts/_base/。
-#
-# 这里是“跨机拓扑”的唯一入口：
+# Node discovery (hosts/**/meta.nix -> node attrset) lives in ./nodes.nix, which
+# is the single place that walks the tree. This file only derives fleet-wide
+# views from that node set:
 #   - nodes / tailnetNodes：按节点名索引的扁平表
 #   - singboxServers：所有发布 singbox 能力的节点
 #   - nezha：唯一的 hub 及其派生地址
@@ -14,184 +13,13 @@
 # 单机身份/配置不要加到这里；它们属于 hosts/<name>/。
 { lib }:
 let
-  hostsDir = ../../hosts;
-
-  isDir = type: type == "directory";
-
-  topEntries = builtins.readDir hostsDir;
-
-  # 家族名 / 机器名只允许小写字母、数字与单个中划线（它们会拼进 hostname）。
-  nameSegment = name: builtins.match "[a-z0-9]+(-[a-z0-9]+)*" name != null;
-
-  # sing-box 的协议端口/path 是 fleet 约定，不是每台机器的事实：默认值只在
-  # 这里维护，meta 只写真正变化的字段（label、域名）。
-  singboxProtocolDefaults = {
-    hy2 = {
-      port = 8500;
-    };
-    vmessWs = {
-      port = 9443;
-      path = "/vmess";
-    };
-    tuic = {
-      port = 10443;
-      congestionControl = "bbr";
-    };
-    anytls = {
-      port = 11443;
-      alpn = [
-        "h2"
-        "http/1.1"
-      ];
-    };
-  };
-
-  # 只对 meta 已声明的协议补默认，避免补出未启用的协议
-  # （singbox-server 用 `singbox ? hy2` 判断是否启用该协议）。
-  # domain 没有默认值：声明了协议就必须在 meta 里写非空域名。
-  normalizeSingbox =
-    name: meta:
-    if !(meta ? singbox) then
-      meta
-    else
-      let
-        sb = meta.singbox;
-        declaredDefaults = lib.intersectAttrs sb singboxProtocolDefaults;
-        missingDomains = lib.filter (protocol: (lib.attrByPath [ protocol "domain" ] "" sb) == "") (
-          builtins.attrNames declaredDefaults
-        );
-      in
-      assert lib.assertMsg (missingDomains == [ ])
-        "fleet: '${name}' singbox protocols require non-empty domain: ${lib.concatStringsSep ", " missingDomains}";
-      meta
-      // {
-        singbox =
-          sb
-          // {
-            vlessPort = sb.vlessPort or 8443;
-          }
-          // lib.mapAttrs (protocol: defaults: defaults // sb.${protocol}) declaredDefaults;
-      };
-
-  # 节点名 = hosts/ 下的相对路径，把 "/" 换成 "-"（永远是两段：家族 / 机器）：
-  #   hosts/nixos-vps/dev      -> nixos-vps-dev
-  #   hosts/macos-ws/mba       -> macos-ws-mba
-  #   hosts/sm-vps/tc          -> sm-vps-tc
-  # meta.nix 不再写 hostName；这里统一派生，避免第二份身份源。
-  scanNode =
-    name: path:
-    let
-      meta = import (path + "/meta.nix");
-      forbidden = lib.filter (field: meta ? ${field}) [
-        "hostName"
-        "name"
-        "path"
-        "deployDriver"
-      ];
-
-      # 部署驱动是节点身份的一部分，但由 kind/deploy 结构派生，避免每台机器重复声明。
-      #   - 显式 deploy.driver 优先（未来新 driver 的扩展点）
-      #   - kind = "home"（厂商托管 PA）→ ansible-hm
-      #   - 其他带 deploy 块的节点 → deploy-rs
-      #   - 没有 deploy 块且不是 home → 不可远程部署（如 nixos-wsl-corp 首装）
-      deployDriver =
-        if meta ? deploy && meta.deploy ? driver then
-          meta.deploy.driver
-        else if meta.kind == "home" then
-          "ansible-hm"
-        else if meta ? deploy then
-          "deploy-rs"
-        else
-          null;
-
-      driverKnown =
-        deployDriver == null
-        || builtins.elem deployDriver [
-          "deploy-rs"
-          "ansible-hm"
-        ];
-
-      homeDriverValid = !(meta.kind == "home" && deployDriver == "deploy-rs");
-    in
-    assert lib.assertMsg (forbidden == [ ])
-      "fleet: '${name}' meta.nix must not declare ${lib.concatStringsSep ", " forbidden} (derived from the hosts path)";
-    assert lib.assertMsg driverKnown
-      "fleet: '${name}' has unknown deploy.driver '${toString deployDriver}' (expected deploy-rs or ansible-hm)";
-    assert lib.assertMsg homeDriverValid
-      "fleet: '${name}' is kind=home but deploy.driver=deploy-rs; use ansible-hm (default) or omit deploy.driver";
-    normalizeSingbox name meta
-    // {
-      inherit name path;
-      hostName = name;
-      inherit deployDriver;
-    };
-
-  # 目录约定（严格两层，违反 = eval 期报错）：
-  #   hosts/<family>/<machine>/   节点永远在 leaf；节点名 = "<family>-<machine>"
-  #   hosts/_base/<name>/         共享层（类型层/家族层），不进 hostname
-  # 家族目录里除 `_` 前缀外不允许出现非节点目录（共享层统一放 _base）。
-  scanTop =
-    topName:
-    let
-      topPath = hostsDir + "/${topName}";
-      entries = builtins.readDir topPath;
-      dirs = lib.filterAttrs (_: isDir) entries;
-      children = lib.filterAttrs (
-        childName: _:
-        !(lib.hasPrefix "_" childName) && builtins.pathExists (topPath + "/${childName}/meta.nix")
-      ) dirs;
-      strays = lib.filter (childName: !(lib.hasPrefix "_" childName) && !(children ? ${childName})) (
-        lib.attrNames dirs
-      );
-      kinds = lib.unique (
-        lib.mapAttrsToList (childName: _: (import (topPath + "/${childName}/meta.nix")).kind) children
-      );
-      childNodes = lib.mapAttrs' (
-        childName: _:
-        lib.nameValuePair "${topName}-${childName}" (
-          scanNode "${topName}-${childName}" (topPath + "/${childName}")
-        )
-      ) children;
-    in
-    assert lib.assertMsg (!(entries ? "meta.nix"))
-      "fleet: '${topName}' is a top-level node; nodes must live at hosts/<family>/<machine>/, shared layers at hosts/_base/<name>/";
-    assert lib.assertMsg (nameSegment topName)
-      "fleet: family '${topName}' must be lowercase [a-z0-9-] (it becomes part of every hostname)";
-    assert lib.assertMsg (children != { })
-      "fleet: family '${topName}' has no machines; add hosts/${topName}/<machine>/ or delete the directory";
-    assert lib.assertMsg (strays == [ ])
-      "fleet: hosts/${topName}/ has non-node dirs: ${lib.concatStringsSep ", " strays} (prefix with _ for a non-node dir, or move shared layers to hosts/_base/)";
-    assert lib.assertMsg (lib.all nameSegment (
-      lib.attrNames children
-    )) "fleet: machine dirs under hosts/${topName}/ must be lowercase [a-z0-9-]";
-    assert lib.assertMsg (lib.length kinds == 1)
-      "fleet: family '${topName}' mixes kinds (${lib.concatStringsSep ", " kinds}); a family is one kind of machine";
-    {
-      ${topName} = childNodes;
-    };
-
-  groups = lib.foldl' (acc: topName: acc // (scanTop topName)) { } (
-    lib.filter (name: isDir topEntries.${name} && !(lib.hasPrefix "_" name)) (lib.attrNames topEntries)
-  );
-
-  # 节点名必须全局唯一：group 子目录派生的 "<group>-<node>" 与顶层单节点目录可能撞名，
-  # foldl' 的 `//` 会静默只留一个 → 直接报错，避免 host 从 outputs 里悄无声息消失。
-  allNodes = lib.foldl' (
-    acc: group:
-    let
-      duplicates = lib.filter (nodeName: acc ? ${nodeName}) (lib.attrNames group);
-    in
-    if duplicates != [ ] then
-      throw "fleet: duplicate node name(s): ${lib.concatStringsSep ", " duplicates}"
-    else
-      acc // group
-  ) { } (lib.attrValues groups);
+  inherit (import ./nodes.nix { inherit lib; }) nodes allNodes;
 
   # 按优先级挑一个“主机地址”作为部署/连接默认值。
   # tailnet 优先：sshd 统一经 tailnet 访问，公网 IP 只保留给 DNS/代理等对外服务。
   primaryHostForNode = name: node: node.tailscale.ip or node.ssh.host or name;
 
-  # 可远程部署的节点：driver 由 scanNode 派生。这里只发布部署路由消费的最小事实，
+  # 可远程部署的节点：driver 由 nodes.nix 派生。这里只发布部署路由消费的最小事实，
   # Taskfile（nix:deploy / nix:deploy:sm / nix:deploy:hm）按 driver/kind 分发；
   # 不把部署逻辑写进 Nix。
   deployableNodes = lib.filterAttrs (_: node: node.deployDriver != null) allNodes;
@@ -290,9 +118,9 @@ let
   every = pred: lib.all pred nodeList;
 
   # 不变量：值全部是布尔，nix-unit 直接消费；键以 test- 开头。
-  # 注意：hostName 由 scanNode 从路径派生（并在 meta 自带 hostName 时直接报错），
+  # 注意：hostName 由 nodes.nix 从路径派生（并在 meta 自带 hostName 时直接报错），
   # 不再单列 "hostName == node key" 测试——那是构造保证的，写出来只会是永远为真的假测试。
-  # 同理，deployDriver 合法性 / home 不得走 deploy-rs 已由 scanNode 的 assert 保证，
+  # 同理，deployDriver 合法性 / home 不得走 deploy-rs 已由 nodes.nix 的 assert 保证，
   # 不再重复成永远为真的 nix-unit case。
   checks = {
     "test-kind-present" = every (node: node ? kind);
@@ -523,7 +351,7 @@ in
     ;
 
   # 扁平化所有 group 的节点（节点名全局唯一，可直接查找）。
-  nodes = allNodes;
+  inherit nodes;
 
   nezha = {
     hub = nezhaHub;
