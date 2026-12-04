@@ -17,6 +17,15 @@ rec {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
     nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-26.05";
 
+    # Chaotic Nyx：只取 CachyOS 内核（Phase 6 的 boot-time 实验）。
+    # 不启用它的 overlay / 其他模块，避免 mesa/kernel 之外的包被动替换；
+    # 内核包以 `inputs.chaotic.packages.<system>.linux_cachyos` 的形式直接消费。
+    # 用 nyxpkgs-unstable 分支是上游给 unstable nixpkgs 的正式入口。
+    chaotic = {
+      url = "github:chaotic-cx/nyx/nyxpkgs-unstable";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # home-manager, used for managing user configuration
     home-manager = {
       # 默认随 rolling 演进；stable host 通过 useGlobalPkgs 复用对应系统 pkgs。
