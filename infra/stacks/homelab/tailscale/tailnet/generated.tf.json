@@ -7,7 +7,7 @@
           "macos-ws-mba": true,
           "nixos-vps-agt": true,
           "nixos-vps-dev": true,
-          "nixos-wsl-corp": true
+          "nixos-wsl-gs": true
         },
         "hostname": "${each.key}"
       }
@@ -47,12 +47,12 @@
       "to": "tailscale_device_tags.nixos_vps_dev"
     },
     {
-      "from": "tailscale_device_key.devices[\"nixos-wsl-corp\"]",
-      "to": "tailscale_device_key.servers[\"nixos-wsl-corp\"]"
+      "from": "tailscale_device_key.devices[\"nixos-wsl-gs\"]",
+      "to": "tailscale_device_key.servers[\"nixos-wsl-gs\"]"
     },
     {
-      "from": "tailscale_device_tags.devices[\"nixos-wsl-corp\"]",
-      "to": "tailscale_device_tags.nixos_wsl_corp"
+      "from": "tailscale_device_tags.devices[\"nixos-wsl-gs\"]",
+      "to": "tailscale_device_tags.nixos_wsl_gs"
     }
   ],
   "output": {
@@ -127,11 +127,11 @@
           "tag:vps"
         ]
       },
-      "nixos_wsl_corp": {
+      "nixos_wsl_gs": {
         "depends_on": [
           "tailscale_acl.main"
         ],
-        "device_id": "${data.tailscale_device.servers[\"nixos-wsl-corp\"].id}",
+        "device_id": "${data.tailscale_device.servers[\"nixos-wsl-gs\"].id}",
         "tags": [
           "tag:ws"
         ]
