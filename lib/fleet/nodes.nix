@@ -111,7 +111,20 @@ let
         ];
 
       homeDriverValid = !(meta.kind == "home" && deployDriver == "deploy-rs");
+
+      # Unknown kinds must fail here, not silently disappear: the kind -> den
+      # class mapping returns null for them, and the node would simply be
+      # filtered out of den.hosts (no configuration, no error).
+      knownKinds = [
+        "nixos"
+        "darwin"
+        "sm"
+        "home"
+      ];
+      kindKnown = builtins.elem meta.kind knownKinds;
     in
+    assert lib.assertMsg kindKnown
+      "fleet: '${name}' has unknown kind '${toString meta.kind}' (expected one of ${lib.concatStringsSep ", " knownKinds})";
     assert lib.assertMsg (forbidden == [ ])
       "fleet: '${name}' meta.nix must not declare ${lib.concatStringsSep ", " forbidden} (derived from the hosts path)";
     assert lib.assertMsg driverKnown

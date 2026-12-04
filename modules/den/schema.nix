@@ -118,45 +118,48 @@ let
     };
   };
 in
+# Single `den` attrset: statix's repeated_keys rule flags `den.x` / `den.y`
+# spelled separately.
 {
-  # Strict HOST entities: any attribute on a host that is not declared above
-  # (nor built into den's entity type) fails at eval time. This is the whole
-  # point of the schema module: meta.nix typos surface immediately.
-  #
-  # Home entities are left non-strict on purpose: `kind = "home"` nodes also
-  # carry meta, and turning strict on there changed the produced
-  # home-manager-files for hm-lightvela (a vendor-managed PA) with no benefit —
-  # the validation that matters happens on hosts.
-  den.schema.host.isStrict = true;
+  den.schema = {
+    # Strict HOST entities: any attribute on a host that is not declared below
+    # (nor built into den's entity type) fails at eval time. This is the whole
+    # point of the schema module: meta.nix typos surface immediately.
+    host.isStrict = true;
 
-  den.schema.conf.options = {
-    # Bumped when the on-disk state schema changes; also the HM state anchor.
-    stateVersion = maybe lib.types.str;
+    # Same for standalone homes: `kind = "home"` nodes carry the same meta, so a
+    # typo there must fail too. Verified to leave every home drv byte-identical.
+    home.isStrict = true;
 
-    # hosts/<family>/<machine> — set by lib/fleet/nodes.nix from the path.
-    path = maybe lib.types.path;
+    conf.options = {
+      # Bumped when the on-disk state schema changes; also the HM state anchor.
+      stateVersion = maybe lib.types.str;
 
-    # Derived by lib/fleet/nodes.nix from kind + the deploy block.
-    deployDriver = maybe (
-      lib.types.enum [
-        "deploy-rs"
-        "ansible-hm"
-      ]
-    );
+      # hosts/<family>/<machine> — set by lib/fleet/nodes.nix from the path.
+      path = maybe lib.types.path;
 
-    tailscale = opt tailscaleType { };
-    ssh = opt sshType { };
-    deploy = opt deployType { };
-    hardware = maybe hardwareType;
-    derper = maybe derperType;
-    nezha = opt nezhaType { };
-    singbox = maybe singboxType;
+      # Derived by lib/fleet/nodes.nix from kind + the deploy block.
+      deployDriver = maybe (
+        lib.types.enum [
+          "deploy-rs"
+          "ansible-hm"
+        ]
+      );
 
-    # Public IPv4, used by DNS/DERP records and sing-box endpoints.
-    publicIpv4 = maybe lib.types.str;
+      tailscale = opt tailscaleType { };
+      ssh = opt sshType { };
+      deploy = opt deployType { };
+      hardware = maybe hardwareType;
+      derper = maybe derperType;
+      nezha = opt nezhaType { };
+      singbox = maybe singboxType;
 
-    # Home Manager entry points per user (the few imports this host owns).
-    # Kept on the host entity because den treats unknown ASPECT keys as content.
-    __userHomeImports = opt (lib.types.attrsOf (lib.types.listOf lib.types.path)) { };
+      # Public IPv4, used by DNS/DERP records and sing-box endpoints.
+      publicIpv4 = maybe lib.types.str;
+
+      # Home Manager entry points per user (the few imports this host owns).
+      # Kept on the host entity because den treats unknown ASPECT keys as content.
+      __userHomeImports = opt (lib.types.attrsOf (lib.types.listOf lib.types.path)) { };
+    };
   };
 }
