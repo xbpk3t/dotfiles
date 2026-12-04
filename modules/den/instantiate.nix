@@ -20,6 +20,19 @@
 }:
 let
   mylib = import ../../lib { inherit lib; };
+
+  # The RAW meta.nix attrset per node.
+  #
+  # Making every meta field a real den option (modules/den/schema.nix) turns
+  # "absent" into "null", and existing consumers rely on absence semantics
+  # (`hostMeta.derping.domain or ""`, `hostMeta.singbox or { }`, ...). Feeding
+  # the option-backed entity into specialArgs changed those values (measured:
+  # nezha.port became null and broke a `port`-typed option; home.username
+  # became null; hm-lightvela's home-manager-files changed).
+  # So the schema VALIDATES the host entity, while specialArgs keeps reading the
+  # original attrset — same values as before strict mode.
+  inherit (import ../../lib/fleet/nodes.nix { inherit lib; }) nodes;
+  rawNode = host: nodes.${host.name} or host;
   # globals is a typed den.schema.conf option (modules/den/globals.nix); the
   # plain values live in lib/globals.nix so specialArgs and perSystem share one
   # source without reading flake-parts config.
@@ -58,7 +71,7 @@ let
   mkHomeManagerModule =
     host:
     let
-      specialArgs = mkSpecialArgs host.system mylib host;
+      specialArgs = mkSpecialArgs host.system mylib (rawNode host);
       userImports = host.__userHomeImports or { };
     in
     {
@@ -87,7 +100,7 @@ in
         { modules, ... }:
         let
           host = config;
-          specialArgs = mkSpecialArgs host.system mylib host;
+          specialArgs = mkSpecialArgs host.system mylib (rawNode host);
         in
         if host.class == "nixos" then
           inputs.nixpkgs.lib.nixosSystem {
@@ -164,13 +177,15 @@ in
       # which has NO custom overlays. The legacy path uses mkPkgsForHost
       # (customPkgsOverlay + mcp-servers-nix + wowtype), and modules such as
       # home/base/AI read `pkgs.voltagent-subagents` from it.
-      pkgs = lib.mkDefault (specialArgsLib.mkPkgsForHost config.system config);
+      pkgs = lib.mkDefault (specialArgsLib.mkPkgsForHost config.system (rawNode config));
 
       instantiate =
         { pkgs, modules, ... }:
         inputs.home-manager.lib.homeManagerConfiguration {
           inherit pkgs;
-          extraSpecialArgs = builtins.removeAttrs (mkSpecialArgs config.system mylib config) [ "pkgs" ];
+          extraSpecialArgs = builtins.removeAttrs (mkSpecialArgs config.system mylib (rawNode config)) [
+            "pkgs"
+          ];
           modules = modules ++ homeExtraModules;
         };
     };
