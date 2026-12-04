@@ -319,7 +319,7 @@ let
     hm-aliyun = [ "tag:hm" ];
     macos-ws-mba = [ ];
     nixos-vps-agt = [ ];
-    nixos-wsl-corp = [ ];
+    nixos-wsl-gs = [ ];
   };
 
   tfName = lib.replaceStrings [ "-" ] [ "_" ];
