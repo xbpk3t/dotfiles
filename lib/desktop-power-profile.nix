@@ -9,8 +9,8 @@
 #   _SAV -> power-saver profile
 #
 # Which profile is active on AC/battery is decided by TLP_PROFILE_AC/BAT in
-# modules/nixos/desktop/power.nix. TLP_AUTO_SWITCH=1 keeps a manually selected
-# profile across charger events (TLP's "smart" mode).
+# modules/nixos/desktop/power.nix. TLP_AUTO_SWITCH=2 (TLP's "smart" mode) keeps
+# a manually selected profile across charger events.
 #
 # We intentionally stop at perf. `aggr` belongs to the network/sysctl axis
 # (`modules.kernel.sysctl.mode`); a laptop has no fourth TLP profile, and
