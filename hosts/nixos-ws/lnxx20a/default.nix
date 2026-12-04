@@ -7,6 +7,14 @@
     ./vm.nix
   ];
 
+  # 多用户占位（LUC-645 Phase 5）：test 账号需要 OS 层存在，
+  # home-manager.users.test 才有落点。刻意只在这台未到货机器上。
+  users.users.test = {
+    isNormalUser = true;
+    home = "/home/test";
+    description = "placeholder second user (LUC-645 Phase 5)";
+  };
+
   # ── 旧 nixos-ws 的机器级策略（N3：原样搬来，到货实测再调）──
   boot.loader = {
     systemd-boot.enable = true;
