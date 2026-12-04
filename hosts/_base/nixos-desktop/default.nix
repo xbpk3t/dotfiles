@@ -84,6 +84,10 @@
       openssh-desktop.enable = true;
       # 笔记本/台机电源策略（TLP/upower）。VPS 验证体 mkForce false。
       power.enable = lib.mkDefault true;
+      # 外设：fwupd / thermald / 打印 / 扫描 / 指纹。VPS 没有外设，单独覆盖。
+      peripherals.enable = lib.mkDefault true;
+      # 桌面安全便捷：GPG agent + seahorse。
+      security.enable = lib.mkDefault true;
       tuptime.enable = true;
       vm.enable = true;
     };
