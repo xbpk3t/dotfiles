@@ -123,8 +123,12 @@ let
   # 同理，deployDriver 合法性 / home 不得走 deploy-rs 已由 nodes.nix 的 assert 保证，
   # 不再重复成永远为真的 nix-unit case。
   checks = {
-    "test-kind-present" = every (node: node ? kind);
-
+    # NOTE: 这里只放「schema/断言拦不住」的不变量。
+    # den 的 strict 只做名字级校验（未声明字段会报错），**不做类型校验**，
+    # 所以硬件完整性、deploy.auto 是否 bool、嵌套字段白名单等仍必须留在这里。
+    #
+    # `kind` 的「存在」已被 nodes.nix 的 kindKnown 断言覆盖（未知 kind 直接报错），
+    # 不再单列 test-kind-present。
     "test-system-present" = every (node: node ? system);
 
     "test-stateVersion-non-empty" = every (node: (node.stateVersion or "") != "");

@@ -1,4 +1,4 @@
-# Typed schema for the fleet metadata carried by hosts/**/meta.nix.
+# Declared schema for the fleet metadata carried by hosts/**/meta.nix.
 #
 # LUC-645: `meta.nix` is assigned verbatim to `den.hosts.<sys>.<name>`, so every
 # field it can contain must be a declared option before den's strict mode can be
@@ -6,12 +6,16 @@
 # same shape is shared by host, user and home entities (a kind="home" node also
 # carries the whole meta).
 #
-# What this buys over lib/fleet's eval assertions:
-#   * a typo in meta.nix fails on the OPTION NAME, not later in a derivation
-#   * a missing/ill-typed field fails where it is written
-#   * several `checks` in lib/fleet/default.nix become redundant (presence and
-#     shape are now type-checked); the cross-entity ones (uniqueness of IPs /
-#     dnsKey, single nezha hub) still have to stay, den cannot express them.
+# What this buys (MEASURED, not assumed):
+#   * a TYPO in a meta.nix field name fails immediately:
+#       STRICT MODE: "bogusField" is not declared on host (instance at ...)
+#   * that is the whole win. den's strict check is NAME-LEVEL: the option TYPES
+#     declared here are NOT enforced at the declaration site. Measured on this
+#     repo: `stateVersion = 123`, `deploy.auto = "notabool"` and
+#     `tailscale.role = "bogus-role"` are all accepted.
+#   * therefore the shape assertions in lib/fleet/default.nix are NOT redundant
+#     and must stay (hardware completeness, deploy.auto is bool, no deploy.sshUser,
+#     no per-node identity, no hardware.mode/profile).
 #
 # Shape only, no defaults that change behaviour: every optional field defaults to
 # null / empty so existing meta.nix files keep their exact meaning.
