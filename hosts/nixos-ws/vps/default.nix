@@ -9,12 +9,15 @@
 
   modules = {
     # 验证体没有电池/背光：关掉笔记本电源策略，其余桌面栈保留以验证真实 closure。
-    # Phase 5：内核回默认，单独验证 ananicy（与 scx 互斥）。
+    # Phase 6：只取 nyx 的 CachyOS 内核，关掉 ananicy/scx，保持单变量。
     desktop = {
       power.enable = lib.mkForce false;
       scx.enable = false;
-      kernel.variant = "default";
-      ananicy.enable = true;
+      ananicy.enable = false;
+      kernel = {
+        variant = "cachyos";
+        cachyosVariant = "linux_cachyos";
+      };
     };
 
     # 两套 base 对 mihomo-client 的 mkDefault 相反（VPS=false / desktop=true），
