@@ -92,6 +92,22 @@ in
           # 否则中文还没上屏时的拼音搜不到东西。
           consider_preedit = true;
 
+          # ── 全局快捷键 ──────────────────────────────────────
+          # Hyper+Space = super+control+alt+shift + Space。
+          # 注意：Wayland 下只有实现了 xx-hotkey-v1 的合成器（Hyprland / Niri）
+          # 才吃这个键；GNOME(Mutter) 不支持，实际触发仍靠下面 dconf 的
+          # custom-keybinding（<Super>Return）。这个键在 X11 / macOS 上才生效。
+          global_shortcuts.toggle = "super+control+alt+shift+space";
+
+          # 导航键位方案：default | vim | emacs。
+          keybinding = "vim";
+
+          # nixpkgs 包不走自更新，关掉「有新版本」提示。
+          updates.show_notice = false;
+
+          # 遥测：不发送系统信息（桌面环境 / 版本等）。
+          telemetry.system_info = false;
+
           launcher_window = {
             # 注意：Mutter 不实现 wlr-layer-shell。
             # 这里的 enabled 是靠 GNOME 扩展「模拟」layer-shell 行为
@@ -99,6 +115,10 @@ in
             layer_shell.enabled = true;
             # 圆角 stylix 不管，由本模块自己定。
             rounding = 16;
+            # compact 形态：根搜索只显示搜索条，输入后才展开成完整列表。
+            compact_mode.enabled = true;
+            # 状态栏浮在内容之上（上游默认值，显式钉住，避免 GUI 改完后与本仓漂移）。
+            floating_status_bar = true;
           };
         };
       };
