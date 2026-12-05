@@ -73,6 +73,10 @@
       # dsh 配置走 ~/.dsh/cordis.patch.yml（home 层），见 home/base/AI/dsh.nix
       dsh.enable = false;
 
+      # Dim alpha（macOS arm64 有官方平台包）。权限 commandRules / hooks /
+      # schedule 在 SQLite 里，见 home/base/AI/dimcode.nix 底部注释。
+      dimcode.enable = true;
+
       dagu = {
         enable = true;
         # 单机只需要月历 DAG，不需要把健康检查端口暴露到所有接口。

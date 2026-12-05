@@ -73,6 +73,11 @@ in
       apm.enable = true;
       ocr.enable = true;
 
+      # Dim alpha：nix 管二进制 + model.json（复用同一份 globals gateway）。
+      # 权限 commandRules / 全量 MCP / hooks / schedule 在 SQLite 里，理由见
+      # home/base/AI/dimcode.nix 底部注释。
+      dimcode.enable = true;
+
       # agt 是无人值守 agent 机：开 bypassPermissions，不再逐条确认。
       # 风险边界：sudo 仍需密码（无法提权），restic 每日备份 Desktop + agent state。
       claude = {

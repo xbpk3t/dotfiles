@@ -5,6 +5,7 @@ _: {
     ./codex.nix
     ./claude.nix
     ./dagu.nix
+    ./dimcode.nix
     ./dsh.nix
     ./ocr.nix
     ./opencode.nix
