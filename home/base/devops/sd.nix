@@ -14,6 +14,12 @@
 #   - 不加 xargs -r：BSD xargs 不一定支持；
 #   - 默认按正则解释（sd 的默认行为）；要字面量匹配请直接用 `sd -F`；
 #   - 改完不自动 `git add`，留给人在 `git diff` 里确认。
+#
+# 为什么没有 `modules.devops.sd.enable` 开关：
+#   同目录的 cf/cicd/direnv/yazi 等是 host 可选项，但 sd 属于「shell 基础工具」，
+#   和 home/core/kernel/zsh.nix 里的 bat / fd / ripgrep / eza 同级——那些是
+#   无门控的 `programs.*`，所有 host 无条件生效。sd 跟同一类，不开开关；
+#   将来要关就改 host 的 imports，而不是多一个永远为 true 的 option。
 { pkgs, lib, ... }:
 {
   home.packages = [ pkgs.sd ];
