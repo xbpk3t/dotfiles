@@ -340,6 +340,18 @@
     # A cat(1) clone with syntax highlighting and Git integration
     bat = {
       enable = true;
+      # bat-extras 里真正用得上的两个：
+      #   batdiff —— 临时比两个任意文件（带 bat 高亮/side-by-side）；
+      #              与 delta 分工不同，delta 管 `git diff` 的 pager。
+      #   batman  —— man page 用 bat 渲染。
+      # 跳过 batgrep（参数透传不如 `rg -p`，多一层包装只会分裂 muscle memory）
+      # 与 batwatch（场景用不到）。
+      # 注意：extraPackages 是塞进 home.packages，不是塞进 bat 自己的 wrapper，
+      # 所以 batdiff / batman 会作为独立命令出现在 PATH 里。
+      extraPackages = with pkgs.bat-extras; [
+        batdiff
+        batman
+      ];
     };
 
     # Better ls and lsd
@@ -401,6 +413,10 @@
         "--max-filesize=10M"
       ];
     };
+
+    # ripgrep-all（rga）：rg 的适配器层，能搜 PDF / docx / 压缩包内部。
+    # 独立命令，不替换 rg；docs 项目里大量 md + pdf 时用得上。
+    ripgrep-all.enable = true;
 
     # NOTE(atuin 2026-11-16)：登录态刻意不做声明式管理，不要再加 session_path / activation login。
     # 背景与决策：
