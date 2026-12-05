@@ -81,7 +81,7 @@ let
 
   # deploy-rs 节点：den 不管部署，所以这里仍由仓库构建。
   # 与 Phase 3 之前不同的是：配置不再在这里构建，而是从 den 的输出里取。
-  deployNode = import ../lib/deploy-node.nix { inherit inputs lib mylib; };
+  deployNode = import ../lib/deploy-node.nix { inherit inputs mylib; };
 
   deployableNodes = lib.filterAttrs (_: node: node.deployDriver == "deploy-rs") mylib.fleet.nodes;
 
