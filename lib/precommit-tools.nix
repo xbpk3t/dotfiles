@@ -33,6 +33,7 @@ with pkgs;
   prettier
   python3Packages.pre-commit-hooks
   ruff
+  rumdl
   shellcheck
   shfmt
   statix
