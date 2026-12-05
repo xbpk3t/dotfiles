@@ -33,6 +33,7 @@
   ansible.builtin.command:
     cmd: >-
       tar -C {{ hm_source | quote }} -czf {{ hm_tar | quote }}
+      --mode='u+rwX,go+rX'
       --exclude=.git --exclude=.worktrees --exclude=.claude --exclude=.direnv
       --exclude=.terraform --exclude=node_modules --exclude=result --exclude=result-* .
   delegate_to: localhost
@@ -65,13 +66,12 @@
     - "{{ hm_home }}/.nix-portable/emptyroot/homeless-shelter"
     - /homeless-shelter
 
-- name: Build home configuration locally
-  ansible.builtin.command:
-    cmd: >-
-      {{ hm_home }}/.local/bin/nix build --impure --no-link --print-out-paths
-      'path:{{ hm_remote_src }}#homeConfigurations.{{ inventory_hostname }}.activationPackage'
-  environment:
-    HOME: "{{ hm_home }}"
-    PATH: "{{ hm_home }}/.local/bin:{{ ansible_facts.env.PATH }}"
+- name: Build home configuration locally  # noqa: command-instead-of-shell
+  ansible.builtin.shell:
+    cmd: |
+      ulimit -n 65536
+      exec {{ hm_home }}/.local/bin/nix build --option sandbox true --impure --no-link --print-out-paths \
+        'path:{{ hm_remote_src }}#homeConfigurations.{{ inventory_hostname }}.activationPackage'
+  environment: "{{ hm_build_env | combine(hm_build_proxy_env if (hm_build_proxy | length > 0) else {}) }}"
   register: hm_build_result
   changed_when: true

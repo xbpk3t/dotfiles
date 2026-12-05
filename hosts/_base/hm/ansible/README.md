@@ -7,43 +7,53 @@ Target-only Ansible for vendor-managed `kind = "home"` PAs.
 Nix owns the desired home state (`homeConfigurations.<node>`, `home/hm`). This
 playbook owns the runtime transitions Nix cannot perform: `/nix` visibility,
 nix-portable wrappers, user manager/linger, `authorized_keys`, build/activate,
-and optional shell/link fallbacks. Platform-owned daemons (tailscaled, sshd,
-network) stay untouched.
+and optional shell/link fallbacks. tailscaled, sshd, and network are not
+managed by this playbook; tailscaled may be agent-installed rather than
+platform-provided.
 
 The PA builds its own HM generation with `nix-portable`; Ansible does not build
 on dev/agt and does not transfer a 778MB closure. It does not support a
 system-Nix-only PA.
 
-Network: the build runs through the PA's own mihomo TUN (`home/hm/mihomo.nix`).
-`github.com`/`githubusercontent.com` and `cache.nixos.org` match the Manual
-proxy rules; CN destinations (including mirrors) go direct via `GEOIP,CN`.
-No proxy env, `NO_PROXY`, or `--option substituters` is injected.
+Network: the build runs through the PA's own mihomo TUN (`home/hm/mihomo.nix`)
+when it exists. `github.com`/`githubusercontent.com` and `cache.nixos.org`
+match the Manual proxy rules; CN destinations (including mirrors) go direct
+via `GEOIP,CN`. PAs with direct GitHub/cache access need no proxy. For PAs
+with neither TUN nor direct access, set `hm_build_proxy`; otherwise no proxy
+env is injected.
 
 The first install is special: the generation that installs mihomo cannot use
-it yet. Run `task nix:hm:first-contact` with an operator key; it installs
-nix-portable + herdr-core through the agt proxy
-(`http://100.66.22.92:7890`). After that, plain `task nix:deploy:hm` works.
-The PA's sshd is key-only; first contact needs an already-authorized key or
-platform console. No closure-transfer fallback.
+it yet. Run `task nix:hm:first-contact NODES=<node>` with an operator key (or
+`--ask-pass` when the platform allows password auth); it installs nix-portable
++ herdr-core through the agt proxy (`http://100.66.22.92:7890`), falling back
+to direct egress if the proxy is unreachable. It also uploads the sops age key
+from `hm_age_key_src` (control node path; never in the repo) and, when
+`hm_ts_authkey_src` is set, installs/joins tailscale. After that, plain
+`task nix:deploy:hm` works. The PA's sshd may be key-only or password-enabled;
+first contact needs an authorized key, password, or platform console. No
+closure-transfer fallback.
 
 ## Usage
 
 From the repo root (Mac or agt; both have ansible + SSH to the PA):
 
 ```bash
-task nix:hm:first-contact -- --private-key ~/.ssh/id_ed25519  # fresh/reset PA
+task nix:hm:first-contact NODES=hm-aliyun -- --ask-pass          # password-enabled PA
+task nix:hm:first-contact NODES=hm-aliyun -- --private-key ~/.ssh/id_ed25519
 task nix:deploy:hm               # hm track: multi-select ansible-hm nodes
 task nix:hm:apply                # hm-only: all ansible-hm nodes
 task nix:hm:apply NODES=<node>
 ```
 
 `first-contact` is B-only: nix-portable/herdr download through the agt proxy.
-The PA sshd is `PasswordAuthentication no` / `PermitRootLogin
-prohibit-password`; use an authorized key or platform console, not password.
+`NODES` is required; the inventory is generated from `.#deployRoutes`, not the
+static `hm.ini`. Use an authorized key, `--ask-pass` when the platform allows
+it, or the platform console.
 
 The inventory is generated from flake `.#deployRoutes` (`host`/`sshUser` from
-`hosts/hm/<node>/meta.nix`). `inventory/hm.ini` is only a manual override
-(`INVENTORY=...`); the raw command still works:
+`hosts/hm/<node>/meta.nix`), for both `first-contact` and the main playbook.
+`inventory/hm.ini` is only a manual override (`INVENTORY=...`); the raw command
+still works:
 
 ```bash
 ansible-playbook -i hosts/_base/hm/ansible/inventory/hm.ini \

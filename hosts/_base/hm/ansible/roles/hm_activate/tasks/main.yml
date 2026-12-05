@@ -33,13 +33,19 @@
     state: absent
   when: hm_legacy_cleanup and hm_activate_nezha_config.stat.exists and not hm_activate_nezha_config.stat.islnk
 
-- name: Activate HM generation
-  ansible.builtin.command:
-    cmd: "{{ hm_build_result.stdout_lines | last }}/activate"
+- name: Activate HM generation  # noqa: command-instead-of-shell
+  ansible.builtin.shell:
+    cmd: |
+      ulimit -n 65536
+      exec {{ hm_build_result.stdout_lines | last }}/activate
     chdir: "{{ hm_home }}"
   environment:
     HOME: "{{ hm_home }}"
     USER: "{{ hm_user }}"
     XDG_RUNTIME_DIR: "{{ hm_runtime_dir }}"
     PATH: "{{ hm_home }}/.local/bin:{{ ansible_facts.env.PATH }}"
+    # The activation's installPackages step builds home-manager-path with
+    # nix-portable; use the same reliable runtime/sandbox as hm_build.
+    NP_RUNTIME: "bwrap"
+    NIX_CONFIG: "sandbox = true"
   changed_when: true

@@ -1,0 +1,41 @@
+---
+# Copy the fleet age key from the control node. The key stays local; it is
+# never stored in the repo. force: false keeps an existing key on the PA.
+- name: Check local age key source
+  ansible.builtin.stat:
+    path: "{{ hm_age_key_src }}"
+  delegate_to: localhost
+  become: false
+  register: hm_age_key_local
+  when: hm_age_key_src | length > 0
+
+- name: Require age key source
+  ansible.builtin.assert:
+    that:
+      - hm_age_key_local.stat.exists
+    fail_msg: "hm_age_key_src not found: {{ hm_age_key_src }}; set it to the control node's sops age key"
+  when: hm_age_key_src | length > 0
+
+- name: Ensure age key directory
+  ansible.builtin.file:
+    path: "{{ hm_home }}/.config/sops/age"
+    state: directory
+    owner: "{{ hm_user }}"
+    group: "{{ hm_user }}"
+    mode: "0700"
+  when: hm_age_key_src | length > 0
+
+- name: Install age key
+  ansible.builtin.copy:
+    src: "{{ hm_age_key_src }}"
+    dest: "{{ hm_home }}/.config/sops/age/keys.txt"
+    owner: "{{ hm_user }}"
+    group: "{{ hm_user }}"
+    mode: "0600"
+    force: false
+  when: hm_age_key_src | length > 0
+
+- name: Warn when age key is skipped
+  ansible.builtin.debug:
+    msg: "WARNING: hm_age_key_src is empty; sops/mihomo/nezha will fail until an age key is installed"
+  when: hm_age_key_src | length == 0

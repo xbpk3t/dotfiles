@@ -31,11 +31,17 @@
 
   # Platform user is a fleet fact (meta.nix ssh.user); do not duplicate it
   # in every host's home.nix. home/core/init.nix derives homeDirectory from it.
-  home.username = hostMeta.ssh.user;
+  home = {
+    username = hostMeta.ssh.user;
 
-  # first-contact writes ~/.local/bin wrappers; HM owns PATH so no shell rc
-  # append is needed.
-  home.sessionPath = [ "${config.home.homeDirectory}/.local/bin" ];
+    # first-contact writes ~/.local/bin wrappers; HM owns PATH so no shell rc
+    # append is needed.
+    sessionPath = [ "${config.home.homeDirectory}/.local/bin" ];
+
+    # Fresh vendor PAs often ship a platform .bashrc/.profile. Back them up
+    # instead of failing the first activation with "would be clobbered".
+    backupFileExtension = "backup";
+  };
 
   modules.devops = {
     herdr-core = {

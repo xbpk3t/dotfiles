@@ -5,6 +5,7 @@
 #   nu deploy.nu routes --track <nixos-darwin|sm|hm>   # node names for Taskfile/gum
 #   nu deploy.nu sm   [--node ...] [--nodes ...]       # deploy-rs + sm post-processing
 #   nu deploy.nu hm   [--nodes ...] [--interactive]    # Ansible HM build/activate
+#   nu deploy.nu hm --playbook hosts/_base/hm/ansible/first-contact.yml --nodes <node>
 #
 # Node facts come from flake .#deployRoutes (lib/fleet derives driver/kind).
 # Taskfiles are thin wrappers; keep all deploy shell logic here.
@@ -685,6 +686,7 @@ def "main hm" [
     --nodes: string = ''
     --inventory: string = ''
     --tags: string = ''
+    --playbook: string = ''
     --extra-args: string = ''
     --interactive
     --dry-run
@@ -735,7 +737,12 @@ def "main hm" [
         $inventory
     }
 
-    let playbook = ($repo_root | path join hosts/_base/hm/ansible/bootstrap.yml)
+    let playbook_rel = if ($playbook | is-empty) {
+        'hosts/_base/hm/ansible/bootstrap.yml'
+    } else {
+        $playbook
+    }
+    let playbook_path = ($repo_root | path join $playbook_rel)
     let limit_args = if ($selected | is-empty) { [] } else { ['--limit' ($selected | str join ',')] }
     let tag_args = if ($tags | is-empty) { [] } else { ['--tags' $tags] }
     let extra_args = (
@@ -748,7 +755,7 @@ def "main hm" [
     let args = [
         '-i'
         $inv
-        $playbook
+        $playbook_path
         ...$limit_args
         ...$tag_args
         ...$extra_args

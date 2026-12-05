@@ -1,0 +1,90 @@
+---
+# Tailscale is agent-installed on current PAs, not platform-provided. Install
+# it when missing (Debian/Ubuntu contract) and join when a local auth key is
+# supplied; a PA that is already joined is left untouched.
+- name: Check tailscale binary
+  ansible.builtin.stat:
+    path: /usr/bin/tailscale
+  register: hm_tailscale_bin
+
+- name: Install tailscale on Debian/Ubuntu
+  when:
+    - not hm_tailscale_bin.stat.exists
+    - ansible_facts.os_family == "Debian"
+  block:
+    - name: Add tailscale apt repository
+      ansible.builtin.deb822_repository:
+        name: tailscale
+        types: [deb]
+        uris: "https://pkgs.tailscale.com/stable/{{ ansible_distribution | lower }}"
+        suites: "{{ ansible_distribution_release }}"
+        components: [main]
+        signed_by: "https://pkgs.tailscale.com/stable/{{ ansible_distribution | lower }}/{{ ansible_distribution_release }}.gpg"
+        state: present
+
+    - name: Install tailscale package
+      ansible.builtin.package:
+        name: tailscale
+        state: present
+
+- name: Require tailscale on unsupported distro
+  ansible.builtin.assert:
+    that:
+      - hm_tailscale_bin.stat.exists or ansible_facts.os_family == "Debian"
+    fail_msg: "tailscale is missing and this distro is outside the hm contract (Debian/Ubuntu)"
+  when: not hm_tailscale_bin.stat.exists
+
+- name: Check tailscaled state
+  ansible.builtin.stat:
+    path: /var/lib/tailscale/tailscaled.state
+  register: hm_tailscale_state
+
+- name: Check local tailscale auth key
+  ansible.builtin.stat:
+    path: "{{ hm_ts_authkey_src }}"
+  delegate_to: localhost
+  become: false
+  register: hm_tailscale_authkey_local
+  when:
+    - hm_ts_authkey_src | length > 0
+    - not hm_tailscale_state.stat.exists
+
+- name: Require tailscale auth key when not joined
+  ansible.builtin.assert:
+    that:
+      - hm_tailscale_authkey_local.stat.exists
+    fail_msg: "tailscale is not joined and hm_ts_authkey_src not found: {{ hm_ts_authkey_src }}"
+  when:
+    - hm_ts_authkey_src | length > 0
+    - not hm_tailscale_state.stat.exists
+
+- name: Install tailscale auth key file
+  ansible.builtin.copy:
+    src: "{{ hm_ts_authkey_src }}"
+    dest: /root/.ts-authkey
+    mode: "0600"
+    force: true
+  when:
+    - hm_ts_authkey_src | length > 0
+    - not hm_tailscale_state.stat.exists
+
+- name: Join tailnet  # noqa: command-instead-of-module
+  ansible.builtin.command:
+    cmd: tailscale up --authkey=file:/root/.ts-authkey
+  changed_when: true
+  when:
+    - hm_ts_authkey_src | length > 0
+    - not hm_tailscale_state.stat.exists
+
+- name: Remove tailscale auth key file
+  ansible.builtin.file:
+    path: /root/.ts-authkey
+    state: absent
+  when: hm_ts_authkey_src | length > 0
+
+- name: Warn when tailscale is not joined
+  ansible.builtin.debug:
+    msg: "WARNING: tailscale is not joined and hm_ts_authkey_src is empty; join manually before relying on MagicDNS"
+  when:
+    - not hm_tailscale_state.stat.exists
+    - hm_ts_authkey_src | length == 0

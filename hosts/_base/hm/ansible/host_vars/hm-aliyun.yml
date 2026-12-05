@@ -1,0 +1,23 @@
+# hm-aliyun per-node overrides (Aliyun PA microVM).
+#
+# The platform user is root, matching the group_vars defaults.
+
+# libpam-systemd is already installed; the find-based check is enough.
+hm_install_pam: true
+
+# Direct GitHub downloads are flaky on this microVM; the first build runs
+# before mihomo exists, so use the agt proxy. Remove if direct stabilizes.
+hm_build_proxy: "http://100.66.22.92:7890"
+
+# Fresh node: no legacy bootstrap configs.
+hm_legacy_cleanup: false
+
+# Keep the platform root shell as bash for the first validation; HM still
+# provides zsh. Avoids a broken login shell if /nix is reset.
+hm_system_extras_set_shell: false
+
+# Managed authorized_keys marker block. The platform key is absent; the
+# operator keys are enough. Keys outside the block are not removed.
+hm_authorized_keys:
+  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFbnHbU+syywmhd+ywtJwsc8+IKuuph5Ol+TmxC8pZHH luck@macos-ws"
+  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIzVmb4UevRyQgVJ649u1fc7yghYic3gdK7BF4dryEmn nixos-vps-agt-deploy"

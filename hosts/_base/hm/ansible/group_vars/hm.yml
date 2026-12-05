@@ -4,7 +4,9 @@
 # inventory) so inventories generated from flake `deployRoutes` behave the same.
 ansible_python_interpreter: /usr/bin/python3
 # Platform reset / new host key: accept the new key without prompting.
-ansible_ssh_common_args: -o StrictHostKeyChecking=accept-new
+# Keepalive prevents long local builds from being mistaken for a dead session
+# when the platform pauses the PA or the SSH channel goes idle.
+ansible_ssh_common_args: -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -o ServerAliveCountMax=20
 
 # The source is the dotfiles tree; the playbook is under hosts/_base/hm/ansible,
 # so ../../../.. is the repo root. `hm_source` can be overridden from the CLI
@@ -47,6 +49,40 @@ hm_first_contact_env:
   XDG_DATA_HOME: "{{ hm_home }}/.local/share"
   XDG_CACHE_HOME: "{{ hm_home }}/.cache"
 
+# Direct fallback when the agt proxy is unreachable (e.g. a fresh PA before
+# tailscale is joined but with direct GitHub access).
+hm_first_contact_env_direct:
+  HOME: "{{ hm_home }}"
+  XDG_STATE_HOME: "{{ hm_home }}/.local/state"
+  XDG_DATA_HOME: "{{ hm_home }}/.local/share"
+  XDG_CACHE_HOME: "{{ hm_home }}/.cache"
+
+# Local-only bootstrap inputs (never in repo). The age key defaults to the
+# control node's sops key; override for macOS (`~/Library/Application Support/...`)
+# or another path. `hm_ts_authkey_src` is optional: if the PA is already
+# joined, the role skips `tailscale up`.
+hm_age_key_src: "{{ lookup('env', 'HOME') }}/.config/sops/age/keys.txt"
+hm_ts_authkey_src: ""
+
 # Build egress comes from the PA's own mihomo TUN: no proxy env, no mirror
 # override. The one-time bootstrap before mihomo existed used the agt proxy
 # manually; see README.md.
+# Optional fallback for PAs with neither mihomo TUN nor direct GitHub/cache
+# access: set hm_build_proxy to an HTTP proxy; empty keeps the current behavior.
+hm_build_proxy: ""
+hm_build_no_proxy: "localhost,127.0.0.1,::1"
+hm_build_env:
+  HOME: "{{ hm_home }}"
+  PATH: "{{ hm_home }}/.local/bin:{{ ansible_facts.env.PATH }}"
+  # nix-portable auto-selects a runtime; proot/chroot can fail with
+  # /homeless-shelter or "unable to start build process". bwrap is the
+  # reliable sandbox runtime on the current PAs.
+  NP_RUNTIME: "bwrap"
+  # The platform exports GOPROXY=goproxy.cn; large Go-module downloads reset
+  # through the agt proxy. Use the upstream proxy (also reachable via agt).
+  GOPROXY: "https://proxy.golang.org,direct"
+hm_build_proxy_env:
+  http_proxy: "{{ hm_build_proxy }}"
+  https_proxy: "{{ hm_build_proxy }}"
+  all_proxy: "{{ hm_build_proxy }}"
+  no_proxy: "{{ hm_build_no_proxy }}"

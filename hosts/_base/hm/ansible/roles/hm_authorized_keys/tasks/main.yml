@@ -2,6 +2,14 @@
 # authorized_key's exclusive is not loop-aware, so one marker block is the
 # revocable representation. Keys outside this block (first-contact) are not
 # removed by this role.
+- name: Ensure .ssh directory
+  ansible.builtin.file:
+    path: "{{ hm_home }}/.ssh"
+    state: directory
+    owner: "{{ hm_user }}"
+    group: "{{ hm_user }}"
+    mode: "0700"
+
 - name: Manage authorized keys block
   ansible.builtin.blockinfile:
     path: "{{ hm_home }}/.ssh/authorized_keys"
