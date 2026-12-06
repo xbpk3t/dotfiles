@@ -27,7 +27,7 @@
 #     gvariant.merge 对同类型数组做 concatenate，
 #     所以这里 append 不会覆盖 gnome.nix 里已有的 6 个扩展。
 let
-  cfg = config.modules.desktop.vicinae or { enable = false; };
+  cfg = config.modules.desktop.vicinae;
 
   # 扩展 UUID，与 pkgs.gnomeExtensions.vicinae.extensionUuid 一致。
   # 不直接引用包属性：那个包是 Linux-only，Darwin 求值会失败。
