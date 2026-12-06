@@ -20,6 +20,10 @@
   programs.nix-your-shell.enable = true;
 
   modules = {
+    # 漂移检测：扫 ~/.local/bin 等目录，只打一行摘要 + 写 JSON。
+    # 白名单用 knownBins，已知暂不处理的用 ignoreGlobs。
+    audit.stray-bins.enable = true;
+
     infra = {
       basePackages.enable = true;
       # 旧 nixos-ws 显式关闭 adb/fastboot 工具集；需要时在节点覆盖。

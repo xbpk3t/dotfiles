@@ -11,6 +11,9 @@
   programs.nix-your-shell.enable = true;
 
   modules = {
+    # 漂移检测：扫 ~/.local/bin 等目录，只打一行摘要 + 写 JSON。
+    audit.stray-bins.enable = true;
+
     infra = {
       basePackages.enable = true;
       android.enable = true;
