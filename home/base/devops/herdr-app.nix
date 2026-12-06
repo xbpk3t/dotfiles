@@ -48,14 +48,15 @@ let
   # repo 里的 raw 配置目录。用运行时绝对路径，不用 mylib.relativeToRoot：
   # 后者返回 path 类型，flake 求值时会被拷进 store，mkOutOfStoreSymlink 就失效了。
   #
-  # 注意：这里固定指向**主 checkout**（~/Desktop/dotfiles），不是 .worktrees/ 下的
-  # 工作树 —— 部署出去的配置必须指向长期存在的目录。
+  # 默认指向**主 checkout**（~/Desktop/dotfiles），不是 .worktrees/ 下的工作树 ——
+  # 部署出去的配置必须指向长期存在的目录。在 worktree 里工作时想链 worktree 的
+  # files/，用 modules.devops.herdr-app.repoRoot 覆盖。
   #
   # 为什么放仓库根的 files/ 而不是 home/base/devops/herdr-app/：
   # home/base/devops/default.nix 用 mylib.scanPaths，会把任何子目录都当 nix 模块
   # 导入 —— 里面没有 default.nix 就会报 path does not exist。files/ 不被任何
   # scanPaths 覆盖，适合放这种纯数据目录。
-  rawDir = "${config.home.homeDirectory}/Desktop/dotfiles/files/herdr-app";
+  rawDir = "${cfg.repoRoot}/files/herdr-app";
 
   # 顶层「人的文件」：都存在才链。settings.json 刻意不在列表里，见文件头 NOTE。
   # programs.json / AGENTS.local.md 可选，没有就跳过（AGENTS.md 由 app 每次启动
@@ -90,6 +91,19 @@ in
 {
   options.modules.devops.herdr-app = {
     enable = lib.mkEnableOption "Herdr desktop app (config files symlinked back into the repo when present)";
+
+    repoRoot = lib.mkOption {
+      type = lib.types.str;
+      default = "${config.home.homeDirectory}/Desktop/dotfiles";
+      description = ''
+        Absolute path of the dotfiles checkout that holds `files/herdr-app/`.
+        Defaults to the main checkout; override with a worktree path when you
+        want to version config from `.worktrees/<name>/files/herdr-app`.
+
+        Must be an absolute runtime path — a nix path value would be copied
+        into the store and mkOutOfStoreSymlink would point at a read-only copy.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
