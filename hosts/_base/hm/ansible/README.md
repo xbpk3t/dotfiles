@@ -38,8 +38,8 @@ closure-transfer fallback.
 From the repo root (Mac or agt; both have ansible + SSH to the PA):
 
 ```bash
-task nix:hm:first-contact NODES=hm-aliyun -- --ask-pass          # password-enabled PA
-task nix:hm:first-contact NODES=hm-aliyun -- --private-key ~/.ssh/id_ed25519
+task nix:hm:first-contact NODES=hm-lightvela -- --ask-pass          # password-enabled PA
+task nix:hm:first-contact NODES=hm-lightvela -- --private-key ~/.ssh/id_ed25519
 task nix:deploy:hm               # hm track: multi-select ansible-hm nodes
 task nix:hm:apply                # hm-only: all ansible-hm nodes
 task nix:hm:apply NODES=<node>

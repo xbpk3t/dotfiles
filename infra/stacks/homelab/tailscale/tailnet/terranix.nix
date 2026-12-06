@@ -334,7 +334,10 @@ let
       "tag:svc"
     ];
     hm-lightvela = [ "tag:hm" ];
-    hm-aliyun = [ "tag:hm" ];
+    # DELETED(2026-12): 删掉 hm-aliyun（tailnet 设备名 aliyun-local）的 tag 管理。
+    # why:     Aliyun PA 实例已被厂商回收，设备已不在 tailnet。
+    # 替代品: 无。
+    # 恢复:   git revert 本 commit，并重新跑 task tf:terranix 生成 JSON。
     macos-ws-mba = [ ];
     nixos-vps-agt = [ ];
     nixos-wsl-gs = [ ];

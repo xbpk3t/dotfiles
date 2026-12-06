@@ -46,17 +46,10 @@ let
       };
     };
 
-    # hm-aliyun：厂商托管的 Aliyun PA 工作台（kind = "home"，KVM microVM）。
-    hm-aliyun = {
-      deviceType = "cloud-server";
-      deviceIcon = "os.debian";
-      hardware.info = "Aliyun PA microVM (KVM/dragonball)";
-      interfaces = {
-        eth0 = {
-          network = "wan";
-        };
-      };
-    };
+    # DELETED(2026-12): 删掉 hm-aliyun 的拓扑定义（含下面的 internet 连接）。
+    # why:     Aliyun PA 实例已被厂商回收，机器不存在了，tailnet 里也没有这台设备。
+    # 替代品: 无（hm-lightvela 仍是唯一的 hm 节点）。
+    # 恢复:   git revert 本 commit；完整原因见 hosts/hm/README.md 的 DELETED 块。
 
     # —— 家庭设备（host 名作节点名；注释里写明角色说明）——
     # macos-ws-mba：macOS 工作站（MacBook M4 Pro）
@@ -108,7 +101,6 @@ let
         (mkConnection "sm-vps-hk" "eth0")
         (mkConnection "sm-vps-tc" "eth0")
         (mkConnection "hm-lightvela" "host0")
-        (mkConnection "hm-aliyun" "eth0")
       ];
     };
 

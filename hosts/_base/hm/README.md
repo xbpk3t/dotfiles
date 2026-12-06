@@ -80,7 +80,7 @@ through the agt proxy, with a direct-egress fallback; the operator supplies an
 authorized key/console credential). It also uploads the age key and joins
 tailscale when local key paths are supplied. Platform-reset recovery is the
 normal Ansible playbook with `--tags restore` **only when the platform home
-survives**. If the platform resets the whole disk (e.g. aliyun), re-run
+survives**. If the platform resets the whole disk, re-run
 first-contact, reinstall/re-join tailscale, and re-upload the age key. If
 SSH/Python is broken, use the platform console, then first-contact + the main
 playbook.
