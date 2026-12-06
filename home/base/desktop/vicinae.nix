@@ -72,6 +72,31 @@ in
         # 会往 ~/.mozilla 写一份用不到的 native-messaging-host。
         enableFirefoxIntegration = false;
 
+        # ── 扩展 ────────────────────────────────────────────────
+        # 默认为空：**刷完系统后在 vicinae GUI 里装**（官方扩展商店，
+        # https://www.vicinae.com/extensions），不要在 Nix 里声明。
+        #
+        # 为什么默认不用声明式：`programs.vicinae.extensions` 走 buildNpmPackage，
+        # 每个扩展都要跑一次 npm install（要 npmDepsHash 或 importNpmLock），
+        # 而且上游一发新版就得重算 hash。4G 机器上每次 rebuild 都付这笔钱不划算。
+        #
+        # 什么时候值得改成声明式：
+        #   1. 同一套扩展要在多台机器上完全一致（不靠 GUI 手装）
+        #   2. 扩展版本需要跟 flake.lock 一起锁
+        #
+        # 写法（需要真实 hash，不要编）：
+        #   extensions = [
+        #     (config.lib.vicinae.mkRayCastExtension {
+        #       name = "gif-search";
+        #       rev = "<commit>";
+        #       sha256 = "sha256-...";
+        #       npmDepsHash = "sha256-...";
+        #     })
+        #   ];
+        #
+        # 本地开发的扩展用 mkExtension + src = ./path（不需要 rev/sha256）。
+        extensions = [ ];
+
         settings = {
           # ── 外观交给 stylix ─────────────────────────────────
           # stylix 的 vicinae target（modules/vicinae/hm.nix）会接管：
