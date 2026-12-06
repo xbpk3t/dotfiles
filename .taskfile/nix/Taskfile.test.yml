@@ -5,15 +5,15 @@ version: '3'
 
 tasks:
 
-  # nix-instantiate --parse nix/home/bash.nix > /dev/null && echo "Bash.nix syntax is valid
+  # `task nix:test` 以前直接跑 `nix flake check`（4G 机器会 OOM）。现在它是
+  # 「只 eval 当前 host」的日常入口；全量 flake check 改叫 full，带内存门禁。
   default:
-    desc: 判断nix语法是否正确
-    summary: "task -g syntax-verify"
-    cmd: nix flake check --accept-flake-config
+    desc: "验证当前 host 的 Nix 配置（仅评估，不下载无关依赖）"
+    summary: |
+      task nix:test
+      EVAL_HOST=nixos-ws-lnxx20a task nix:test
 
-  quick:
-    desc: "快速验证当前 host 的 Nix 配置（仅评估，不下载无关依赖）"
-    summary: "task -g quick"
+      全量 flake check 在 nix:test:full，它只给 CI / ≥16G 内存的机器用。
     vars:
       # EVAL_CONFIG_TYPE / EVAL_HOST 用于在 Mac 上验证远端 host。
       CONFIG_TYPE:
@@ -22,6 +22,20 @@ tasks:
         sh: 'echo "${EVAL_HOST:-$( [ "{{OS}}" = darwin ] && echo macos-ws-mba || hostname -s )}"'
     cmds:
       - nix eval --impure ".#{{.CONFIG_TYPE}}.{{.HOST}}.config.system.build.toplevel.drvPath"
+
+  full:
+    desc: "全量 flake check —— 只给 CI / ≥16G 机器用，本机 4G 会 OOM"
+    summary: |
+      task nix:test:full
+
+      ⚠ 这就是 AGENTS.md 里禁止在 4G 机器上跑的那条命令：它会唤醒 daemon
+      下载全量依赖。CI 已在跑同一条（.github/workflows/flake-check.yml），
+      日常请用 task nix:test。
+    preconditions:
+      # MemTotal 单位 kB；16G = 16777216 kB。
+      - sh: 'test "$(grep MemTotal /proc/meminfo | tr -dc "0-9")" -ge 16777216'
+        msg: "本机内存 < 16G：nix flake check 会下载全量依赖并 OOM。用 CI，或改用 task nix:test。"
+    cmd: nix flake check --accept-flake-config
 
   hm:
     desc: "快速验证 hm-only host 的 Home Manager 配置（仅评估，不 build）"

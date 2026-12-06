@@ -63,7 +63,7 @@ tasks:
     summary: |
       task nix:meta:check
 
-      已有的等价物：nix-unit 的 host-metadata-test（随 task nix:test:quick 之外的
+      已有的等价物：nix-unit 的 host-metadata-test（随 task nix:test 之外的
       checks 跑）。这里只做「人肉快速看一眼」的版本，不替代 nix-unit。
     cmds:
       - |

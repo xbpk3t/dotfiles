@@ -22,7 +22,7 @@ task nix:rollback          # 回滚当前机器到上一代配置
 # Flake 维护
 task nix:flake:update      # 更新所有 flake inputs (nix flake update)
 task nix:flake:rm          # 移除 flake 包后的清理流程（lock → check → metadata）
-task nix:test:quick        # 快速验证当前 host 配置 (targeted nix eval)
+task nix:test              # 验证当前 host 配置 (targeted nix eval)
 task nix:test:nu-lint      # 用 nu-lint 检查仓库内所有 Nushell 脚本
 
 # SOPS 密钥
@@ -117,13 +117,13 @@ lib/fleet/             # 扫描 hosts/**/meta.nix，派生节点名与跨机拓�
 
 ### 部署前检查
 
-1. `task nix:test:quick` — 唯一允许的验证方式，确保当前 host 配置评估通过。严禁执行 `nix flake check`
+1. `task nix:test` — 唯一允许的验证方式，确保当前 host 配置评估通过。严禁执行 `nix flake check`
 2. 确认 `flake.lock` 已提交（避免部署未锁定的版本）
 3. 按轨道部署：`task nix:deploy`（nixos/darwin）、`task nix:deploy:sm`（sm-vps）、`task nix:deploy:hm`（hm-only PA）
 
 ### 测试策略
 
-- `task nix:test:quick` 验证当前 host 的 module evaluation（仅评估，不触发构建/下载）—— 日常唯一允许的验证方式
+- `task nix:test` 验证当前 host 的 module evaluation（仅评估，不触发构建/下载）—— 日常唯一允许的验证方式
 - `nix flake check`（不加 `--no-build`）仅用于 CI 或提交前的全量 fleet 验证，日常严禁执行
 - nix-unit 单测与被测源码同目录（`lib/**/*-test.nix`）；`tests/` 只放跨层契约测试
 
@@ -137,7 +137,7 @@ lib/fleet/             # 扫描 hosts/**/meta.nix，派生节点名与跨机拓�
 2. **保守改动**：Nix 改动影响面广（可能影响多台机器），修改模块时考虑跨平台兼容性
 3. **不自动部署**：绝对不要在未经用户明确确认的情况下执行 `task nix:deploy*` 或任何部署命令
 4. **不修改 docs/ 内容**：`docs/` 中的文档由 docs monorepo 管理，dotfiles 侧只读
-5. **修改配置后运行检查**：改完 `.nix` 文件后只允许执行 `task nix:test:quick` 验证当前 host 配置（仅评估，不触发构建/下载）。严禁执行 `nix flake check` 或 `task nix:test:check` —— 这会唤醒 nix-daemon 并下载全量依赖，严重影响日常开发
+5. **修改配置后运行检查**：改完 `.nix` 文件后只允许执行 `task nix:test` 验证当前 host 配置（仅评估，不触发构建/下载）。严禁执行 `nix flake check` 或 `task nix:test:full`（后者只在 CI / ≥16G 机器上跑）—— 这会唤醒 nix-daemon 并下载全量依赖，严重影响日常开发
 6. **不自动 commit/push**：等待用户确认后再提交
 7. **Linear 驱动开发**：开始任务前先检查是否有对应 Linear issue；较大任务先创建 issue 再开工。
 8. **issue 状态管理**：开始 → In Progress，阻塞 → comment 说明，完成 → Done + 总结。

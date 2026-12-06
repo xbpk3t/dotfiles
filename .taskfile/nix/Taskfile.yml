@@ -14,6 +14,7 @@ includes:
   rollback: ./Taskfile.rollback.yml
   sk: ./Taskfile.sops.yml
   test: ./Taskfile.test.yml
+  vm: ./Taskfile.vm.yml
 
 tasks:
   nvf:
