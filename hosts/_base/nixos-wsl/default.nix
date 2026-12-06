@@ -12,7 +12,7 @@ let
   cfg = config.modules.wsl;
 in
 {
-  # WSL host 的公共系统基线。只取 kernel 目录里与物理机无关的部分：
+  # WSL host 的公共系统基线。只取 os 目录里与物理机无关的部分：
   # - user-group：创建 luck + sops 密码
   # - i18n：locale/timezone
   # - journald：日志策略

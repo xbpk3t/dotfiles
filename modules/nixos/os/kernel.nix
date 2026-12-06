@@ -30,7 +30,7 @@ in
       ];
       default = "default";
       description = ''
-        Desktop kernel variant. `default` leaves nixpkgs' kernel untouched.
+        Kernel variant. `default` leaves nixpkgs' kernel untouched.
         xanmod and zen come from nixpkgs; cachyos comes from the `chaotic`
         input (nyx) and requires that input to be present.
 
