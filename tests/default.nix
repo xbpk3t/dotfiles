@@ -18,4 +18,7 @@ in
   # 注：原 mock 版（scan-paths-test.nix）已删除——real 版对真实目录断言，
   #     并且直接调用 mylib.scanPaths，是更强的契约。
   scan-paths = mkEvalCheck "real-scan-paths-test" ./real-scan-paths-test.nix;
+
+  # 端口注册表一致性（CHANGES-TODO T25）：id/http 唯一、字段齐全、派生段不越界。
+  ports = mkEvalCheck "ports-test" ./ports-test.nix;
 }

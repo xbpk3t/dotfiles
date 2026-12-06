@@ -189,6 +189,8 @@ rec {
         inputs.nix-unit.modules.flake.default
         # globals：类型化 option 挂在 den.schema.conf 上（所有 entity 继承）。
         ./modules/den/globals.nix
+        # ports：端口注册表的 typed option（值来自 lib/ports.nix）。
+        ./modules/den/ports.nix
         # meta.nix 的类型化 schema + den strict 实体校验。
         ./modules/den/schema.nix
         ./outputs
