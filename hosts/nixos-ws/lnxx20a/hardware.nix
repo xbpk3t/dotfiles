@@ -1,5 +1,5 @@
 # 占位 hardware：真机到货后按实际安装结果重写。
-# facter 只负责机器事实；fileSystems/swap 属于安装结果，仍需手写。
+# facter 只负责机器事实；fileSystems 由 disko 拥有（hosts/_base/nixos-desktop/disko.nix）。
 { lib, pkgs, ... }:
 {
   # TODO(lnxx20a): 到货后：
@@ -25,20 +25,9 @@
     ];
   };
 
-  fileSystems."/" = {
-    device = "/dev/disk/by-label/NIXOS_ROOT";
-    fsType = "ext4";
-  };
-
-  fileSystems."/boot" = {
-    device = "/dev/disk/by-label/ESP";
-    fsType = "vfat";
-    options = [
-      "fmask=0077"
-      "dmask=0077"
-    ];
-  };
-
+  # fileSystems 归 disko 所有（hosts/_base/nixos-desktop/disko.nix）。
+  # 这里不能再声明 fileSystems."/" 或 "/boot"：disko 会自己生成，两份定义会在
+  # fsType/device 上直接冲突（by-label vs by-partlabel）。
   swapDevices = [ ];
 
   nixpkgs.hostPlatform = "x86_64-linux";

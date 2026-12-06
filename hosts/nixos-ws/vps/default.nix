@@ -30,6 +30,11 @@
     infra.nezha.agent.enable = lib.mkForce false;
   };
 
+  # 这台机器同时 import 两个 base：磁盘布局只能取一份。VPS 形态沿用
+  # nixos-vps 的 ext4 + swap 布局，关掉桌面 base 的 btrfs 四子卷；
+  # 两套都开会在 fileSystems."/".fsType 上直接冲突（ext4 vs btrfs）。
+  modules.disk.desktopLayout.enable = lib.mkForce false;
+
   # GNOME 会启用 NetworkManager，而 VPS base 用 scripted DHCP；两者互斥，
   # 交给 NM 管单网卡 DHCP。
   networking.useDHCP = lib.mkForce false;

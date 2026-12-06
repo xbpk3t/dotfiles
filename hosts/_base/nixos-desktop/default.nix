@@ -25,6 +25,10 @@
     ../../../modules/nixos/desktop
     ../../../modules/nixos/infra
     (mylib.relativeToRoot "secrets/default.nix")
+    # disko 必须无条件 import：imports 在 module 求值前展开，条件依赖 config
+    # 会触发 infinite recursion。布局本身在 disko.nix 里用 mkIf 控制生效与否。
+    inputs.disko.nixosModules.disko
+    ./disko.nix
   ];
 
   networking = {

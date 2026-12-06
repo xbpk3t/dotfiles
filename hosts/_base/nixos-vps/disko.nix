@@ -1,4 +1,4 @@
-_:
+{ config, lib, ... }:
 let
   # 这个 disko.nix 是否必须？在什么情况下必须？何时非必须？对于VPS来说，是否可以移除？
   # disko.nix 不是 NixOS 必需文件；它是可选的“声明式分区/格式化方案”（依赖 disko 模块）。
@@ -29,82 +29,102 @@ let
   ];
 in
 {
-  disko.devices = {
-    disk.vda = {
-      # 定义整块虚拟磁盘的分区方案
-      type = "disk";
-      device = mkDiskDevice defaultDisk;
-      content = {
-        type = "gpt";
-        partitions = {
-          bios = {
-            # 兼容 BIOS 的引导分区（1M，EF02）
-            size = "1M";
-            type = "EF02";
-          };
+  options.modules.disk.vpsLayout.enable = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = ''
+      Whether this host uses the VPS disk layout (ext4 root + swap on a single
+      virtio disk, see this file).
 
-          esp = {
-            # UEFI 系统分区，挂载到 /boot/efi
-            size = "512M";
-            type = "EF00";
-            label = espLabel;
-            content = {
-              type = "filesystem";
-              format = "vfat";
-              mountpoint = "/boot/efi";
-              mountOptions = [
-                "fmask=0077"
-                "dmask=0077"
-              ];
+      Defaults to true to preserve the historical behaviour of every nixos-vps
+      node. Desktop-family bases ship their own layout, so a host that imports
+      both bases (hosts/nixos-ws/vps) must keep exactly one of them enabled:
+      both define `fileSystems."/"`, and leaving both on fails evaluation on
+      conflicting fsType values.
+    '';
+  };
+
+  # mkIf 直接修饰属性值，避免把整个文件重排一层缩进（diff 可读性优先）。
+  config = {
+    disko.devices = lib.mkIf config.modules.disk.vpsLayout.enable {
+      disk.vda = {
+        # 定义整块虚拟磁盘的分区方案
+        type = "disk";
+        device = mkDiskDevice defaultDisk;
+        content = {
+          type = "gpt";
+          partitions = {
+            bios = {
+              # 兼容 BIOS 的引导分区（1M，EF02）
+              size = "1M";
+              type = "EF02";
             };
-          };
 
-          swap = {
-            # 交换分区，便于小内存 VPS 使用
-            size = "2G";
-            type = "8200";
-            label = swapLabel;
-            content = {
-              type = "swap";
+            esp = {
+              # UEFI 系统分区，挂载到 /boot/efi
+              size = "512M";
+              type = "EF00";
+              label = espLabel;
+              content = {
+                type = "filesystem";
+                format = "vfat";
+                mountpoint = "/boot/efi";
+                mountOptions = [
+                  "fmask=0077"
+                  "dmask=0077"
+                ];
+              };
             };
-          };
 
-          root = {
-            # 根分区占用剩余空间，ext4 文件系统
-            size = "100%";
-            type = "8300";
-            label = rootLabel;
-            content = {
-              type = "filesystem";
-              format = "ext4";
-              mountpoint = "/";
-              inherit mountOptions;
+            swap = {
+              # 交换分区，便于小内存 VPS 使用
+              size = "2G";
+              type = "8200";
+              label = swapLabel;
+              content = {
+                type = "swap";
+              };
+            };
+
+            root = {
+              # 根分区占用剩余空间，ext4 文件系统
+              size = "100%";
+              type = "8300";
+              label = rootLabel;
+              content = {
+                type = "filesystem";
+                format = "ext4";
+                mountpoint = "/";
+                inherit mountOptions;
+              };
             };
           };
         };
       };
     };
-  };
 
-  fileSystems."/" = {
-    # 通过分区标签挂载根分区
-    device = "/dev/disk/by-partlabel/${rootLabel}";
-    fsType = "ext4";
-    options = mountOptions;
-  };
+    fileSystems = lib.mkIf config.modules.disk.vpsLayout.enable {
+      # 通过分区标签挂载根分区
+      "/" = {
+        device = "/dev/disk/by-partlabel/${rootLabel}";
+        fsType = "ext4";
+        options = mountOptions;
+      };
 
-  fileSystems."/boot/efi" = {
-    # UEFI 系统分区挂载点
-    device = "/dev/disk/by-partlabel/${espLabel}";
-    fsType = "vfat";
-    options = [
-      "fmask=0077"
-      "dmask=0077"
+      # UEFI 系统分区挂载点
+      "/boot/efi" = {
+        device = "/dev/disk/by-partlabel/${espLabel}";
+        fsType = "vfat";
+        options = [
+          "fmask=0077"
+          "dmask=0077"
+        ];
+      };
+    };
+
+    swapDevices = lib.mkIf config.modules.disk.vpsLayout.enable [
+      # 指定 swap 分区供系统启用
+      { device = "/dev/disk/by-partlabel/${swapLabel}"; }
     ];
   };
-
-  swapDevices = [
-    # 指定 swap 分区供系统启用
-    { device = "/dev/disk/by-partlabel/${swapLabel}"; }
-  ];
 }
