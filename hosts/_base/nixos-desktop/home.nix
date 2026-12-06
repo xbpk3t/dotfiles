@@ -66,6 +66,9 @@
       herdr-app.enable = true;
       ssh.enable = true;
       hunk.enable = false;
+      # 评审 agent diff 的另一个入口：tuicr（见 home/base/devops/tuicr.nix）。
+      # 和 hunk 并存：hunk 在 agent 会话里随改随看，tuicr 提交前一次性评审。
+      tuicr.enable = true;
       fetch = {
         enable = true;
         driver = "macchina";

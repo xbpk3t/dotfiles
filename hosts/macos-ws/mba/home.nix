@@ -60,6 +60,8 @@
       };
       # PR TUI（nixpkgs）+ review-first diff（herdr-reviewr plugin）；herdr keys: ctrl+alt+p / d
       hunk.enable = false;
+      # 评审 agent diff 的另一个入口：tuicr（见 home/base/devops/tuicr.nix）。
+      tuicr.enable = true;
       fetch = {
         enable = true;
         driver = "macchina";
