@@ -1,0 +1,82 @@
+---
+# 机器清单 / 元数据查询（跨平台）
+#
+# 目的（CHANGES-TODO T24）：活文档 = 命令实时生成 > 入库 md。
+# AGENTS.md 只写「跑哪个命令」，不贴会过期的表。
+
+version: '3'
+
+tasks:
+
+  list:
+    desc: "列出所有节点（从 hosts/**/meta.nix 派生，不是手写清单）"
+    summary: |
+      task nix:meta:list
+
+      数据源：lib/fleet（唯一的 hosts/ 遍历点），所以结果永远和 meta.nix 一致。
+    cmds:
+      - |
+        nix-instantiate --eval --strict --json -E '
+        let
+          pkgs = import <nixpkgs> { };
+          lib = pkgs.lib;
+          fleet = import ./lib/fleet { inherit lib; };
+        in builtins.attrNames fleet.nodes
+        ' | jq -r '.[]'
+
+  show:
+    desc: "看某个节点的完整元数据"
+    summary: "task nix:meta:show NODE=nixos-ws-lnxx20a"
+    vars:
+      NODE: '{{.NODE | default ""}}'
+    preconditions:
+      - sh: 'test -n "{{.NODE}}"'
+        msg: "NODE is required (e.g. task nix:meta:show NODE=nixos-ws-lnxx20a)"
+    cmds:
+      - |
+        nix-instantiate --eval --strict --json -E '
+        let
+          pkgs = import <nixpkgs> { };
+          lib = pkgs.lib;
+          fleet = import ./lib/fleet { inherit lib; };
+        in fleet.nodes.{{.NODE}}
+        ' | jq .
+
+  json:
+    desc: "全部节点元数据导出为 JSON（给 agent / dashboard 消费）"
+    summary: |
+      task nix:meta:json > /tmp/fleet.json
+
+      这是「collect 单元」：机器事实从 meta.nix 派生，不落库、不手抄。
+    cmds:
+      - |
+        nix-instantiate --eval --strict --json -E '
+        let
+          pkgs = import <nixpkgs> { };
+          lib = pkgs.lib;
+          fleet = import ./lib/fleet { inherit lib; };
+        in fleet.nodes
+        ' | jq -S .
+
+  check:
+    desc: "检查 meta.nix 必填字段是否齐全（hardware 四项 + 目录契约）"
+    summary: |
+      task nix:meta:check
+
+      已有的等价物：nix-unit 的 host-metadata-test（随 task nix:test:quick 之外的
+      checks 跑）。这里只做「人肉快速看一眼」的版本，不替代 nix-unit。
+    cmds:
+      - |
+        nix-instantiate --eval --strict --json -E '
+        let
+          pkgs = import <nixpkgs> { };
+          lib = pkgs.lib;
+          fleet = import ./lib/fleet { inherit lib; };
+          required = [ "cpuCores" "memGiB" "diskGiB" "system" ];
+          check = name: node:
+            let missing = builtins.filter (k: !(node ? ${k})) required;
+            in if missing == [] then null else { inherit name; inherit missing; };
+          results = builtins.filter (x: x != null)
+            (lib.mapAttrsToList check fleet.nodes);
+        in { ok = results == []; problems = results; }
+        ' | jq .
