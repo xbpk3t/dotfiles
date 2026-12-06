@@ -87,6 +87,11 @@ in
       # user-themes 由 stylix 的 gnome target 安装；显式列出更安全，
       # stylix 关掉时主题仍然可用。
       gnomeExtensions.user-themes
+      # 顶栏显示 CPU/内存/温度/网络，替代 bottom 的用途（luck 不要 bottom）。
+      gnomeExtensions.vitals
+      # 面板/概览模糊。与 stylix 可能有视觉冲突，不需要时在 home 层从
+      # enabled-extensions 里去掉即可（包留着不影响）。
+      gnomeExtensions.blur-my-shell
     ];
 
     # KDE Connect 端口仅在 GNOME 桌面启用时开放

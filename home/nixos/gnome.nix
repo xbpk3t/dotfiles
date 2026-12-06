@@ -49,6 +49,10 @@ in
           "tiling-assistant@leleat-on-github"
           "caffeine@patapon.info"
           "user-theme@gnome-shell-extensions.gcampax.github.com"
+          # 顶栏资源监控（替代 bottom）；包在 modules/nixos/desktop/gnome.nix 安装。
+          "Vitals@CoreCoding.com"
+          # 面板/概览模糊；与 stylix 的视觉风格可能打架，不想要就删这一行。
+          "blur-my-shell@aunetx"
         ];
       };
 
