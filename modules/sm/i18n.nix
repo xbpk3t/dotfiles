@@ -1,5 +1,5 @@
 # sm 轨 locale + timezone。
-# 映射自 modules/nixos/kernel/i18n.nix，用 sm 能力面表达：
+# 映射自 modules/nixos/os/i18n.nix，用 sm 能力面表达：
 #   NixOS 的 i18n.defaultLocale → environment.variables（LANG/LC_*）
 #   NixOS 的 time.timeZone      → environment.etc."timezone"（glibc 读取）
 #

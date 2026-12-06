@@ -8,8 +8,7 @@ let
   cfg = config.modules.os.network;
 in
 {
-  options.modules.os.network.enable =
-    lib.mkEnableOption "network debugging tools (netshoot-style)";
+  options.modules.os.network.enable = lib.mkEnableOption "network debugging tools (netshoot-style)";
 
   # https://github.com/nicolaka/netshoot 参考该repo提供的一些
   config.home.packages = lib.optionals cfg.enable (

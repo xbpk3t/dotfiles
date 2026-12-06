@@ -1,5 +1,5 @@
 # sm 轨 systemd 配置（journald + logind 等）。
-# 映射自 modules/nixos/kernel/{journald,logind}.nix，但用 sm 能力面表达：
+# 映射自 modules/nixos/os/{journald,logind}.nix，但用 sm 能力面表达：
 #   NixOS 的 services.journald / services.logind.settings → environment.etc 写
 #   /etc/systemd/*.conf.d/ drop-in（distro systemd 自动读取）。
 # 保持与 nixos 轨同语义，不接管服务单元、不 mask。
@@ -18,7 +18,7 @@ in
 
   config = lib.mkIf cfg.enable {
     # ── journald：日志策略（持久化 + 空间上限 + 轮转）──
-    # 对应 NixOS services.journald（modules/nixos/kernel/journald.nix）
+    # 对应 NixOS services.journald（modules/nixos/os/journald.nix）
     environment.etc."systemd/journald.conf.d/99-sm.conf".text = ''
       [Journal]
       Storage=persistent
@@ -38,7 +38,7 @@ in
     '';
 
     # ── logind：会话管理（保留最小 VT；合盖/空闲不挂起注释保留可开关）──
-    # 对应 NixOS services.logind（modules/nixos/kernel/logind.nix）
+    # 对应 NixOS services.logind（modules/nixos/os/logind.nix）
     environment.etc."systemd/logind.conf.d/99-sm.conf".text = ''
       [Login]
       NAutoVTs=2
