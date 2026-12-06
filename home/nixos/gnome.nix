@@ -57,11 +57,15 @@ in
       };
 
       # 夜灯：22:00–07:00，3800K
+      # ⚠ night-light-temperature 的 gschema 类型是 **u (uint32)**，而 HM 的
+      # gvariant.mkValue 把 Nix int 一律当 int32 渲染。dconf 遇到类型不匹配会
+      # **默默丢弃**写入值（表现为夜灯一直用默认温度），所以必须显式 mkUint32。
+      # 同 block 的 schedule-from/to 是 double，保持裸 float 即可。
       "org/gnome/settings-daemon/plugins/color" = {
         night-light-enabled = true;
         night-light-schedule-from = 22.0;
         night-light-schedule-to = 7.0;
-        night-light-temperature = 3800;
+        night-light-temperature = lib.hm.gvariant.mkUint32 3800;
       };
 
       # 电源：插电 60 分钟后休眠（按需调整）
