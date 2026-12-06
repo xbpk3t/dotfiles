@@ -121,18 +121,22 @@ in
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
-        ExecStart = "${pkgs.writeShellScript "wslg-wayland-link" ''
-          set -eu
-          src=/mnt/wslg/runtime-dir
-          dst=''${XDG_RUNTIME_DIR:-/run/user/${toString config.users.users.${userMeta.username}.uid}}
-          mkdir -p "$dst"
-          for f in wayland-0 wayland-0.lock; do
-            if [ -e "$src/$f" ]; then
-              ln -sfn "$src/$f" "$dst/$f"
-              echo "linked $dst/$f -> $src/$f"
-            fi
-          done
-        ''}";
+        ExecStart = "${
+          pkgs.writeShellApplication {
+            name = "wslg-wayland-link";
+            text = ''
+              src=/mnt/wslg/runtime-dir
+              dst=''${XDG_RUNTIME_DIR:-/run/user/${toString config.users.users.${userMeta.username}.uid}}
+              mkdir -p "$dst"
+              for f in wayland-0 wayland-0.lock; do
+                if [ -e "$src/$f" ]; then
+                  ln -sfn "$src/$f" "$dst/$f"
+                  echo "linked $dst/$f -> $src/$f"
+                fi
+              done
+            '';
+          }
+        }/bin/wslg-wayland-link";
       };
     };
 

@@ -28,18 +28,21 @@ let
   # sops-nix's own LaunchDaemon may not have rendered the template yet on the
   # first boot. Wait briefly instead of letting launchd restart-loop on a
   # missing config.
-  launcher = pkgs.writeShellScript "nezha-agent-launcher" ''
-    i=0
-    while [ "$i" -lt 120 ]; do
-      if [ -s ${lib.escapeShellArg configPath} ]; then
-        exec ${lib.getExe pkgs.nezha-agent} -c ${lib.escapeShellArg configPath}
-      fi
-      sleep 2
-      i=$((i + 1))
-    done
-    echo "nezha-agent: config not rendered after 240s: ${configPath}" >&2
-    exit 1
-  '';
+  launcher = pkgs.writeShellApplication {
+    name = "nezha-agent-launcher";
+    text = ''
+      i=0
+      while [ "$i" -lt 120 ]; do
+        if [ -s ${lib.escapeShellArg configPath} ]; then
+          exec ${lib.getExe pkgs.nezha-agent} -c ${lib.escapeShellArg configPath}
+        fi
+        sleep 2
+        i=$((i + 1))
+      done
+      echo "nezha-agent: config not rendered after 240s: ${configPath}" >&2
+      exit 1
+    '';
+  };
 in
 {
   options.modules.infra.nezha.agent = {
@@ -102,7 +105,7 @@ in
 
       launchd.daemons.nezha-agent.serviceConfig = {
         Label = "local.nezha.agent";
-        ProgramArguments = [ "${launcher}" ];
+        ProgramArguments = [ "${launcher}/bin/nezha-agent-launcher" ];
         RunAtLoad = true;
         KeepAlive = true;
         ThrottleInterval = 10;

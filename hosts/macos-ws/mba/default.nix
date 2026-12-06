@@ -7,6 +7,16 @@
 }:
 let
   inherit (userMeta) username;
+
+  # launchd 的 ProgramArguments 要的是可执行文件路径；writeShellApplication 在
+  # build 时跑 shellcheck（set -euo pipefail 也由它注入）。
+  pruneScript = pkgs.writeShellApplication {
+    name = "nix-prune-generations";
+    text = ''
+      /nix/var/nix/profiles/default/bin/nix-env -p /nix/var/nix/profiles/system --delete-generations +3 || true
+      /nix/var/nix/profiles/default/bin/nix-collect-garbage --delete-older-than 7d
+    '';
+  };
 in
 {
   imports = [
@@ -68,13 +78,7 @@ in
           # （system profile），而在 /nix/var/nix/profiles/default/bin/
           # （nix-daemon default profile）。用 nix-profile 路径而非 store 路径，
           # 避免 GC 后二进制消失。
-          ProgramArguments = [
-            "${pkgs.writeShellScript "nix-prune-generations" ''
-              set -eu
-              /nix/var/nix/profiles/default/bin/nix-env -p /nix/var/nix/profiles/system --delete-generations +3 || true
-              /nix/var/nix/profiles/default/bin/nix-collect-garbage --delete-older-than 7d
-            ''}"
-          ];
+          ProgramArguments = [ "${pruneScript}/bin/nix-prune-generations" ];
           StartCalendarInterval = [
             {
               Hour = 3;
