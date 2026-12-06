@@ -5,6 +5,11 @@
     (mylib.relativeToRoot "home/darwin")
   ];
 
+  # nix develop / nix-shell 默认只能进 bash；nix-your-shell 让它们直接进当前 zsh。
+  # 开关就是 HM 自带的 programs.nix-your-shell.enable（不加自定义 modules.* 层）。
+  # zsh 集成默认跟随 home.shell.enableZshIntegration（默认 true）。
+  programs.nix-your-shell.enable = true;
+
   modules = {
     infra = {
       basePackages.enable = true;
@@ -39,7 +44,10 @@
         lint.enable = true;
         ansible.enable = true;
       };
-      yazi.enable = true;
+      # yazi：mac 上用 Finder/终端自带的文件管理习惯，不开。
+      # 关掉时 stylix 的 yazi target 必须一起关（否则会往
+      # ~/.config/yazi/theme.toml 写一份没人读的主题文件）。
+      yazi.enable = false;
       ssh = {
         enable = true;
       };

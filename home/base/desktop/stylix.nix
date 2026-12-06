@@ -134,6 +134,12 @@ in
             enable = true;
             platform = "qtct";
           };
+        }
+        // optionalAttrs (!isLinux) {
+          # macOS 上 modules.devops.yazi 是关的（见 hosts/macos-ws/mba/home.nix），
+          # stylix 的 yazi target 必须同步关掉，否则会给一个没人用的 app
+          # 写 ~/.config/yazi/theme.toml。Linux 侧 yazi 在用，保持 autoEnable。
+          yazi.enable = false;
         };
         # 使用默认 cursor，但是改小size
         #    cursor = {
