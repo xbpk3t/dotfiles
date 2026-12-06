@@ -1,0 +1,45 @@
+---
+# ISO / 镜像构建（跨平台）
+
+version: '3'
+
+tasks:
+
+  build:
+    desc: "给指定 host 构建可启动 ISO（Phase 1：只 build，不嵌 flake）"
+    summary: |
+      task nix:iso:build HOST=nixos-ws-lnxx20a
+
+      Phase 1 目标：产出可启动 ISO，手动 build，不嵌 /flake、不做 netboot、不做 Hydra。
+
+      实现说明（CHANGES-TODO T5/T16）：
+      - 零新 flake input：nixos-generators 已归档弃用（README 首行 `# deprecated`），
+        从 NixOS 25.05 起大部分能力已上游进 nixpkgs。
+      - 用 `nixos-rebuild build-image --image-variant`。
+        `iso` = 你的 host 配置的 live ISO；`iso-installer` 是 installer profile 语义，
+        不是「你的 host 直接可跑」，两者别混。
+      - 产物在 ./result，可以 `qemu` 或 dd 到 U 盘验证。
+
+      Phase 2（PLAN，不在这里）：把 flake 嵌进 ISO 的 /flake、netboot.xyz / PXE、
+      手机当 U 盘、Hydra 自动更新。这些依赖硬件/网络/CI，失败点不在 Nix 表达式里。
+    vars:
+      HOST: '{{.HOST | default ""}}'
+      VARIANT: '{{.VARIANT | default "iso"}}'
+    preconditions:
+      - sh: 'test -n "{{.HOST}}"'
+        msg: "HOST is required (e.g. task nix:iso:build HOST=nixos-ws-lnxx20a)"
+    cmds:
+      - |
+        echo "🔨 构建 {{.VARIANT}} for {{.HOST}} ..."
+        # --impure：仓库有未 track 的源码目录，pure eval 会失败（见 .claude/rules/dotfiles.md）
+        nixos-rebuild build-image \
+          --image-variant {{.VARIANT}} \
+          --flake .#{{.HOST}} \
+          --impure
+      - |
+        echo "✅ 产物："
+        ls -lh result/ 2>/dev/null || ls -lh result 2>/dev/null || true
+        echo
+        echo "验证建议："
+        echo "  1. 本地 qemu 起一次，确认能进桌面/SSH"
+        echo "  2. dd 到 U 盘前先核对 sha256"

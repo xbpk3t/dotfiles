@@ -6,6 +6,7 @@ includes:
   flake: ./Taskfile.flake.yml
   gc: ./Taskfile.gc.yml
   hm: ./Taskfile.hm.yml
+  iso: ./Taskfile.iso.yml
   nixos-anywhere: ./Taskfile.nixos-anywhere.yml
   nixos-container: ./Taskfile.nixos-container.yml
   phone: ./Taskfile.phone.yml
