@@ -1,0 +1,8 @@
+# rumdl 的自动发现只认仓库根（`.rumdl.toml` / `.markdownlint.y*ml`），
+# 规则本体在 .github/linters/。这个文件**不是规则副本**，只是一行转发：
+#
+#   - 编辑器（rumdl LSP）、不带 `-c` 的裸 CLI → 通过 extends 拿到同一套规则
+#   - pre-commit hook → 直接 `rumdl check --config .github/linters/.rumdl.toml`
+#
+# 所以规则仍然只有一份（.github/linters/.rumdl.toml），这里改不到任何规则。
+extends = ".github/linters/.rumdl.toml"
