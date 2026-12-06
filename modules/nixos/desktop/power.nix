@@ -26,8 +26,11 @@ let
     # Battery health: keep the same thresholds in every profile. A performance
     # profile is about CPU/fan behaviour, not about charging the battery to
     # 100% and leaving it there.
-    START_CHARGE_THRESH_BAT0 = 75;
-    STOP_CHARGE_THRESH_BAT0 = 80;
+    #
+    # 阈值做成 option 而不写死：这是唯一随机器型号变的值（哪些机型认 BAT0
+    # 阈值取决于它的 ACPI/固件，lenovo 与其它厂商的语义也不完全一致）。
+    START_CHARGE_THRESH_BAT0 = cfg.chargeThreshold.start;
+    STOP_CHARGE_THRESH_BAT0 = cfg.chargeThreshold.stop;
     RESTORE_THRESHOLDS_ON_BAT = 1;
 
     # Bluetooth mice disconnect quickly with autosuspend; keep it off.
@@ -44,6 +47,10 @@ let
   };
 in
 {
+  # ⚠ 无电池的机器（24G 迷你主机 / VPS / 容器）在 host 层显式关掉：
+  #     modules.desktop.power.enable = false;
+  #   不关不会报错，但 tlp.service 会白跑、并可能改掉 CPU governor。
+  #   `hosts/_base/nixos-desktop/default.nix` 是 mkDefault true，所以必须显式覆盖。
   options.modules.desktop.power.enable =
     lib.mkEnableOption "desktop power management (TLP / upower / powertop)";
 
@@ -96,6 +103,25 @@ in
         defaultProfile.
       '';
     };
+
+    # 充电阈值。TLP 把它写进 BAT0 的 charge_control_*；固件不支持的机器
+    # 只会忽略，不会报错（所以 mini PC / VPS 开着也不会炸）。
+    chargeThreshold = {
+      start = lib.mkOption {
+        type = lib.types.ints.between 0 100;
+        default = 75;
+        description = ''
+          START_CHARGE_THRESH_BAT0：电池降到这个百分比以下才开始充。
+          默认 75：日常插电时把电池停在 75–80%，避免长期满电存放。
+        '';
+      };
+
+      stop = lib.mkOption {
+        type = lib.types.ints.between 0 100;
+        default = 80;
+        description = "STOP_CHARGE_THRESH_BAT0：充到这个百分比就停（必须 ≥ start）。";
+      };
+    };
   };
 
   # [Archlinux 笔记本省电设置 - 少数派](https://sspai.com/post/101744)
@@ -115,6 +141,14 @@ in
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages = [ pkgs.powertop ];
+
+    # 阈值反了只会在充电时卡住，不会报错，所以这里显式挡一下。
+    assertions = [
+      {
+        assertion = cfg.chargeThreshold.start <= cfg.chargeThreshold.stop;
+        message = "modules.desktop.power.chargeThreshold.start 必须 <= stop";
+      }
+    ];
 
     services = {
       # TLP owns CPU/platform profiles; PPD must stay off or the two fight.
