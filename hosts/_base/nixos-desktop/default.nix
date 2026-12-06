@@ -57,6 +57,11 @@
 
   system.stateVersion = lib.mkDefault stateVersion;
 
+  # rex 的个人 server 是 systemd user service：登录时起、登出时停。要让 Mac 随时
+  # 连得回来，必须开 linger（等价 loginctl enable-linger）。只影响用户级 unit 的
+  # 生命周期，不改变登录行为。
+  users.users.${globals.identity.user.username}.linger = true;
+
   # 旧 nixos-ws 的系统开关（N3：原有项整批搬过来，防止漏项）。
   boot.enableContainers = true;
 

@@ -69,6 +69,9 @@
       # 评审 agent diff 的另一个入口：tuicr（见 home/base/devops/tuicr.nix）。
       # 和 hunk 并存：hunk 在 agent 会话里随改随看，tuicr 提交前一次性评审。
       tuicr.enable = true;
+      # Rex：Linux 侧只有 server（没有客户端）。Mac 上的 rex-app 通过 SSH 连过来；
+      # personal server 是 user service，靠上面 default.nix 的 linger 常驻。
+      rex.enable = true;
       fetch = {
         enable = true;
         driver = "macchina";

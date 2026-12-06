@@ -62,6 +62,13 @@
       hunk.enable = false;
       # 评审 agent diff 的另一个入口：tuicr（见 home/base/devops/tuicr.nix）。
       tuicr.enable = true;
+      # Rex：app 自带 server（services.rex 在 darwin 会报错），二进制也由 cask 提供，
+      # 这里只让它写 ~/.config/rex/init.lua。
+      rex = {
+        enable = true;
+        server = false;
+        installCli = false;
+      };
       fetch = {
         enable = true;
         driver = "macchina";

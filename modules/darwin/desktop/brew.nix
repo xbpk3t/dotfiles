@@ -77,6 +77,11 @@ in
         # 两套并存会抢同一个 app 入口，所以 cask 注释掉。
         # "herdr-app"
 
+        # rex-app：Superlogical 的终端 app，它自带 server（所以 mba 上
+        # modules.devops.rex.server = false）。CLI 也不由 nix 装
+        # （installCli = false），避免两套 rex 抢同一个 socket。
+        "rex-app"
+
         "macshot"
 
         # "reqable"

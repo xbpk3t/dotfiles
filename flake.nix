@@ -81,6 +81,12 @@ rec {
 
     llm-agents.url = "github:numtide/llm-agents.nix";
 
+    # Rex（Superlogical 的终端复用器，见 home/base/devops/rex.nix）。
+    # 官方按频道发包：stable / preview / snapshot，每个频道是一个 tarball flake。
+    # ⚠ 刻意**不加** `inputs.nixpkgs.follows`：它打的是预编译二进制，flake 自己
+    # pin 了 nixpkgs-unstable；follow 只会造出不同的 store path，没有收益。
+    rex.url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+
     agent-skills.url = "github:Kyure-A/agent-skills-nix";
 
     # Global agent skill sources (ASN).
