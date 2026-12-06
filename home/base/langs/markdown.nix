@@ -8,8 +8,7 @@ let
   cfg = config.modules.langs.markdown;
 in
 {
-  options.modules.langs.markdown.enable =
-    lib.mkEnableOption "Markdown tools (mdq / rumdl)";
+  options.modules.langs.markdown.enable = lib.mkEnableOption "Markdown tools (mdq / rumdl)";
 
   config.home = lib.mkIf cfg.enable {
     packages = with pkgs; [
