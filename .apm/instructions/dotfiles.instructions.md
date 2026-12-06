@@ -48,13 +48,14 @@ task tf:validate           # Terraform validate
 hosts/<family>/<machine>/  # 机器 identity：meta.nix (跨机事实) + default.nix (系统) + home.nix (用户)
 hosts/<family>/            # 家族命名空间：只放 machine 子目录；节点永远在 leaf，名字 = <family>-<machine>
 hosts/_base/<name>/        # 共享层（类型层/家族层）：default.nix + home.nix + 默认 disko/hardware，不进 hostname
-home/base/             # 跨平台共享的用户 app 配置 (AI/desktop/langs/ms/works 等)
-home/core/             # 更底层/通用的用户配置 (devops/infra)
+home/base/             # 跨平台共享的用户 app 配置 (AI/desktop/devops/infra/langs/ms/os/works 等)
+home/core/             # 更底层/通用的用户配置 (shell/devops/infra/audit)
 home/darwin/           # macOS 专属 home-manager 配置
 home/nixos/            # NixOS 专属 home-manager 配置
-modules/nixos/kernel/  # 内核/系统基础能力
+modules/nixos/os/       # OS 底座能力（内核参数/内存/日志/会话/时间/用户/加固）
+modules/nixos/hardware/ # 硬件能力（有这个硬件才成立，如蓝牙）
 modules/nixos/desktop/ # 桌面能力
-modules/nixos/infra/   # 基础设施能力
+modules/nixos/infra/   # 跨机基础设施能力
 modules/darwin/        # nix-darwin 系统模块
 modules/sm/            # 非 NixOS system-manager 模块
 lib/                   # Nix helper 函数库
@@ -65,8 +66,8 @@ lib/fleet/             # 扫描 hosts/**/meta.nix，派生节点名与跨机拓�
 
 ### home/base vs home/core 的分层原因
 
-- `home/base/`：按功能分类的大类 app 配置（AI、desktop、langs、ms、works 等），跨平台共享
-- `home/core/`：更核心/通用的配置，如 devops 和 infra 基础工具，也是跨平台但更偏底层
+- `home/base/`：按功能分类的大类 app 配置（AI、desktop、devops、infra、langs、ms、os、works 等），跨平台共享
+- `home/core/`：更核心/通用的配置，如 shell、devops 和 infra 基础工具，也是跨平台但更偏底层
 
 ### 部署三轨（deploy-rs / sm / ansible-hm）
 
@@ -94,7 +95,7 @@ lib/fleet/             # 扫描 hosts/**/meta.nix，派生节点名与跨机拓�
 
 ### 模块设计原则
 
-- `modules/nixos/{kernel,desktop,infra}` 中的能力型模块只定义 options 和实现本身，不要在角色包装中加 `enable = true`
+- `modules/nixos/{os,hardware,desktop,infra}` 中的能力型模块只定义 options 和实现本身，不要在角色包装中加 `enable = true`
 - 角色是否启用某能力，直接在 `hosts/<family>/<machine>/default.nix` 中声明；自定义参数也直接在 host 层处理
 - 遇到容易与上游 NixOS 选项混淆的模块名时，命名要体现语义边界（如区分 systemd watchdog 与 `services.watchdogd`）
 
