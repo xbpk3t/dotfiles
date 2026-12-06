@@ -48,6 +48,10 @@
       # 关掉时 stylix 的 yazi target 必须一起关（否则会往
       # ~/.config/yazi/theme.toml 写一份没人读的主题文件）。
       yazi.enable = false;
+      # herdr-app：mac 侧原本走 brew cask（modules/darwin/desktop/brew.nix）；
+      # 改用 llm-agents 的包，两平台共用同一份链法。
+      # ⚠ 启用后要记得把 brew.nix 里的 "herdr-app" cask 删掉，否则两套并存。
+      herdr-app.enable = true;
       ssh = {
         enable = true;
       };

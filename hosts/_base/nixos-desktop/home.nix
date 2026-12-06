@@ -55,6 +55,10 @@
         ansible.enable = true;
       };
       yazi.enable = true;
+      # herdr-app：桌面 app；配置用 mkOutOfStoreSymlink 指回 files/herdr-app，
+      # GUI 改动会落到 repo（见 home/base/devops/herdr-app.nix）。
+      # herdr-core 不在这里装：它的包/wrapper 走 first-contact 的 ~/.local/bin。
+      herdr-app.enable = true;
       ssh.enable = true;
       hunk.enable = false;
       fetch = {
