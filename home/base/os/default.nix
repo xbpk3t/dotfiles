@@ -1,3 +1,9 @@
+# OS 层：让单机作为 Unix 正常工作所需的用户态工具（系统面向，不是 shell）。
+#
+# 边界（防 bias）：
+#   - 要用来维护这台机器（磁盘/压缩/gpg/ssh/网络诊断）→ 本层
+#   - 只在交互式 shell 里用（bat/eza/fd/rg/zoxide）→ home/core/shell
+#   - 跨机服务（tailscale/mihomo/nezha）→ modules/nixos/infra
 {
   mylib,
   pkgs,
@@ -10,7 +16,7 @@ let
 in
 {
   options.modules.os.basePackages.enable =
-    lib.mkEnableOption "base kernel/system CLI (compression / disk / HTTP tools)";
+    lib.mkEnableOption "base OS/system CLI (compression / disk / HTTP tools)";
 
   imports = mylib.scanPaths ./.;
 

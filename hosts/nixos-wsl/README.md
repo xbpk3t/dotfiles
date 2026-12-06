@@ -280,6 +280,6 @@ Tailscale 和 sshd 自动恢复。
 ## 明确不做
 
 - 不导入 `hosts/nixos-vps`、disko、hardware、bootloader
-- 不整目录导入 `modules/nixos/kernel`（zram/sysctl/bootloader 不适用）
+- 不整目录导入 `modules/nixos/os`（zram/sysctl/bootloader 不适用）
 - 不挂 deploy-rs；WSL 内直接 `nixos-rebuild`
 - 这版不挂 home-manager / home-core

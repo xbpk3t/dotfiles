@@ -1,9 +1,9 @@
 # 系统级加固（CHANGES-TODO T6 的优先 4 项）。
 #
-# 为什么单独一个模块而不是塞进 kernel/hardening.nix：
-#   hardening.nix 只管 boot.kernel.sysctl 与模块黑名单，属于「内核参数」；
-#   这里四项动的是 systemd / nix-daemon / nix-ld / AppImage，属于「系统服务与
-#   运行时兼容层」，混在一起会让两边的 diff 互相干扰。
+# 同目录有两个 hardening 模块，边界是「动内核参数」还是「动系统服务」：
+#   kernel-hardening.nix 只管 boot.kernel.sysctl 与模块黑名单；
+#   本文件动的是 systemd / nix-daemon / nix-ld / AppImage，属于「系统服务与
+#   运行时兼容层」。混在一起会让两边的 diff 互相干扰。
 #
 # 分层：全部由 modules.os.hardening.enable 控制，默认 false。
 # 由 desktop 类型层打开；VPS 按机器需要单独开（enableStrictShellChecks 在
