@@ -158,7 +158,7 @@ in
       helm.enable = true;
     };
 
-    sys.basePackages.enable = true;
+    langs.golang.scaffolding.enable = true;
 
     works = {
       crawler.enable = true;

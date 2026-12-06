@@ -13,6 +13,11 @@ in
   options.modules.langs.golang.gotools.enable =
     lib.mkEnableOption "gotools (present / stringer / goimports 等)";
 
+  # 原 home/base/sys 的 modules.sys.basePackages：只装 go-swag + cobra-cli，
+  # 跟 sys 无关，是 Go 的 API/CLI 脚手架，所以并入本模块。
+  options.modules.langs.golang.scaffolding.enable =
+    lib.mkEnableOption "Go API/CLI scaffolding (go-swag / cobra-cli)";
+
   config = lib.mkIf cfg.enable {
     home.packages =
       with pkgs;
@@ -51,6 +56,12 @@ in
 
         # tags(desc): 工程脚手架 > 微服务框架 > 代码生成
         goctl
+      ]
+      ++ lib.optionals cfg.scaffolding.enable [
+        # tags(desc): 代码生成 > API文档 > OpenAPI
+        go-swag
+        # tags(desc): 工程脚手架 > CLI框架 > 代码生成
+        cobra-cli
       ]
       ++ [
         # 分类4：发布、迁移与依赖分析
