@@ -33,7 +33,7 @@
 {
   imports = [
     inputs.sops-nix.nixosModules.sops
-    ../../../modules/nixos/kernel
+    ../../../modules/nixos/os
     ../../../modules/nixos/desktop
     ../../../modules/nixos/hardware
     ../../../modules/nixos/infra
@@ -67,10 +67,10 @@
     hardware.bluetooth.enable = lib.mkDefault true;
 
     # 系统级加固（T6 优先 4 项）：speechd / nix-daemon OOM / strict shell checks /
-    # nix-ld + AppImage binfmt。strictShellChecks 先不开，见 modules/nixos/kernel/system-hardening.nix。
-    system.hardening.enable = lib.mkDefault true;
+    # nix-ld + AppImage binfmt。strictShellChecks 先不开，见 modules/nixos/os/hardening.nix。
+    os.hardening.enable = lib.mkDefault true;
 
-    kernel = {
+    os = {
       # 桌面内存压力比 VPS 更容易被浏览器/构建/容器同时打满；
       # earlyoom 兜全局耗尽，systemd-oomd 兜单个 cgroup 假死。
       earlyoom = {

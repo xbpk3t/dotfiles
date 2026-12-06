@@ -17,13 +17,13 @@ in
   # - i18n：locale/timezone
   # - journald：日志策略
   # - openssh：sshd（WSL 内 Tailscale 节点/远程登录用）
-  # 不要整目录导入 modules/nixos/kernel：zram.nix 无条件开 zram，
+  # 不要整目录导入 modules/nixos/os：zram.nix 无条件开 zram，
   # sysctl.nix 是 VPS 专用，core.nix 假设 bootloader。
   imports = map mylib.relativeToRoot [
-    "modules/nixos/kernel/user-group.nix"
-    "modules/nixos/kernel/i18n.nix"
-    "modules/nixos/kernel/journald.nix"
-    "modules/nixos/kernel/openssh.nix"
+    "modules/nixos/os/user-group.nix"
+    "modules/nixos/os/i18n.nix"
+    "modules/nixos/os/journald.nix"
+    "modules/nixos/os/openssh.nix"
     "modules/nixos/infra/nix-tools.nix"
     "modules/nixos/infra/tailscale-client.nix"
   ];
@@ -78,7 +78,7 @@ in
     users.users.${userMeta.username}.uid = 1001;
 
     modules = {
-      kernel = {
+      os = {
         journald.enable = true;
         openssh.enable = true;
       };

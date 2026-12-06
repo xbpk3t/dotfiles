@@ -4,10 +4,10 @@
   ...
 }:
 let
-  cfg = config.modules.kernel.earlyoom;
+  cfg = config.modules.os.earlyoom;
 in
 {
-  options.modules.kernel.earlyoom = {
+  options.modules.os.earlyoom = {
     enable = lib.mkEnableOption "earlyoom userspace OOM killer";
 
     # freeMemThreshold / freeSwapThreshold 直接用 nixpkgs services.earlyoom

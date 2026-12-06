@@ -5,7 +5,7 @@
 #   这里四项动的是 systemd / nix-daemon / nix-ld / AppImage，属于「系统服务与
 #   运行时兼容层」，混在一起会让两边的 diff 互相干扰。
 #
-# 分层：全部由 modules.system.hardening.enable 控制，默认 false。
+# 分层：全部由 modules.os.hardening.enable 控制，默认 false。
 # 由 desktop 类型层打开；VPS 按机器需要单独开（enableStrictShellChecks 在
 # 小内存机器上会让一次 rebuild 变慢，见下）。
 {
@@ -15,10 +15,10 @@
   ...
 }:
 let
-  cfg = config.modules.system.hardening;
+  cfg = config.modules.os.hardening;
 in
 {
-  options.modules.system.hardening = {
+  options.modules.os.hardening = {
     enable = lib.mkEnableOption "system-level hardening (speechd / nix-daemon OOM / strict shell checks / nix-ld)";
 
     strictShellChecks = lib.mkOption {

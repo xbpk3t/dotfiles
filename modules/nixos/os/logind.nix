@@ -1,9 +1,9 @@
 { lib, config, ... }:
 let
-  cfg = config.modules.kernel.logind;
+  cfg = config.modules.os.logind;
 in
 {
-  options.modules.kernel.logind.enable = lib.mkEnableOption "logind settings";
+  options.modules.os.logind.enable = lib.mkEnableOption "logind settings";
 
   # https://mynixos.com/nixpkgs/options/services.logind
 

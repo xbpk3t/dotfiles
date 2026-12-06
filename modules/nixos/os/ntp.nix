@@ -1,9 +1,9 @@
 { lib, config, ... }:
 let
-  cfg = config.modules.kernel.ntp;
+  cfg = config.modules.os.ntp;
 in
 {
-  options.modules.kernel.ntp.enable = lib.mkEnableOption "NTP / timesyncd configuration";
+  options.modules.os.ntp.enable = lib.mkEnableOption "NTP / timesyncd configuration";
 
   config = lib.mkIf cfg.enable {
     # Network performance optimization

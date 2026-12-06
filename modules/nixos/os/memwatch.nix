@@ -12,10 +12,10 @@
   ...
 }:
 let
-  cfg = config.modules.kernel.memwatch;
+  cfg = config.modules.os.memwatch;
 in
 {
-  options.modules.kernel.memwatch = with lib; {
+  options.modules.os.memwatch = with lib; {
     enable = mkEnableOption "periodic cgroup memory pressure sampling into the journal";
 
     intervalSec = mkOption {

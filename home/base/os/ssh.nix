@@ -5,10 +5,10 @@
   ...
 }:
 let
-  cfg = config.modules.kernel.ssh;
+  cfg = config.modules.os.ssh;
 in
 {
-  options.modules.kernel.ssh.enable = lib.mkEnableOption "SSH helper tools (sshpass / lazyssh)";
+  options.modules.os.ssh.enable = lib.mkEnableOption "SSH helper tools (sshpass / lazyssh)";
 
   config.home.packages = lib.optionals cfg.enable (
     with pkgs;
@@ -23,7 +23,7 @@ in
       # trzsz 具体用法：
       ## 1、用 tssh --install-trzsz user@your-vps 在目标VPS上安装 trzsz （默认装到 ~/.local/bin/，在NixOS下没有相应的更nix的方案，所以暂时这么处理也可）
       ## 2、直接用ssh登录（推荐用tssh登录，兼容性更好，但是ssh也没啥问题）。trz 上传， tsz 下载。
-      # trzsz-ssh moved to home/base/kernel/network.nix
+      # trzsz-ssh moved to home/base/os/network.nix
 
     ]
   );

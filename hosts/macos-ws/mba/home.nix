@@ -26,7 +26,7 @@
       networking.enable = true;
     };
 
-    kernel = {
+    os = {
       basePackages.enable = true;
       disk.enable = true;
       gpg.enable = true;

@@ -1,9 +1,9 @@
 { lib, config, ... }:
 let
-  cfg = config.modules.kernel.openssh;
+  cfg = config.modules.os.openssh;
 in
 {
-  options.modules.kernel.openssh.enable = lib.mkEnableOption "OpenSSH server baseline";
+  options.modules.os.openssh.enable = lib.mkEnableOption "OpenSSH server baseline";
 
   config = lib.mkIf cfg.enable {
     # Firewall policy is owned by the host. NixOS defaults to enabled;

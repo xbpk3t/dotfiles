@@ -1,9 +1,9 @@
 { config, lib, ... }:
 let
-  cfg = config.modules.kernel.journald;
+  cfg = config.modules.os.journald;
 in
 {
-  options.modules.kernel.journald.enable = lib.mkEnableOption "journald log policy";
+  options.modules.os.journald.enable = lib.mkEnableOption "journald log policy";
 
   # https://mynixos.com/nixpkgs/options/services.journald
   # journald / journalctl 日志策略

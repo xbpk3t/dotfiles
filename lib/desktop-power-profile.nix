@@ -13,7 +13,7 @@
 # a manually selected profile across charger events.
 #
 # We intentionally stop at perf. `aggr` belongs to the network/sysctl axis
-# (`modules.kernel.sysctl.mode`); a laptop has no fourth TLP profile, and
+# (`modules.os.sysctl.mode`); a laptop has no fourth TLP profile, and
 # aliasing aggr to perf here would only create a name that cannot be switched
 # to independently.
 { lib }:

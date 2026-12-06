@@ -11,7 +11,7 @@
   ...
 }:
 let
-  cfg = config.modules.kernel.limits;
+  cfg = config.modules.os.limits;
   memGiB = hostMeta.hardware.memGiB or null;
   derived = mylib.hardwareProfile.profileFor memGiB;
 
@@ -112,7 +112,7 @@ let
   ];
 in
 {
-  options.modules.kernel.limits = {
+  options.modules.os.limits = {
     enable = lib.mkEnableOption "PAM login resource limits";
 
     profile = lib.mkOption {

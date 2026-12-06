@@ -5,10 +5,10 @@
   ...
 }:
 let
-  cfg = config.modules.kernel.gpg;
+  cfg = config.modules.os.gpg;
 in
 {
-  options.modules.kernel.gpg.enable = lib.mkEnableOption "GnuPG config";
+  options.modules.os.gpg.enable = lib.mkEnableOption "GnuPG config";
 
   config.programs.gpg = lib.mkIf cfg.enable {
     enable = true;

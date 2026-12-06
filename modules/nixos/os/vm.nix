@@ -7,10 +7,10 @@
 let
   inherit (lib) mkIf mkMerge optionals;
   inherit (userMeta) username;
-  cfg = config.modules.kernel.vm;
+  cfg = config.modules.os.vm;
 in
 {
-  options.modules.kernel.vm = {
+  options.modules.os.vm = {
     enable = lib.mkEnableOption "virtualisation baseline (docker / podman / libvirt)";
 
     docker.enable = lib.mkOption {

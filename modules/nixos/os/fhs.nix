@@ -5,10 +5,10 @@
   ...
 }:
 let
-  cfg = config.modules.kernel.fhs;
+  cfg = config.modules.os.fhs;
 in
 {
-  options.modules.kernel.fhs.enable = lib.mkEnableOption "FHS environment (appimage/flatpak support)";
+  options.modules.os.fhs.enable = lib.mkEnableOption "FHS environment (appimage/flatpak support)";
 
   # FHS environment, flatpak, appImage, etc.
   config.environment.systemPackages = lib.optionals cfg.enable [

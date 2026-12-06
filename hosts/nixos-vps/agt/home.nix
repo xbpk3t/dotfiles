@@ -128,7 +128,7 @@ in
 
     xdg.enable = true;
 
-    kernel = {
+    os = {
       basePackages.enable = true;
       disk.enable = true;
       BPF.enable = true;

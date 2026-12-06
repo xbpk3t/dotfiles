@@ -5,10 +5,10 @@
   ...
 }:
 let
-  cfg = config.modules.kernel.BPF;
+  cfg = config.modules.os.BPF;
 in
 {
-  options.modules.kernel.BPF.enable = lib.mkEnableOption "bpftools (Linux only)";
+  options.modules.os.BPF.enable = lib.mkEnableOption "bpftools (Linux only)";
 
   config.home.packages =
     with pkgs;

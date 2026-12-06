@@ -20,10 +20,13 @@
       peripherals.enable = lib.mkForce false;
       scx.enable = false;
       ananicy.enable = false;
-      kernel = {
-        variant = "cachyos";
-        cachyosVariant = "linux_cachyos";
-      };
+    };
+
+    # 内核变体在 os 层（不是 desktop 能力）：VPS 也能选内核，
+    # 只是这台验证体跟着真机保持同一内核变量。
+    os.kernel = {
+      variant = "cachyos";
+      cachyosVariant = "linux_cachyos";
     };
 
     # 两套 base 对 mihomo-client 的 mkDefault 相反（VPS=false / desktop=true），

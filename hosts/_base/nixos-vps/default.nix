@@ -20,7 +20,7 @@ in
     # 并写 delta；sops secret set 由节点自行选择（full 或 minimal）。
     inputs.sops-nix.nixosModules.sops
     inputs.disko.nixosModules.disko
-    ../../../modules/nixos/kernel
+    ../../../modules/nixos/os
     ../../../modules/nixos/infra
     ./disko.nix
     ./hardware.nix
@@ -65,7 +65,7 @@ in
   modules = {
     systemd.manager.watchdog.enable = true;
 
-    kernel = {
+    os = {
       earlyoom.enable = true;
       fhs.enable = true;
       journald.enable = true;

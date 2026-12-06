@@ -6,7 +6,7 @@
   ...
 }:
 let
-  cfg = config.modules.desktop.kernel;
+  cfg = config.modules.os.kernel;
   system = pkgs.stdenv.hostPlatform.system;
 
   # Keep the kernel choice in one place so a host only flips `variant`.
@@ -20,7 +20,7 @@ let
   };
 in
 {
-  options.modules.desktop.kernel = {
+  options.modules.os.kernel = {
     variant = lib.mkOption {
       type = lib.types.enum [
         "default"

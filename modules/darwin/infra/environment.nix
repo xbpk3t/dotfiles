@@ -33,7 +33,7 @@ in
     };
 
     # ─── terminfo：与 NixOS 基线对齐 ───────────────────────────────────
-    # modules/nixos/kernel/openssh.nix 显式 `environment.enableAllTerminfo = true`
+    # modules/nixos/os/openssh.nix 显式 `environment.enableAllTerminfo = true`
     # 来保证远端/SSH 终端的 terminfo 完整（如 ghostty ssh 连入不退化 vt100）。
     # darwin 侧此前缺这条基线 —— 这里补齐对齐。nix-darwin 默认 false。
     environment.enableAllTerminfo = true;

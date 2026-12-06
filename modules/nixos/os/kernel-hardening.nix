@@ -1,7 +1,7 @@
 # 内核加固基线。
 #
 # ⚠ 为什么这里用 `boot.kernel.sysctl = lib.mkForce { ... }`（整集赋值）而不是
-# 逐 key 赋值：modules/nixos/kernel/sysctl.nix:86 对整个 `boot.kernel.sysctl`
+# 逐 key 赋值：modules/nixos/os/sysctl.nix:86 对整个 `boot.kernel.sysctl`
 # attrset 用了 `mkForce`。模块系统的优先级是「整个定义」级别的，不是按 key：
 # 逐 key 的普通赋值（priority 100）会被那个整集 mkForce（priority 50）整体
 # 覆盖掉，且**不报错**。实测（nixos-vps-dev）：
@@ -21,17 +21,17 @@
 # 分层（对应 CHANGES-TODO T7）：
 #   - 无条件层：只声明「已经是内核默认值」的空转项，把意图写进仓库，
 #     将来内核默认值漂移时能在 review 里被发现。
-#   - 受开关层：真正会改变行为的 4 项，由 modules.kernel.hardening.enable 控制。
+#   - 受开关层：真正会改变行为的 4 项，由 modules.os.kernelHardening.enable 控制。
 {
   config,
   lib,
   ...
 }:
 let
-  cfg = config.modules.kernel.hardening;
+  cfg = config.modules.os.kernelHardening;
 in
 {
-  options.modules.kernel.hardening = {
+  options.modules.os.kernelHardening = {
     # 默认开启：这一层的项都是「收紧」而不是「放松」，且不涉及可用性权衡
     # （不做 /run noexec、不关 user namespace、不开 AppArmor）。
     enable = (lib.mkEnableOption "kernel hardening beyond the fleet default") // {

@@ -28,7 +28,7 @@ in
     # 重载机太激进，60s 兼顾兜底与避免正常抖动误重启。
     systemd.manager.watchdog.runtimeSec = "60s";
 
-    kernel = {
+    os = {
       # 内存压力采样：假死时的 PSI / memory.events 必须落在 journal 里（LUC-562）。
       memwatch.enable = true;
       # 4G agent 当前没有容器；Docker 守护进程常驻约 120M，agt 上关闭。

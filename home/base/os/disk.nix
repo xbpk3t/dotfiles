@@ -5,15 +5,15 @@
   ...
 }:
 let
-  cfg = config.modules.kernel.disk;
+  cfg = config.modules.os.disk;
   # 同 herdr.nix 的 tomlFormat：只绑定 format 渲染器，配置本体写在 generate 的 attrset 里。
   # BleachBit 读的是 INI（不是 TOML），故用 formats.ini，不能套 tomlFormat.generate。
   iniFormat = pkgs.formats.ini { };
 in
 {
-  options.modules.kernel.disk.enable = lib.mkEnableOption "disk tools (smartmontools / nvme-cli)";
+  options.modules.os.disk.enable = lib.mkEnableOption "disk tools (smartmontools / nvme-cli)";
 
-  options.modules.kernel.disk.bleachbit.enable =
+  options.modules.os.disk.bleachbit.enable =
     lib.mkEnableOption "bleachbit (CLI/GUI cleaner + config/aliases)";
 
   config.home = lib.mkIf cfg.enable {

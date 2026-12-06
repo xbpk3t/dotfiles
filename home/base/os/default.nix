@@ -6,10 +6,10 @@
   ...
 }:
 let
-  cfg = config.modules.kernel.basePackages;
+  cfg = config.modules.os.basePackages;
 in
 {
-  options.modules.kernel.basePackages.enable =
+  options.modules.os.basePackages.enable =
     lib.mkEnableOption "base kernel/system CLI (compression / disk / HTTP tools)";
 
   imports = mylib.scanPaths ./.;

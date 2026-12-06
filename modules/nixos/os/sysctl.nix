@@ -6,7 +6,7 @@
   ...
 }:
 let
-  cfg = config.modules.kernel.sysctl;
+  cfg = config.modules.os.sysctl;
   hardware = hostMeta.hardware or null;
   hardwareComplete =
     hardware == null
@@ -35,7 +35,7 @@ let
     };
 in
 {
-  options.modules.kernel.sysctl = {
+  options.modules.os.sysctl = {
     mode = lib.mkOption {
       type = lib.types.enum [
         "steady"
