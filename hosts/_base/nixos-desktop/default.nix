@@ -9,6 +9,18 @@
 #     网卡形态（NetworkManager vs networkd）。
 #   - 本层开关一律 mkDefault，节点用普通赋值覆盖；VPS 验证体用 mkForce 关掉
 #     笔记本向的 power/TLP。
+#
+# 为什么这里没有 bluetooth-initrd（T9，2026-12-06 决定）：
+#   1. 24G 迷你主机的 root 不加密（无 LUKS），开机不需要在 initrd 阶段输密码。
+#      bluetooth-initrd 的唯一用途是「root 解锁前能用蓝牙键盘敲密码」，前提
+#      是存在这个密码提示；没有提示就没有需求。
+#   2. 「主要靠远程访问」不构成理由：sunshine/VNC/RDP 全是用户态服务，要等
+#      root 解锁、systemd 起来之后才可用。真加密了它们恰恰进不去 —— 机器会
+#      卡在 initrd 等人输密码，这才是死锁。反过来说，root 不加密就没有这个
+#      死锁，也就不需要蓝牙键盘的兜底。
+#   3. ⚠ 如果将来给 desktop 加 LUKS，必须同时加 bluetooth-initrd
+#      （modules/nixos/hardware/bluetooth-initrd.nix），或者保证这台机器常备
+#      一把 USB 键盘。否则无内置键盘的机器会锁死在 initrd，远程也进不去。
 {
   globals,
   hostMeta,
