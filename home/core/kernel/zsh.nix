@@ -5,7 +5,16 @@
   editorMeta,
   ...
 }:
+let
+  cfg = config.modules.core.atuin;
+in
 {
+  # atuin 18.x 起 AI 功能默认会吃 `?` 键；这里给一个显式开关，默认关闭。
+  # 注意：↑ 键刻意保持归 atuin（不传 `--disable-up-arrow`）—— 保留它作为
+  # 历史前缀搜索的入口，AI 面板只是附加能力，不应该抢走主键位。
+  options.modules.core.atuin.ai.enable = lib.mkEnableOption "atuin AI (shell-command assistant)";
+
+  config = {
   home = {
     packages = with pkgs; [
       zsh-completions
@@ -460,6 +469,10 @@
         # encryption key：用于加密本地/同步历史（base64 256-bit）。
         key_path = config.sops.secrets.AUTIN_KEY.path;
 
+        # atuin 18.x 的 AI 助手。默认关闭：它会占用 `?` 键，且会把当前
+        # 命令行内容发给远端模型。需要时在 host 里打开。
+        ai.enabled = cfg.ai.enable;
+
         # 相比prefix更好用
         search_mode = "fuzzy";
 
@@ -582,5 +595,6 @@
     #      enable = lib.mkDefault false;
     #      enableAutoUpdates = false;
     #    };
+  };
   };
 }
