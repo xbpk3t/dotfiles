@@ -1,3 +1,12 @@
+# NOTE(2026-12 CR)：这是 C 方案的**第一段**，不是完整实现。原计划三段是：
+#   ① host 侧扫描 + 本地 JSON（本文件，已实现）
+#   ② JSON 集中：Hydra 只做构建/分发，报告要经对象存储/rclone 汇总（未实现，等 64G homelab）
+#   ③ dashboard 聚合看全貌（未实现）
+# 所以现在你只能在本机看 ~/.local/state/stray-bins.json，跨机要自己 ssh 过去看。
+# 代价：每次 switch 的 activation 多跑一次 find+jq（4 个目录，非递归，几十毫秒）。
+# 觉得吵或嫌慢就在 host 层关掉：modules.audit.stray-bins.enable = lib.mkForce false;
+# 先留着是因为它现在是唯一能告警「有东西绕过 Nix 进步 PATH」的机制。
+#
 # stray-bins 漂移检测（CHANGES-TODO T22，C 方案）。
 #
 # ── 解决什么 ────────────────────────────────────────────────────────────────
