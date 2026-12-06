@@ -71,3 +71,68 @@
     that:
       - not hm_preflight_nix.stat.exists or (hm_preflight_nix.stat.islnk and hm_preflight_nix_target.stdout == hm_home ~ "/.nix-portable/nix")
     fail_msg: "/nix exists but is not a symlink to {{ hm_home }}/.nix-portable/nix; fix manually"
+
+# --- store inode headroom -------------------------------------------------
+# The vendor PA volume is an XFS project quota with 819200 inodes; bytes are
+# never the constraint. A HM closure plus the flake's nixpkgs snapshots can
+# exhaust it, and then nix fails with ENOSPC while its SQLite DB reports
+# "disk I/O error" (no inode left for the journal). Reclaim here instead of
+# discovering it in the middle of a substitution.
+- name: "Preflight: nix-portable wrappers"
+  ansible.builtin.stat:
+    path: "{{ hm_home }}/.local/bin/nix-store"
+  register: hm_preflight_nix_store
+
+- name: "Preflight: store inode headroom"
+  when: hm_preflight_nix_store.stat.exists
+  block:
+    # nix-portable installs its own runtime into the store without a GC root,
+    # so a keep-derivations=false GC deletes it and the next nix call has to
+    # download ~70k inodes again. Pin it first.
+    - name: "Preflight: pin the nix-portable runtime as an indirect GC root"
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          ver=$({{ hm_home }}/.local/bin/nix --version | awk '{print $3}')
+          rt=$(ls -d {{ hm_home }}/.nix-portable/nix/store/*-nix-"$ver" | head -1)
+          {{ hm_home }}/.local/bin/nix-store --add-root \
+            {{ hm_home }}/.nix-portable/nix/var/nix/gcroots/auto/nix-portable-runtime \
+            --indirect -r "$rt"
+      environment: "{{ hm_build_env }}"
+      changed_when: true
+      failed_when: false
+
+    - name: "Preflight: free inodes on the home filesystem"
+      ansible.builtin.command:
+        cmd: "stat -f -c %d {{ hm_home | quote }}"
+      register: hm_preflight_iavail
+      changed_when: false
+      failed_when: false
+
+    - name: "Preflight: reclaim store inodes when headroom is low"
+      when:
+        - hm_preflight_iavail.rc == 0
+        - (hm_preflight_iavail.stdout | trim | int) < (hm_min_free_inodes | int)
+      block:
+        - name: "Preflight: keep only recent HM generations"
+          ansible.builtin.command:
+            cmd: >-
+              {{ hm_home }}/.local/bin/nix-env
+              -p /nix/var/nix/profiles/per-user/root/home-manager
+              --delete-generations +{{ hm_keep_generations }}
+          environment: "{{ hm_build_env }}"
+          changed_when: true
+          failed_when: false
+
+        # keep-derivations (Nix default) pins the source tree of every live
+        # generation, so a plain GC reclaims nothing once the store has filled
+        # up with old nixpkgs revs. Live outputs stay valid either way; only
+        # .drv files and unreferenced sources go away.
+        - name: "Preflight: collect garbage"
+          ansible.builtin.command:
+            cmd: >-
+              {{ hm_home }}/.local/bin/nix-store --gc
+              --option keep-derivations false
+          environment: "{{ hm_build_env }}"
+          changed_when: true
+          failed_when: false

@@ -47,5 +47,7 @@
     # The activation's installPackages step builds home-manager-path with
     # nix-portable; use the same reliable runtime/sandbox as hm_build.
     NP_RUNTIME: "bwrap"
-    NIX_CONFIG: "sandbox = true"
+    # installPackages also substitutes (llm-agents packages live on
+    # cache.numtide.com); keep the same cache set as hm_build.
+    NIX_CONFIG: "sandbox = true\n{{ hm_nix_config }}"
   changed_when: true
