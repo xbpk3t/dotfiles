@@ -2,7 +2,8 @@
 
 # 新 host 骨架生成器（CHANGES-TODO T15）。
 #
-#   nu scripts/new-host.nu <family> <machine> [--base <_base 名称>] [--dry-run]
+#   task nix:nixos-anywhere:new-host FAMILY=<family> MACHINE=<machine> [BASE=<_base 名称>] [DRY_RUN=true]
+#   或：nu .taskfile/nix/scripts/new-host.nu <family> <machine> [--base <_base 名称>] [--dry-run]
 #
 # 只做四件事：
 #   1. 校验 family / machine 匹配 [a-z0-9]+(-[a-z0-9]+)*（它们会拼成 hostname）
@@ -25,9 +26,9 @@
 
 const NAME_PATTERN = '^[a-z0-9]+(-[a-z0-9]+)*$'
 
-# 仓库根：脚本在 scripts/ 下，往上一层。
+# 仓库根：脚本在 .taskfile/nix/scripts/ 下，往上三层（scripts -> nix -> .taskfile -> repo）。
 def repo-root []: nothing -> path {
-    $env.FILE_PWD | path join '..' | path expand
+    $env.FILE_PWD | path join '..' '..' '..' | path expand
 }
 
 def validate-segment [label: string, value: string]: nothing -> nothing {
