@@ -1,0 +1,33 @@
+# Dependabot：只负责 GitHub Actions 的 `uses:` 版本。
+#
+# 分工（CHANGES-TODO T20）：
+#   - dependabot      → .github/workflows/*.yml 里的 `uses:` 版本
+#   - update-flake-lock.yml（每周 cron）→ flake.lock
+#   - deploy.yml（push）→ 部署
+# 三层各管各的，不重叠。所以这里**不**开 `nix` ecosystem：flake.lock 已经由
+# 现有 cron 统一刷新，两套机制同时改它只会互相打架。
+#
+# 第一版刻意不加 `cooldown`：该字段只对部分 ecosystem 生效，先观察一轮
+# PR 的噪声和节奏，需要时再加。
+version: 2
+
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      # 与 update-flake-lock 的周六 15:00 CST 错开，避免同一天堆两个自动化 PR。
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Shanghai"
+    # 所有 action 的 bump 合成一个 PR，减少 review 面。
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "ci"
+    labels:
+      - "dependencies"
+      - "github-actions"
+    open-pull-requests-limit: 3
