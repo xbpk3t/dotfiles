@@ -8,6 +8,10 @@
   ];
 
   modules = {
+    # 验证体跑在 VM 里，没有蓝牙芯片：desktop base 的 mkDefault true 在这里关掉。
+    # blueman 仍随 gnome 开，但没有 bluez/bluetoothd 时它只是空壳，不影响求值。
+    hardware.bluetooth.enable = lib.mkForce false;
+
     # 验证体没有电池/背光/打印机/扫描仪/指纹：关掉笔记本向的桌面能力，
     # 其余桌面栈保留以验证真实 closure。
     # Phase 6：只取 nyx 的 CachyOS 内核，关掉 ananicy/scx，保持单变量。

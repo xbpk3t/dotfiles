@@ -16,16 +16,8 @@ in
   config = mkIf cfg.enable {
     systemd.defaultUnit = "graphical.target";
 
-    # Experimental：显示已连接设备的电量；FastConnectable：重连更快，代价是略增待机功耗。
-    # 不写 Policy.AutoEnable：NixOS 的 bluetooth 模块已把它默认成 cfg.powerOnBoot（默认 true）。
-    # 想关自动启用就设 hardware.bluetooth.powerOnBoot = false，不要直接覆盖 INI。
-    hardware.bluetooth = {
-      enable = true;
-      settings.General = {
-        Experimental = true;
-        FastConnectable = true;
-      };
-    };
+    # 蓝牙硬件开关不在这里（modules.hardware.bluetooth），见文件头注释：
+    # 蓝牙是 hardware 能力，与 GNOME 无关。这里只留配对的托盘 applet。
 
     services = {
       xserver = {
@@ -75,6 +67,8 @@ in
       # [bluetooth] # connect [hex-address]
       # Bluetooth devices automatically connect with bluetoothctl as well:
       # [bluetooth] # trust [hex-address]
+      # 依赖 modules.hardware.bluetooth.enable（bluez + bluetoothd 由那个模块提供）；
+      # 没开硬件开关时 blueman 只是空壳，桌面类型层两个开关一起开。
       blueman.enable = true;
     };
 

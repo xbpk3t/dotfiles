@@ -35,6 +35,7 @@
     inputs.sops-nix.nixosModules.sops
     ../../../modules/nixos/kernel
     ../../../modules/nixos/desktop
+    ../../../modules/nixos/hardware
     ../../../modules/nixos/infra
     (mylib.relativeToRoot "secrets/default.nix")
     # disko 必须无条件 import：imports 在 module 求值前展开，条件依赖 config
@@ -60,6 +61,11 @@
   boot.enableContainers = true;
 
   modules = {
+    # 物理机的硬件能力。desktop 类型层意味着「人摸得到的台机/笔记本」，
+    # 蓝牙是这类机器的硬件能力，与 GNOME 无关（见 modules/nixos/hardware/bluetooth.nix）。
+    # 无蓝牙硬件的机器/VPS 用 mkForce false 关掉，见 hosts/nixos-ws/vps。
+    hardware.bluetooth.enable = lib.mkDefault true;
+
     # 系统级加固（T6 优先 4 项）：speechd / nix-daemon OOM / strict shell checks /
     # nix-ld + AppImage binfmt。strictShellChecks 先不开，见 modules/nixos/kernel/system-hardening.nix。
     system.hardening.enable = lib.mkDefault true;
