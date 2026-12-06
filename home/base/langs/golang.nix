@@ -8,15 +8,16 @@ let
   cfg = config.modules.langs.golang;
 in
 {
-  options.modules.langs.golang.enable = lib.mkEnableOption "Go toolchain";
+  # statix: 重复的 `options` 键会被报 repeated_keys，这里收成一个 attrset。
+  options.modules.langs.golang = {
+    enable = lib.mkEnableOption "Go toolchain";
 
-  options.modules.langs.golang.gotools.enable =
-    lib.mkEnableOption "gotools (present / stringer / goimports 等)";
+    gotools.enable = lib.mkEnableOption "gotools (present / stringer / goimports 等)";
 
-  # 原 home/base/sys 的 modules.sys.basePackages：只装 go-swag + cobra-cli，
-  # 跟 sys 无关，是 Go 的 API/CLI 脚手架，所以并入本模块。
-  options.modules.langs.golang.scaffolding.enable =
-    lib.mkEnableOption "Go API/CLI scaffolding (go-swag / cobra-cli)";
+    # 原 home/base/sys 的 modules.sys.basePackages：只装 go-swag + cobra-cli，
+    # 跟 sys 无关，是 Go 的 API/CLI 脚手架，所以并入本模块。
+    scaffolding.enable = lib.mkEnableOption "Go API/CLI scaffolding (go-swag / cobra-cli)";
+  };
 
   config = lib.mkIf cfg.enable {
     home.packages =
