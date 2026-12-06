@@ -15,7 +15,7 @@ vars:
     - yamllint
     - golangci-lint
     - golangci-lint-full
-    - markdownlint
+    - rumdl
     - nilaway
     - betteralign
     - gitleaks

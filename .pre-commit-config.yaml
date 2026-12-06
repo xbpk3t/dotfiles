@@ -273,10 +273,12 @@ repos:
         pass_filenames: false
         entry: caddy adapt --config hosts/nixos-vps/dev/Caddyfile
 
-      - id: markdownlint
+      # [2026-12] markdownlint -> rumdl：规则覆盖是超集、全仓 md 从 ~1.1s 降到 ~35ms。
+      # 规则选项和「为什么禁用某条」都搬到 .github/linters/.rumdl.toml。
+      - id: rumdl
         name: Lint Markdown files
         alias: md
-        entry: markdownlint -c .github/linters/markdownlint.yml
+        entry: rumdl check --config .github/linters/.rumdl.toml
         types: [markdown]
         language: system
         # 原来的 ^blog/ 是死代码（仓里没有 blog/ 目录）。改成覆盖全仓 md。
@@ -286,7 +288,7 @@ repos:
         #   2) 存量违规基线（TODO: 逐个修完后从列表里删掉，不要长期留）
         exclude: |
           (?x)^(
-            \.hammerspoon/Spoons/.*|
+            home/darwin/\.hammerspoon/Spoons/.*|
             home/base/AI/skills/.*|
             hosts/_base/hm/.*|
             hosts/_base/sm-vps/ansible/README\.md|

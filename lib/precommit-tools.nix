@@ -26,7 +26,6 @@ with pkgs;
   golangci-lint
   hadolint
   kdlfmt
-  markdownlint-cli
   nixfmt
   opentofu
   pre-commit
