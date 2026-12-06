@@ -18,12 +18,16 @@ let
 
   # system-manager 环境和 NixOS 不同；只有 profile 存在时才做 count prune，
   # 且失败不阻塞后面的 GC。
-  pruneScript = pkgs.writeShellScript "sm-nix-prune-generations" ''
-    set -eu
-    if [ -e /nix/var/nix/profiles/system ]; then
-      ${pkgs.nix}/bin/nix-env -p /nix/var/nix/profiles/system --delete-generations +3 || true
-    fi
-  '';
+  # 用 writeShellApplication 而不是 writeShellScript：前者在 build 时跑
+  # shellcheck（set -euo pipefail 也由它注入）。
+  pruneScript = pkgs.writeShellApplication {
+    name = "sm-nix-prune-generations";
+    text = ''
+      if [ -e /nix/var/nix/profiles/system ]; then
+        ${pkgs.nix}/bin/nix-env -p /nix/var/nix/profiles/system --delete-generations +3 || true
+      fi
+    '';
+  };
 in
 {
   _file = ./gc.nix;
@@ -35,7 +39,7 @@ in
       description = "Nix store garbage collection (daily, keep last 3 generations + 7d)";
       serviceConfig = {
         Type = "oneshot";
-        ExecStartPre = pruneScript;
+        ExecStartPre = "${pruneScript}/bin/sm-nix-prune-generations";
         ExecStart = "${pkgs.nix}/bin/nix-collect-garbage --delete-older-than 7d";
       };
     };

@@ -43,23 +43,32 @@ let
 
   daguScript =
     name: command:
-    pkgs.writeShellScript name ''
-      export PATH=${schedulerPath}
-      source ${config.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh
-      exec ${daguBin} ${command} "$@"
-    '';
+    pkgs.writeShellApplication {
+      inherit name;
+      # source 的是 store 里的 hm-session-vars.sh；shellcheck 不跟随 source，
+      # 放过 SC1090/SC1091。
+      excludeShellChecks = [
+        "SC1090"
+        "SC1091"
+      ];
+      text = ''
+        export PATH=${schedulerPath}
+        source ${config.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh
+        exec ${daguBin} ${command} "$@"
+      '';
+    };
 
   schedulerScript = daguScript "dagu-scheduler" "scheduler --dags=${config.home.homeDirectory}/.dagu/dags";
   serverScript = daguScript "dagu-server" "server";
 
-  mkDaguService = description: execStart: {
+  mkDaguService = description: script: {
     Unit = {
       Description = description;
       # sops-nix 的 user service 先把 secret 文件生成到 /run/user/<uid>/secrets.d。
       After = [ "sops-nix.service" ];
     };
     Service = {
-      ExecStart = execStart;
+      ExecStart = lib.getExe script;
       Restart = "always";
       RestartSec = 10;
       WorkingDirectory = config.home.homeDirectory;
@@ -175,7 +184,7 @@ in
         domain = "user";
         config = {
           Label = "local.dagu.scheduler";
-          ProgramArguments = [ "${schedulerScript}" ];
+          ProgramArguments = [ "${schedulerScript}/bin/dagu-scheduler" ];
           RunAtLoad = true;
           KeepAlive = true;
           ThrottleInterval = 10;
@@ -192,11 +201,11 @@ in
     # Linux：systemd user service（VPS 已开 linger，无需登录即常驻）。
     (lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
       systemd.user.services.dagu-scheduler = lib.mkIf cfg.enable (
-        mkDaguService "Dagu scheduler" "${schedulerScript}"
+        mkDaguService "Dagu scheduler" schedulerScript
       );
 
       systemd.user.services.dagu-web = lib.mkIf (cfg.enable && cfg.web.enable) (
-        mkDaguService "Dagu web UI" "${serverScript}"
+        mkDaguService "Dagu web UI" serverScript
       );
     })
   ];

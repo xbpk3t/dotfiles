@@ -22,12 +22,15 @@ let
   hostnameFlag = "--hostname=${hostMeta.hostName}";
 
   # Keep derper's STUN replies out of mihomo's policy-routing table.
-  derperPolicyRoute = pkgs.writeShellScript "derper-policy-route" ''
-    op=''${1:?add|del}
-    uid="$(${pkgs.coreutils}/bin/id -u derper)"
-    ${pkgs.iproute2}/bin/ip rule "$op" uidrange "$uid-$uid" lookup main priority 100 2>/dev/null || true
-    ${pkgs.iproute2}/bin/ip -6 rule "$op" uidrange "$uid-$uid" lookup main priority 100 2>/dev/null || true
-  '';
+  derperPolicyRoute = pkgs.writeShellApplication {
+    name = "derper-policy-route";
+    text = ''
+      op=''${1:?add|del}
+      uid="$(${pkgs.coreutils}/bin/id -u derper)"
+      ${pkgs.iproute2}/bin/ip rule "$op" uidrange "$uid-$uid" lookup main priority 100 2>/dev/null || true
+      ${pkgs.iproute2}/bin/ip -6 rule "$op" uidrange "$uid-$uid" lookup main priority 100 2>/dev/null || true
+    '';
+  };
 in
 {
   # https://nixos.wiki/wiki/Tailscale
@@ -290,8 +293,8 @@ in
           serviceConfig = {
             Type = "oneshot";
             RemainAfterExit = true;
-            ExecStart = "${derperPolicyRoute} add";
-            ExecStop = "${derperPolicyRoute} del";
+            ExecStart = "${derperPolicyRoute}/bin/derper-policy-route add";
+            ExecStop = "${derperPolicyRoute}/bin/derper-policy-route del";
           };
         };
       };

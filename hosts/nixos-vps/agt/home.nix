@@ -9,17 +9,21 @@ let
   tailnetIp = hostMeta.tailscale.ip;
 
   # 备份 agt 上的项目、未提交 WIP 和 agent 状态到 R2（restic 仓库 rclone:r2:agt-backup）。
-  backupScript = pkgs.writeShellScript "restic-backup-agt" ''
-    export PATH=${config.home.profileDirectory}/bin:/run/current-system/sw/bin:/usr/bin:/bin
-    exec ${pkgs.restic}/bin/restic -r rclone:r2:agt-backup backup \
-      ${config.home.homeDirectory}/Desktop \
-      ${config.home.homeDirectory}/.claude \
-      ${config.home.homeDirectory}/.codex \
-      ${config.home.homeDirectory}/.config/opencode \
-      --password-file ${config.sops.secrets.RESTIC_PASSWORD.path} \
-      --exclude .git --exclude node_modules \
-      --exclude dist --exclude public --exclude .DS_Store --tag agt
-  '';
+  # writeShellApplication：build 时跑 shellcheck（set -euo pipefail 也由它注入）。
+  backupScript = pkgs.writeShellApplication {
+    name = "restic-backup-agt";
+    text = ''
+      export PATH=${config.home.profileDirectory}/bin:/run/current-system/sw/bin:/usr/bin:/bin
+      exec ${pkgs.restic}/bin/restic -r rclone:r2:agt-backup backup \
+        ${config.home.homeDirectory}/Desktop \
+        ${config.home.homeDirectory}/.claude \
+        ${config.home.homeDirectory}/.codex \
+        ${config.home.homeDirectory}/.config/opencode \
+        --password-file ${config.sops.secrets.RESTIC_PASSWORD.path} \
+        --exclude .git --exclude node_modules \
+        --exclude dist --exclude public --exclude .DS_Store --tag agt
+    '';
+  };
 in
 {
   imports = [
@@ -197,7 +201,7 @@ in
     };
     Service = {
       Type = "oneshot";
-      ExecStart = "${backupScript}";
+      ExecStart = "${backupScript}/bin/restic-backup-agt";
     };
   };
 

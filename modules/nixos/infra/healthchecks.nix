@@ -13,28 +13,33 @@
 let
   cfg = config.modules.infra.healthchecks;
 
-  pingScript = pkgs.writeShellScript "healthchecks-ping" ''
-    set -eu
-    url="$(cat "$CREDENTIALS_DIRECTORY/ping-url")"
-    ${lib.optionalString cfg.disk.enable ''
-      disk_usage="$(${pkgs.coreutils}/bin/df --output=pcent ${lib.escapeShellArg cfg.disk.path} | ${pkgs.coreutils}/bin/tail -n 1 | ${pkgs.coreutils}/bin/tr -dc '0-9')"
-      if [ "$disk_usage" -ge ${toString cfg.disk.maxUsagePercent} ]; then
-        exec ${pkgs.curl}/bin/curl -fsS --retry 3 --max-time 10 "$url/fail"
-      fi
-    ''}
-    ${lib.optionalString cfg.rebootPending.enable ''
-      current_kernel="$(${pkgs.findutils}/bin/find /run/current-system/kernel-modules/lib/modules -mindepth 1 -maxdepth 1 -printf '%f\\n' | ${pkgs.coreutils}/bin/head -n 1)"
-      if [ "$(${pkgs.coreutils}/bin/uname -r)" != "$current_kernel" ]; then
-        exec ${pkgs.curl}/bin/curl -fsS --retry 3 --max-time 10 "$url/fail"
-      fi
-    ''}
-    ${lib.optionalString (cfg.healthUrl != null) ''
-      if ! ${pkgs.curl}/bin/curl -fsS --max-time 5 --retry 2 ${lib.escapeShellArg cfg.healthUrl} >/dev/null; then
-        exec ${pkgs.curl}/bin/curl -fsS --retry 3 --max-time 10 "$url/fail"
-      fi
-    ''}
-    exec ${pkgs.curl}/bin/curl -fsS --retry 3 --max-time 10 "$url"
-  '';
+  pingScript = pkgs.writeShellApplication {
+    name = "healthchecks-ping";
+    # CREDENTIALS_DIRECTORY 是 systemd 注入的环境变量（见下方 LoadCredential），
+    # shellcheck 看不到它，所以放过 SC2154。
+    excludeShellChecks = [ "SC2154" ];
+    text = ''
+      url="$(cat "$CREDENTIALS_DIRECTORY/ping-url")"
+      ${lib.optionalString cfg.disk.enable ''
+        disk_usage="$(${pkgs.coreutils}/bin/df --output=pcent ${lib.escapeShellArg cfg.disk.path} | ${pkgs.coreutils}/bin/tail -n 1 | ${pkgs.coreutils}/bin/tr -dc '0-9')"
+        if [ "$disk_usage" -ge ${toString cfg.disk.maxUsagePercent} ]; then
+          exec ${pkgs.curl}/bin/curl -fsS --retry 3 --max-time 10 "$url/fail"
+        fi
+      ''}
+      ${lib.optionalString cfg.rebootPending.enable ''
+        current_kernel="$(${pkgs.findutils}/bin/find /run/current-system/kernel-modules/lib/modules -mindepth 1 -maxdepth 1 -printf '%f\\n' | ${pkgs.coreutils}/bin/head -n 1)"
+        if [ "$(${pkgs.coreutils}/bin/uname -r)" != "$current_kernel" ]; then
+          exec ${pkgs.curl}/bin/curl -fsS --retry 3 --max-time 10 "$url/fail"
+        fi
+      ''}
+      ${lib.optionalString (cfg.healthUrl != null) ''
+        if ! ${pkgs.curl}/bin/curl -fsS --max-time 5 --retry 2 ${lib.escapeShellArg cfg.healthUrl} >/dev/null; then
+          exec ${pkgs.curl}/bin/curl -fsS --retry 3 --max-time 10 "$url/fail"
+        fi
+      ''}
+      exec ${pkgs.curl}/bin/curl -fsS --retry 3 --max-time 10 "$url"
+    '';
+  };
 in
 {
   options.modules.infra.healthchecks = {
@@ -96,7 +101,7 @@ in
         Type = "oneshot";
         DynamicUser = true;
         LoadCredential = "ping-url:${cfg.urlFile}";
-        ExecStart = pingScript;
+        ExecStart = "${pingScript}/bin/healthchecks-ping";
         NoNewPrivileges = true;
         PrivateTmp = true;
         ProtectHome = true;
