@@ -47,6 +47,15 @@ in
         # 允许信任 flake.nix 的 nixConfig（如 substituters / trusted-public-keys）
         accept-flake-config = true;
 
+        # 并行求值。真正的开关是 eval-cores，不是 experimental feature：
+        #   - eval-cores = 0  → 用满所有核做求值（Determinate 专有，上游 nix
+        #     不认这个选项：`nix flake check --eval-cores` 在 2.35.6 上报
+        #     "unrecognised flag"）
+        #   - extra-experimental-features = parallel-eval 只是解锁
+        #     builtins.parallel 这个函数，不会让求值本身并行
+        # 0 = 不写死核数，换机器不用改。
+        eval-cores = 0;
+
         # 允许当前用户读取受限配置并使用额外缓存
         trusted-users = [
           "root"
