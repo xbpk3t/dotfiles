@@ -5,6 +5,13 @@
   system = "x86_64-linux";
   stateVersion = "24.11";
 
+  hardware = {
+    cpuCores = 4;
+    memGiB = 4;
+    bwMbps = 6;
+    rttMs = 30;
+  };
+
   # sm-vps 都是 VPS 角色（fleet 角色事实；sm 的 join 由 ansible bootstrap 完成）。
   tailscale = {
     role = "vps";

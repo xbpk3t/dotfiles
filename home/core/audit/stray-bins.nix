@@ -93,77 +93,81 @@ in
     # 脚本走 writeShellApplication：自带 shellcheck（nix build 时就会跑），
     # 比手写多行 '' 字符串更安全。
     home.activation.strayBins = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      run ${lib.getExe (pkgs.writeShellApplication {
-        name = "stray-bins-audit";
-        runtimeInputs = [
-          pkgs.coreutils
-          pkgs.findutils
-          pkgs.jq
-        ];
-        text = ''
-          set -uo pipefail
+      run ${
+        lib.getExe (
+          pkgs.writeShellApplication {
+            name = "stray-bins-audit";
+            runtimeInputs = [
+              pkgs.coreutils
+              pkgs.findutils
+              pkgs.jq
+            ];
+            text = ''
+              set -uo pipefail
 
-          home="''${HOME:?}"
-          out="${stateFile}"
-          mkdir -p "$(dirname "$out")"
+              home="''${HOME:?}"
+              out="${stateFile}"
+              mkdir -p "$(dirname "$out")"
 
-          # knownBins 以 JSON 传进来，避免在 shell 里手拼引号。
-          known='${builtins.toJSON cfg.knownBins}'
-          ignore='${builtins.toJSON cfg.ignoreGlobs}'
+              # knownBins 以 JSON 传进来，避免在 shell 里手拼引号。
+              known='${builtins.toJSON cfg.knownBins}'
+              ignore='${builtins.toJSON cfg.ignoreGlobs}'
 
-          # 每条记录：{dir, name, kind, target, ignored}
-          # kind: symlink | file | broken
-          report=$(
-            for dir in ${lib.escapeShellArgs cfg.dirs}; do
-              abs="$home/$dir"
-              [ -d "$abs" ] || continue
-              # 只扫目录第一层的条目；不递归。括号不能省：find 的 -o 优先级比
-              # 隐式 -a 低，漏括号会让 -maxdepth 只作用于最后一个分支。
-              find "$abs" -maxdepth 1 -mindepth 1 \( -type f -o -type l \) 2>/dev/null |
-              while IFS= read -r path; do
-                name=$(basename "$path")
-                if [ -L "$path" ]; then
-                  target=$(readlink -f "$path" 2>/dev/null || true)
-                  if [ -e "$path" ]; then kind=symlink; else kind=broken; fi
-                else
-                  target=""
-                  kind="file"
-                fi
+              # 每条记录：{dir, name, kind, target, ignored}
+              # kind: symlink | file | broken
+              report=$(
+                for dir in ${lib.escapeShellArgs cfg.dirs}; do
+                  abs="$home/$dir"
+                  [ -d "$abs" ] || continue
+                  # 只扫目录第一层的条目；不递归。括号不能省：find 的 -o 优先级比
+                  # 隐式 -a 低，漏括号会让 -maxdepth 只作用于最后一个分支。
+                  find "$abs" -maxdepth 1 -mindepth 1 \( -type f -o -type l \) 2>/dev/null |
+                  while IFS= read -r path; do
+                    name=$(basename "$path")
+                    if [ -L "$path" ]; then
+                      target=$(readlink -f "$path" 2>/dev/null || true)
+                      if [ -e "$path" ]; then kind=symlink; else kind=broken; fi
+                    else
+                      target=""
+                      kind="file"
+                    fi
 
-                # 白名单命中 → 直接跳过，不写进报告。
-                if jq -e --arg d "$dir" --arg n "$name" '.[$d] // [] | index($n)' <<<"$known" >/dev/null 2>&1; then
-                  continue
-                fi
+                    # 白名单命中 → 直接跳过，不写进报告。
+                    if jq -e --arg d "$dir" --arg n "$name" '.[$d] // [] | index($n)' <<<"$known" >/dev/null 2>&1; then
+                      continue
+                    fi
 
-                # ignoreGlobs 命中 → 记录但标记 ignored。
-                ignored="false"
-                while IFS= read -r pat; do
-                  [ -z "$pat" ] && continue
-                  # shellcheck disable=SC2254  # 需要 glob 语义
-                  case "$name" in $pat) ignored="true"; break ;; esac
-                done < <(jq -r '.[]' <<<"$ignore")
+                    # ignoreGlobs 命中 → 记录但标记 ignored。
+                    ignored="false"
+                    while IFS= read -r pat; do
+                      [ -z "$pat" ] && continue
+                      # shellcheck disable=SC2254  # 需要 glob 语义
+                      case "$name" in $pat) ignored="true"; break ;; esac
+                    done < <(jq -r '.[]' <<<"$ignore")
 
-                jq -nc \
-                  --arg dir "$dir" --arg name "$name" --arg kind "$kind" \
-                  --arg target "$target" --argjson ignored "$ignored" \
-                  '{dir:$dir,name:$name,kind:$kind,target:$target,ignored:$ignored}'
-              done
-            done
-          )
+                    jq -nc \
+                      --arg dir "$dir" --arg name "$name" --arg kind "$kind" \
+                      --arg target "$target" --argjson ignored "$ignored" \
+                      '{dir:$dir,name:$name,kind:$kind,target:$target,ignored:$ignored}'
+                  done
+                done
+              )
 
-          # 汇总成一个 JSON 数组；空报告也写，保证文件始终存在且格式稳定。
-          jq -s '.' <<<"''${report:-}" >"$out" 2>/dev/null || printf '[]\n' >"$out"
+              # 汇总成一个 JSON 数组；空报告也写，保证文件始终存在且格式稳定。
+              jq -s '.' <<<"''${report:-}" >"$out" 2>/dev/null || printf '[]\n' >"$out"
 
-          total=$(jq 'length' "$out")
-          active=$(jq '[.[] | select(.ignored == false)] | length' "$out")
+              total=$(jq 'length' "$out")
+              active=$(jq '[.[] | select(.ignored == false)] | length' "$out")
 
-          if [ "$total" -eq 0 ]; then
-            echo "stray-bins: clean"
-          else
-            echo "stray-bins: $active new, $((total - active)) ignored; see $out"
-          fi
-        '';
-      })}
+              if [ "$total" -eq 0 ]; then
+                echo "stray-bins: clean"
+              else
+                echo "stray-bins: $active new, $((total - active)) ignored; see $out"
+              fi
+            '';
+          }
+        )
+      }
     '';
   };
 }

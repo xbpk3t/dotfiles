@@ -43,10 +43,21 @@ let
         readOnly = true;
       };
     }
-    // lib.mapAttrs (name: _: lib.mkOption {
-      description = "端口条目 ${name}。";
-      type = portEntry;
-    }) (builtins.removeAttrs values [ "mk" "legacy" ]);
+    //
+      lib.mapAttrs
+        (
+          name: _:
+          lib.mkOption {
+            description = "端口条目 ${name}。";
+            type = portEntry;
+          }
+        )
+        (
+          builtins.removeAttrs values [
+            "mk"
+            "legacy"
+          ]
+        );
   };
 in
 {

@@ -14,7 +14,10 @@ let
   ports = import ../lib/ports.nix;
 
   # 去掉构造器，只剩数据条目。
-  entries = builtins.removeAttrs ports [ "mk" "legacy" ];
+  entries = builtins.removeAttrs ports [
+    "mk"
+    "legacy"
+  ];
   names = builtins.attrNames entries;
 
   ids = map (n: entries.${n}.id) names;
@@ -25,18 +28,12 @@ let
   dupIds = builtins.filter (x: countOf x ids > 1) ids;
   dupHttps = builtins.filter (x: countOf x https > 1) https;
 
-  missingFields = builtins.filter (
-    n: !(entries.${n} ? id) || !(entries.${n} ? http)
-  ) names;
+  missingFields = builtins.filter (n: !(entries.${n} ? id) || !(entries.${n} ? http)) names;
 
   derived = builtins.filter (n: entries.${n}.http >= 20000) names;
   badDerived = builtins.filter (n: entries.${n}.http > 29999) derived;
 
-  allTestsPass =
-    dupIds == [ ]
-    && dupHttps == [ ]
-    && missingFields == [ ]
-    && badDerived == [ ];
+  allTestsPass = dupIds == [ ] && dupHttps == [ ] && missingFields == [ ] && badDerived == [ ];
 in
 {
   testResults = {
@@ -46,7 +43,7 @@ in
       missingFields
       badDerived
       ;
-    allTestsPass = allTestsPass;
+    inherit allTestsPass;
   };
 
   assertion = lib.assertMsg allTestsPass ''
