@@ -76,6 +76,10 @@ in
         # modules.devops.herdr-app.enable），配置走 files/herdr-app 的软链。
         # 两套并存会抢同一个 app 入口，所以 cask 注释掉。
         # "herdr-app"
+        # herdr-app：桌面 app；本地 core 由 app 首次启动时自行安装（签名 bundle，
+        # 保持 macOS Full Disk Access 授权稳定），不走 nix。
+        # NOTE: [2026-11-15] 也可以直接走 llm-agents 的 herdr-app，之后再看。如果之后 linux desktop上要用 herdr-app，就走 llm-agents
+        # "herdr-app"
 
         # rex-app：Superlogical 的终端 app，它自带 server（所以 mba 上
         # modules.devops.rex.server = false）。CLI 也不由 nix 装
