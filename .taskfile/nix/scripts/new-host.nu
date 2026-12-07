@@ -43,17 +43,33 @@ def validate-segment [label: string, value: string]: nothing -> nothing {
 }
 
 def validate-base [root: path, base: string]: nothing -> path {
-    let path = $root | path join 'hosts' '_base' $base
+    let base_root = $root | path join 'hosts' '_base'
+    # 本脚本只生成 NixOS host（kind = "nixos"）：base 必须有 default.nix +
+    # home.nix；sm-vps 是 systemManager，hm/nixos-wsl 缺模板文件，都不能选。
+    let available = (
+        ls $base_root
+        | where type == dir
+        | get name
+        | each {|p| $p | path basename }
+        | where {|b|
+            let dir = $base_root | path join $b
+            [
+                ($b != 'sm-vps')
+                (($dir | path join 'default.nix') | path exists)
+                (($dir | path join 'home.nix') | path exists)
+            ] | all {|ok| $ok }
+        }
+        | sort
+    )
+    let path = $base_root | path join $base
     if not ($path | path exists) {
-        let available = (
-            ls ($root | path join 'hosts' '_base')
-            | where type == dir
-            | get name
-            | each {|p| $p | path basename }
-            | sort
-        )
         error make {
             msg: $'base 不存在: hosts/_base/($base)。可选: ($available | str join ", ")'
+        }
+    }
+    if not ($base in $available) {
+        error make {
+            msg: $'base 不可用: hosts/_base/($base)（需要 default.nix + home.nix，且不能是 systemManager）。可选: ($available | str join ", ")'
         }
     }
     $path
@@ -61,7 +77,9 @@ def validate-base [root: path, base: string]: nothing -> path {
 
 # meta.nix 只写「跨机事实」里模板能确定的部分；hostName/name/path 由路径派生，
 # 写进去会被 lib/fleet/nodes.nix 的 forbidden 断言拦下。
-def render-meta [family: string, machine: string, state_version: string]: nothing -> string {
+def render-meta [family: string, machine: string, state_version: string, base: string]: nothing -> string {
+    # role 会决定 tailscale auth key / device tag：VPS base → vps，其余 → ws。
+    let role = if $base == 'nixos-vps' { 'vps' } else { 'ws' }
     $'# ($machine): fleet-visible facts only.
 # 节点名由路径 hosts/($family)/($machine) 派生为 "($family)-($machine)"。
 #
@@ -77,7 +95,7 @@ def render-meta [family: string, machine: string, state_version: string]: nothin
   stateVersion = "($state_version)";
 
   tailscale = {
-    role = "ws";
+    role = "($role)";
   };
 
   ssh = {
@@ -126,15 +144,16 @@ def render-home [base: string]: nothing -> string {
 
 # 骨架只从 base 复制「模板能确定」的文件。disko.nix / hardware.nix 刻意不复制：
 # 前者需要真实设备名，后者需要到货后实测。
+# 先校验 base 再 mkdir：base 缺文件时不能在目标路径留下半成品目录。
 def copy-skeleton [root: path, base: string, target: path]: nothing -> nothing {
     let base_dir = $root | path join 'hosts' '_base' $base
-    mkdir $target
     for f in ['default.nix' 'home.nix'] {
         let src = $base_dir | path join $f
         if not ($src | path exists) {
             error make { msg: $'base 缺少模板文件: ($src)' }
         }
     }
+    mkdir $target
     null
 }
 
@@ -186,6 +205,7 @@ def main [
     }
 
     let family_dir = $root | path join 'hosts' $family
+    let family_preexisting = ($family_dir | path exists)
     if ($family_dir | path exists) {
         # 家族目录必须同 kind；混 kind 会被 lib/fleet/nodes.nix 断言拦下。
         let existing = (
@@ -211,16 +231,15 @@ def main [
         return
     }
 
-    copy-skeleton $root $base $target
-
     # git 要相对仓库根的路径：绝对路径在 git rm 里行为不一致。
     let rel = $'hosts/($family)/($machine)'
 
     # 从这一刻起，任何失败都必须回滚（目录 + git 索引）。
     # 用 try/catch 包住，避免 git 缺失 / eval 报错时留下半成品目录。
     try {
+        copy-skeleton $root $base $target
         let state_version = '26.05'
-        render-meta $family $machine $state_version | save --force ($target | path join 'meta.nix')
+        render-meta $family $machine $state_version $base | save --force ($target | path join 'meta.nix')
         render-default $base | save --force ($target | path join 'default.nix')
         render-home $base | save --force ($target | path join 'home.nix')
 
@@ -236,6 +255,11 @@ def main [
     } catch {|err|
         # 先删工作区目录，再从索引里移除（顺序反了 git rm --cached 会抱怨文件不存在）。
         if ($target | path exists) { rm --recursive $target }
+        # 本次才新建的 family 目录也要删：空 family 会触发 nodes.nix 的
+        # "family has no machines" 断言，让整个 flake eval 失败。
+        if (not $family_preexisting) and ($family_dir | path exists) and ((ls $family_dir | is-empty)) {
+            rm --recursive $family_dir
+        }
         let undo = (do { cd $root; ^$git rm --cached -r --quiet --ignore-unmatch -- $rel } | complete)
         if $undo.exit_code != 0 {
             print --stderr $'⚠ 清理 git 索引失败，请手动执行：git rm --cached -r ($rel)'
@@ -246,5 +270,5 @@ def main [
     print ''
     print '下一步：'
     print $'  1. 按实际机器补 hardware.nix（facter 报告 / 磁盘 / GPU）'
-    print $'  2. task nix:nixos-anywhere FLAKE=. HOST=root@<ip> PHASES=disko,install'
+    print $'  2. task nix:nixos-anywhere FLAKE=.#($node) HOST=root@<ip> PHASES=disko,install'
 }

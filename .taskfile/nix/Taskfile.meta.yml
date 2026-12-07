@@ -59,7 +59,7 @@ tasks:
         ' | jq -S .
 
   check:
-    desc: "检查 meta.nix 必填字段是否齐全（hardware 四项 + 目录契约）"
+    desc: "检查 meta.nix 必填字段是否齐全（system + hardware 四项）"
     summary: |
       task nix:meta:check
 
@@ -72,9 +72,18 @@ tasks:
           pkgs = import <nixpkgs> { };
           lib = pkgs.lib;
           fleet = import ./lib/fleet { inherit lib; };
-          required = [ "cpuCores" "memGiB" "diskGiB" "system" ];
+          # system 是 host 顶层字段；hardware 是可选块，存在时才要求四项齐全。
+          # 字段名必须与 modules/den/schema.nix 的 hardwareType 一致。
+          requiredTop = [ "system" ];
+          requiredHardware = [ "cpuCores" "memGiB" "bwMbps" "rttMs" ];
           check = name: node:
-            let missing = builtins.filter (k: !(node ? ${k})) required;
+            let
+              missingTop = builtins.filter (k: !(node ? ${k})) requiredTop;
+              missingHw =
+                if node ? hardware
+                then builtins.filter (k: !(node.hardware ? ${k})) requiredHardware
+                else [ ];
+              missing = missingTop ++ missingHw;
             in if missing == [] then null else { inherit name; inherit missing; };
           results = builtins.filter (x: x != null)
             (lib.mapAttrsToList check fleet.nodes);
