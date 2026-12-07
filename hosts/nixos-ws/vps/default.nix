@@ -42,6 +42,11 @@
   # 两套都开会在 fileSystems."/".fsType 上直接冲突（ext4 vs btrfs）。
   modules.disk.desktopLayout.enable = lib.mkForce false;
 
+  # 这台机器 import 了 VPS base，它的 headless 默认会关掉 fontconfig
+  # （fonts.fontconfig.enable = mkDefault false）。但这里是桌面验证体，
+  # GNOME 在跑；fontconfig 关掉会让 /etc/fonts 不生成，中文 fallback 失效。
+  fonts.fontconfig.enable = lib.mkForce true;
+
   # VPS base 用 scripted DHCP；GNOME 桌面需要 NetworkManager 接管网卡。
   # 两者互斥：关掉 scripted DHCP，并显式启用 NM（nixpkgs 的 GNOME 模块
   # 不会自动开 NetworkManager）。否则刷完没有任何 DHCP 客户端，机器无 IP。
