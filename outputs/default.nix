@@ -113,12 +113,9 @@ let
     cfg:
     let
       c = cfg.config;
-      systemd =
+      enabledSystemdServices =
         if (c ? systemd) && (c.systemd ? services) then
-          lib.mapAttrs (name: svc: {
-            enable = svc.enable or true;
-            wantedBy = svc.wantedBy or [ ];
-          }) c.systemd.services
+          lib.attrNames (lib.filterAttrs (_: svc: svc.enable or true) c.systemd.services)
         else
           null;
       firewall =
@@ -138,7 +135,7 @@ let
     {
       schemaVersion = 1;
       hostName = c.networking.hostName or null;
-      inherit systemd firewall;
+      inherit enabledSystemdServices firewall;
     };
 
   # home 先合并，system/nixos/darwin 后覆盖：sm 节点同时有 systemConfig 和

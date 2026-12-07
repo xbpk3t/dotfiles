@@ -26,12 +26,11 @@ let
   fleet = import ./lib/fleet { inherit lib; };
 in {
   # 只挑可 JSON 序列化的视图；lib/fleet 还导出 deployRsNode 等函数。
+  # derperNodes / tailnetNodes 只是 nodes 的过滤，不在这里重复导出。
   nodes = fleet.nodes;
   deployRoutes = fleet.deployRoutes;
-  derperNodes = fleet.derperNodes;
   singboxServers = fleet.singboxServers;
   nezha = fleet.nezha;
-  tailnetNodes = fleet.tailnetNodes;
   checks = fleet.checks;
 }
 '
@@ -69,10 +68,8 @@ def "main json" [] {
         schemaVersion: 1
         nodes: $fleet.nodes
         deployRoutes: $fleet.deployRoutes
-        derperNodes: $fleet.derperNodes
         singboxServers: $fleet.singboxServers
         nezha: $fleet.nezha
-        tailnetNodes: $fleet.tailnetNodes
         checks: $fleet.checks
     } | sorted-json
 }

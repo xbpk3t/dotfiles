@@ -75,7 +75,6 @@ let
     # 不能用 deployDriver 推断：可远程部署 ≠ 可自动部署（USB/工作站/PA 都要排除）。
     auto = (node.deploy or { }).auto or false;
     lifecycle = lifecycleOf node;
-    online = (commentsOf node).online or null;
     inherit (node) system;
   }) deployableNodes;
 
