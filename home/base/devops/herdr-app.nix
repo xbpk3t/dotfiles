@@ -115,11 +115,20 @@ in
     # 顶层文件 + 子目录逐条目：~/.config/herdr-app/<name> 与 <dir>/<entry>。
     # 全部指向工作树，app 写回就落到 repo。repo 里没有文件时这里什么都不链，
     # app 完全按自己的默认状态跑（这是当前选择：settings.json 不纳管）。
+    #
+    # force = true：这些目标文件正是 app GUI 先写过的地方。本模块的落地流程是
+    # 「在 app 里配好 → 拷进 files/herdr-app/ → rebuild」，rebuild 时目标已存在
+    # 且是普通文件，不加 force 会让 activation 以 "Existing file ... is in the way"
+    # 中止（den 的 mkHomeManagerModule 设了 backupFileExtension = null，不会自动备份）。
+    # 前提是文件已提交到 repo；force 会删掉本地旧文件。
     home.file = lib.mkMerge [
       (lib.listToAttrs (
         map (name: {
           name = ".config/herdr-app/${name}";
-          value.source = config.lib.file.mkOutOfStoreSymlink (rawDir + "/${name}");
+          value = {
+            source = config.lib.file.mkOutOfStoreSymlink (rawDir + "/${name}");
+            force = true;
+          };
         }) existing
       ))
       (lib.mkMerge (
@@ -128,7 +137,10 @@ in
           lib.listToAttrs (
             map (entry: {
               name = ".config/herdr-app/${dir}/${entry}";
-              value.source = config.lib.file.mkOutOfStoreSymlink (rawDir + "/${dir}/${entry}");
+              value = {
+                source = config.lib.file.mkOutOfStoreSymlink (rawDir + "/${dir}/${entry}");
+                force = true;
+              };
             }) (existingEntries dir)
           )
         ) entryDirs
