@@ -67,6 +67,38 @@ let
   # architectureOutputs 现在由 genAttrs 对每个 supported system 生成，hasAttr 恒真；
   # 真正的节点覆盖要看 nodesBySystem，否则某个系统的节点被删空也不会报错。
   missingSystemHosts = lib.filter (system: !(builtins.hasAttr system nodesBySystem)) supportedSystems;
+
+  # den 的 flake 输出是自定义命名。如果 den 没产出某个输出、或键名变了，
+  # 上面 `or { }` 会把它静默变成空集，`nix flake check` 照样通过。
+  # 这里用 fleet 的期望节点名和实际产出逐个比对，缺一个就报错。
+  # 注意：只在 perSystem 里求值（那里能安全读 config.flake），顶层 assert
+  # 读 config.flake 会触发 infinite recursion。
+  smHomeNames =
+    system:
+    map (n: n.name) (
+      lib.filter (n: n.kind == "sm" && builtins.pathExists (n.path + "/home.nix")) (
+        nodesBySystem.${system} or [ ]
+      )
+    );
+  missingOutputsFor =
+    system:
+    let
+      check =
+        label: expected: attrs:
+        let
+          missing = lib.filter (n: !(builtins.hasAttr n attrs)) expected;
+        in
+        lib.optional (missing != [ ]) "${system}/${label}: ${lib.concatStringsSep "," missing}";
+      out = architectureOutputs.${system};
+    in
+    lib.flatten [
+      (check "nixosConfigurations" (namesOfKind system "nixos") out.nixosConfigurations)
+      (check "darwinConfigurations" (namesOfKind system "darwin") out.darwinConfigurations)
+      (check "systemConfigs" (namesOfKind system "sm") out.systemConfigs)
+      (check "homeConfigurations" (
+        smHomeNames system ++ namesOfKind system "home"
+      ) out.homeConfigurations)
+    ];
   currentSystem = builtins.currentSystem or null;
 
   # deploy-rs 的 deployChecks 只对“当前求值系统”运行。
@@ -173,6 +205,7 @@ assert lib.assertMsg (
         (import ../lib/fleet/host-metadata-test.nix { inherit (mylib) fleet; })
         (import ../lib/vps-sysctl-test.nix { inherit (mylib) vpsSysctl; })
         (import ../lib/hardware-profile-test.nix { inherit (mylib) hardwareProfile; })
+        (import ../lib/desktop-power-profile-test.nix { inherit (mylib) desktopPowerProfile; })
         (import ../lib/tailscale-test.nix { inherit lib; })
         (import ../lib/mihomo/outbounds-test.nix { inherit lib; })
       ];
@@ -316,7 +349,19 @@ assert lib.assertMsg (
       # 注意：`checks` 是仓库默认质量闸门的统一入口。
       # deploy-rs checks 负责 deployment safety，libChecks 负责仓库内的基础回归测试，
       # hostEvalChecks 负责「flake 输出的每个 host 都能完整求值」的契约。
-      checks = deployChecks // libChecks // hostEvalChecks;
+      #
+      # output-names：den 的 flake 输出是自定义命名，`or { }` 会把「den 未产出 /
+      # 改名」静默变成空集。这里断言 fleet 期望的节点名都在产出里（按 system）。
+      checks =
+        deployChecks
+        // libChecks
+        // hostEvalChecks
+        // lib.optionalAttrs (missingOutputsFor system != [ ]) {
+          "output-names" = throw ''
+            flake: den did not produce expected configuration outputs (or renamed them):
+            ${lib.concatStringsSep "\n" (missingOutputsFor system)}
+          '';
+        };
 
       # nix-unit：lib 纯函数单测（与源码同目录的 *-test.nix），
       # 由 nix-unit 的 flake-parts module 自动生成 checks.<system>.nix-unit，挂进 `nix flake check`。
