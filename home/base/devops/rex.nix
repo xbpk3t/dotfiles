@@ -63,7 +63,12 @@ in
       default = ../../../files/rex/init.lua;
       description = ''
         programs.rex.config 的来源，内容会被写到 ~/.config/rex/init.lua。
-        文件本身在仓库里（files/rex/），改完 rex config reload 生效。
+
+        ⚠ 这是 path，求值时会被拷进 store：部署后 ~/.config/rex/init.lua 指向
+        store 里的只读快照。改仓库文件后需要重新 `home-manager switch` 才生效，
+        `rex config reload` 读到的是旧快照。若要「改完 reload 即生效」，改成
+        mkOutOfStoreSymlink 指回工作树（受上游 option 类型限制时，至少不要
+        期待 reload 生效）。
       '';
     };
   };
@@ -77,5 +82,15 @@ in
 
     # 只有 Linux 有 personal server；darwin 上保持 false。
     services.rex.enable = cfg.server && pkgs.stdenv.hostPlatform.isLinux;
+
+    # server 与 installCli 组合校验：installCli=false 时 programs.rex.package=null，
+    # 但 services.rex 会回退到 flake 自带包，导致 app 自带的 rex 与 service
+    # 跑的 rex 是两个版本、抢同一个 socket。要 server 就必须由 nix 装 CLI。
+    assertions = [
+      {
+        assertion = !(cfg.server && !cfg.installCli && pkgs.stdenv.hostPlatform.isLinux);
+        message = "modules.devops.rex: Linux 上 server=true 时 installCli 也必须为 true（否则 service 会跑 flake 自带 rex，与 app 二进制抢 socket）";
+      }
+    ];
   };
 }

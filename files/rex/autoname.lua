@@ -49,6 +49,8 @@ end
 -- IDs are unique across sessions, so one table covers them all.
 local last_cwd = {}
 local auto_label = {}
+-- id -> 所属 session。清理时只删本 session 的条目，不能误删其它 session 的。
+local id_session = {}
 
 -- Rex's own labels: "shell" for a new pane, and "Block 89abcdef" or "Window 89abcdef" after a reset
 local function is_default(label)
@@ -80,12 +82,22 @@ local function sync_names(session_id, changed_block_id, old_cwd)
     return
   end
 
+  -- 本次 view 里出现过的 block / window id。watcher 是长驻的，pane/tab 关闭后
+  -- 旧条目必须清掉，否则 last_cwd / auto_label 会随会话一直增长。
+  local seen = {}
+
   for _, window in ipairs(view.windows) do
     local window_cwds = {}
+    seen[window.window_id] = true
+    id_session[window.window_id] = session_id
 
     for _, layer in ipairs(window.layers or {}) do
       for _, block in ipairs(layer.blocks or {}) do
         local id = block.block_id
+        seen[id] = true
+        id_session[id] = session_id
+        -- 只给 shell block 记录 cwd：process_changed 对任何 flavor 都会触发，
+        -- 若无条件写 last_cwd，编辑器/herdr 之类的 pane 也会被改成目录名。
         if last_cwd[id] == nil and block.flavor == terminal .. ".shell" then
           last_cwd[id] = block_cwd(session_id, id)
         end
@@ -105,8 +117,11 @@ local function sync_names(session_id, changed_block_id, old_cwd)
           if label == name then
             auto_label[id] = name
           elseif is_automatic(id, label, cwds) then
-            call("session.set_block_label", { session_id = session_id, block_id = id, label = name })
-            auto_label[id] = name
+            -- 只有写入成功才记 auto_label：失败时仍记，会让 is_automatic 以后
+            -- 判 false，这个 pane 永久停在旧自动名上。
+            if call("session.set_block_label", { session_id = session_id, block_id = id, label = name }) ~= nil then
+              auto_label[id] = name
+            end
           end
         end
       end
@@ -117,8 +132,19 @@ local function sync_names(session_id, changed_block_id, old_cwd)
     if name ~= nil and label == name then
       auto_label[window.window_id] = name
     elseif name ~= nil and is_automatic(window.window_id, label, window_cwds) then
-      call("session.set_window_label", { session_id = session_id, window_id = window.window_id, label = name })
-      auto_label[window.window_id] = name
+      if call("session.set_window_label", { session_id = session_id, window_id = window.window_id, label = name }) ~= nil then
+        auto_label[window.window_id] = name
+      end
+    end
+  end
+
+  -- 清理本 session 里已经消失的 id（关闭的 pane/tab）。
+  -- 只删 id_session 指向本 session 的条目；其它 session 的条目不能动。
+  for id, sid in pairs(id_session) do
+    if sid == session_id and not seen[id] then
+      id_session[id] = nil
+      last_cwd[id] = nil
+      auto_label[id] = nil
     end
   end
 end
@@ -126,7 +152,11 @@ end
 -- A shell's directory changed, or its foreground process did
 rex.on(terminal .. ".process_changed", function(ev)
   local old_cwd = last_cwd[ev.block_id]
-  last_cwd[ev.block_id] = block_cwd(ev.session_id, ev.block_id)
+  -- 只为已知的 shell block 更新 cwd；未知 block 交给 sync_names 按 flavor 判断，
+  -- 否则非 shell 的 pane 也会被自动改名成目录名。
+  if last_cwd[ev.block_id] ~= nil then
+    last_cwd[ev.block_id] = block_cwd(ev.session_id, ev.block_id)
+  end
   sync_names(ev.session_id, ev.block_id, old_cwd)
 end)
 

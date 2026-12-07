@@ -82,11 +82,15 @@ end
 
 -- The window (tab) that holds a block, or else the session's active window.
 -- Actions only get ctx.block_id, so look it up in the session view.
+-- 失败/缺字段时返回 nil，而不是直接对 nil 做索引。
 local function window_of(block_id)
   local view = rex.session.view({})
-  for _, window in ipairs(view.windows) do
-    for _, layer in ipairs(window.layers) do
-      for _, block in ipairs(layer.blocks) do
+  if view == nil then
+    return nil
+  end
+  for _, window in ipairs(view.windows or {}) do
+    for _, layer in ipairs(window.layers or {}) do
+      for _, block in ipairs(layer.blocks or {}) do
         if block.block_id == block_id then
           return window.window_id
         end
@@ -105,8 +109,12 @@ rex.action({
     if name == nil then
       return
     end
+    local window_id = window_of(ctx.block_id)
+    if window_id == nil then
+      return
+    end
     local _, err = rex.session.set_window_label({
-      window_id = window_of(ctx.block_id),
+      window_id = window_id,
       label = name,
     })
     if err ~= nil then
