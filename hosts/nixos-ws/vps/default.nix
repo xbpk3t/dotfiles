@@ -42,9 +42,16 @@
   # 两套都开会在 fileSystems."/".fsType 上直接冲突（ext4 vs btrfs）。
   modules.disk.desktopLayout.enable = lib.mkForce false;
 
-  # GNOME 会启用 NetworkManager，而 VPS base 用 scripted DHCP；两者互斥，
-  # 交给 NM 管单网卡 DHCP。
-  networking.useDHCP = lib.mkForce false;
+  # VPS base 用 scripted DHCP；GNOME 桌面需要 NetworkManager 接管网卡。
+  # 两者互斥：关掉 scripted DHCP，并显式启用 NM（nixpkgs 的 GNOME 模块
+  # 不会自动开 NetworkManager）。否则刷完没有任何 DHCP 客户端，机器无 IP。
+  networking = {
+    networkmanager = {
+      enable = true;
+      dns = "systemd-resolved";
+    };
+    useDHCP = lib.mkForce false;
+  };
 
   services = {
     # 虚拟盘不支持 SMART/TRIM，关掉避免验证期出现预期内的失败 unit。

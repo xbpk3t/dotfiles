@@ -65,6 +65,15 @@ in
         # 结果 TUN 只剩 IPv6，DNS/流量全部直连（TLS eof、超时）。必须显式 deny。
         denyInterfaces = [ "Meta" ];
       };
+
+      # 上面的 nooption/denyInterfaces 只作用于 dhcpcd。NetworkManager 宿主
+      # （nixos-ws 桌面）同样会把 DHCP 下发的 DNS 作为 per-link DNS 交给
+      # systemd-resolved，走的正是绕过 TUN 的那条路。让 NM 完全不改
+      # resolv.conf，DNS 统一走 resolved 的 Global DNS（经 TUN 被劫持）。
+      # 注意：这会覆盖 host 里的 networkmanager.dns 设置，mihomo 开启时以本模块为准。
+      networkmanager = mkIf config.networking.networkmanager.enable {
+        dns = mkForce "none";
+      };
     };
 
     # Why 静态 mihomo user：
