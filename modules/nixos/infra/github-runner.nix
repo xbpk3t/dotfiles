@@ -9,6 +9,25 @@ let
   # This is exactly the upstream module's StateDirectory
   # (%S/github-runner/<name>): writable under ProtectSystem=strict.
   runnerHome = "/var/lib/github-runner/${cfg.name}";
+
+  # The upstream unconfigure script deletes the whole StateDirectory when the
+  # runner config changes (e.g. url), which also removes the .ssh material
+  # created by the activation script. Append this to ExecStartPre so it runs
+  # after unconfigure and before the runner starts.
+  sshSetup = pkgs.writeShellScript "github-runner-ssh-setup" ''
+    set -eu
+    install -d -m 0700 "${runnerHome}/.ssh"
+    cat > "${runnerHome}/.ssh/config" <<'EOF'
+    Host *
+      IdentityFile ${config.sops.secrets.GITHUB_RUNNER_SSH_KEY.path}
+      IdentitiesOnly yes
+      StrictHostKeyChecking accept-new
+      UserKnownHostsFile ${runnerHome}/.ssh/known_hosts
+      BatchMode yes
+    EOF
+    touch "${runnerHome}/.ssh/known_hosts"
+    chmod 0600 "${runnerHome}/.ssh/config" "${runnerHome}/.ssh/known_hosts"
+  '';
 in
 {
   options.modules.infra.github-runner = {
@@ -122,6 +141,15 @@ in
     # sops-rendered file under /run/secrets; known_hosts is TOFU within the
     # tailnet (matching the rest of the fleet). Pin known_hosts later if the
     # threat model requires it.
+    #
+    # NOTE: the upstream unconfigure script deletes the whole StateDirectory
+    # when the runner config changes (e.g. url), which also removes the .ssh
+    # material created below. This ExecStartPre append recreates it after
+    # unconfigure so deploy-rs keeps working across runner re-registrations.
+    systemd.services."github-runner-${cfg.name}".serviceConfig.ExecStartPre = lib.mkAfter [
+      "${sshSetup}"
+    ];
+
     system.activationScripts.github-runner-ssh = {
       deps = [
         "users"
