@@ -50,7 +50,9 @@ in
         RemainAfterExit = true;
         ExecStart = [
           "/sbin/sysctl --system"
-          "-/usr/bin/tailscale set --advertise-exit-node=true --hostname=${hostMeta.hostName}"
+          "-/usr/bin/tailscale set --advertise-exit-node=true --hostname=${
+            hostMeta.tailscale.hostname or hostMeta.hostName
+          }"
         ];
       };
     };

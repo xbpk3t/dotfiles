@@ -18,8 +18,9 @@ let
   # 角色 -> 加入 key（sops secret 名 + sops key 路径），映射在 lib/tailscale.nix。
   joinKey = tailscaleRoles.roleInfo role;
 
-  # 设备名钉死到 fleet metadata 的 hostName，不跟随 OS hostname 漂移。
-  hostnameFlag = "--hostname=${hostMeta.hostName}";
+  # 设备名钉死到 fleet metadata 的 tailscale.hostname（缺省 = 节点名），
+  # 不跟随 OS hostname 漂移。对应 tailnet 设备名（DNSName），不是 OS hostname。
+  hostnameFlag = "--hostname=${hostMeta.tailscale.hostname or hostMeta.hostName}";
 
   # Keep derper's STUN replies out of mihomo's policy-routing table.
   derperPolicyRoute = pkgs.writeShellApplication {

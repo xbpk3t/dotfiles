@@ -76,6 +76,22 @@ let
           // lib.mapAttrs (protocol: defaults: defaults // sb.${protocol}) declaredDefaults;
       };
 
+  # Tailscale 设备名（MagicDNS label）默认等于节点名；只有设备名与节点名
+  # 不同的 host 才需要显式写 tailscale.hostname（例如 hm-lightvela → hermes-wb）。
+  # 注意：`tailscale status` 的 HostName 是 OS hostname，DNSName 才是设备名；
+  # 这里对齐的是后者。
+  normalizeTailscale =
+    name: meta:
+    if !(meta ? tailscale) then
+      meta
+    else
+      meta
+      // {
+        tailscale = meta.tailscale // {
+          hostname = meta.tailscale.hostname or name;
+        };
+      };
+
   scanNode =
     name: path:
     let
@@ -131,7 +147,7 @@ let
       "fleet: '${name}' has unknown deploy.driver '${toString deployDriver}' (expected deploy-rs or ansible-hm)";
     assert lib.assertMsg homeDriverValid
       "fleet: '${name}' is kind=home but deploy.driver=deploy-rs; use ansible-hm (default) or omit deploy.driver";
-    normalizeSingbox name meta
+    normalizeTailscale name (normalizeSingbox name meta)
     // {
       inherit name path;
       hostName = name;
