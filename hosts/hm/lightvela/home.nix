@@ -17,6 +17,10 @@
     "home/base/devops/direnv.nix"
     "home/base/devops/docs-alfred.nix"
     "home/base/devops/helix.nix"
+    # home/core/shell/zsh.nix 的 `yz` 别名引用 modules.devops.yazi 的 option，
+    # standalone HM 走 home/hm/default.nix 导入整个 home/core/shell，必须显式
+    # 导入 option 定义所在模块，否则求值报 attribute 'yazi' missing。
+    "home/base/devops/yazi.nix"
     "home/base/infra/nix-tools.nix"
     "home/base/langs"
 
