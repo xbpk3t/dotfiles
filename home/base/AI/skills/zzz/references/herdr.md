@@ -6,16 +6,19 @@ desc: 用 herdr-core 的 hc 把任务 publish 给其他 agent（claude/codex 等
 ## What
 
 ### Is
+
 当本会话决定把子任务委派给 herdr-core 中另一个 agent 时，用 hc 完成
 选模板/启动 agent/确认发布 的委派流程，确认已发布。
 
 ### Is not
+
 不是旧 herdr TUI 的 pane/agent 命令（TUI 已移除）。
 不是自动化脚本/调度框架。
 
 ## Gates
 
 ### Gate 1
+
 **Q:** 目标机器/终端是否可达？
    **Fail:** 先 `hc machine ls` 确认机器已添加；远程 agent 用 `--on <machine>` 启动，终端地址记为 `<machine>/<t>`。
 

@@ -6,19 +6,24 @@ desc: 极简主义物品管理决策：审计（默认）+ 购物决策（候选
 ## What
 
 ### Is
+
 基于 data/goods + OnePacker 基准，做物品审计（summary + 可精简清单 + 校准）或购物决策。
 一个决策流，两种触发：默认审计，提供候选 X 时追加购物决策。
 
 ### Is not
+
 不写盘（除用户确认后回写）；不做数据迁移（那是 data-cli 的事）。
 不把评价文本/选购复盘当弃用信号；不把 food/consumables 计入 OnePacker 决策。
 
 ## Gates
 
 ### Gate 1
+
 **Q:** data-cli goods using 能否正常执行？
    **Fail:** 报错退出，不自行臆测数据
+
 ### Gate 2
+
 **Q:** data-cli goods dump 能否正常执行？
    **Fail:** 缺数据源则停止，提示用户先补数据
 
@@ -43,17 +48,19 @@ desc: 极简主义物品管理决策：审计（默认）+ 购物决策（候选
 ### Mode Dispatch
 
 1. if 候选 X → 审计 + 购物决策
-else      → 审计
+else → 审计
 
 ### Audit
 
 3a. 状态纵览（summary）
+
 - 当前 isUsing 物品总数、按 type 分组
 - 与 OnePacker 基准对比
 - 无 isUsing = 已不在用；无 endDate 仅表示「未卖掉/未标注」
 - 明显在用却缺标记的（如 MBA M4）→ 单独列出，走代码确认
 
 3b. 可精简清单（findings）——对抗式审查
+
 - 前置：先读 hti 划掉记录，已划掉方案不得再提
 - 硬信号（→ 可精简）：处置动词 / 功能重复+用户表态 / 与基准冲突
 - 软信号（→ 建议关注）：score≤2+负面评价 / 功能重叠无表态 / 消极词汇无升级
@@ -62,10 +69,10 @@ else      → 审计
 - 输出：可精简 / 建议关注 / 可保留，每条带反证依据；拿不准一律保留
 
 3c. 校准结论（calibration）
+
 - A/B 采信规则：A 有数字→采信 A；B 有处置事件→采信 B；冲突→两列+依据；叙事体→提取结论标注推断
 - 待确认清单：每条标注目标文件（data/goods/*.yml 或 ss.yml）
 - 确认后 AI 回写，回写后重跑 data-cli goods using 验证
-
 
 ### Buying Decision
 

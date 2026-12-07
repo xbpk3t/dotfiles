@@ -6,10 +6,12 @@ desc: diagram 唯一入口；how-it-works 运行时图 + 固定命名/位置纪�
 ## What
 
 ### Is
+
 画「一张」说明「怎么 work」的运行时图并交付（源码 + 可选图注/边界），或直接生成源码走固定命名。
 本步优先委托 diagram-picker；渲染由前端运行时（/api/diagram + Kroki/CDN）处理，不强制本地渲染 SVG。
 
 ### Is not
+
 不是自建画图引擎。
 不是构件分解（那是 brk）。
 不是无图注、无边界的裸图（能产时必产）。
@@ -18,6 +20,7 @@ desc: diagram 唯一入口；how-it-works 运行时图 + 固定命名/位置纪�
 ## Gates
 
 ### Gate 1
+
 **Q:** diagram-picker skill 当前 session 是否可用？
    **Fail:** 走 fallback（图前择型 → Mermaid 源码输出），在 artifact 声明 picker: unavailable
 

@@ -6,6 +6,7 @@ desc: 对话结构化总结（Metadata / Turn / 归并 / 决策）
 ## What
 
 ### Is
+
 按"一问一答"为一组，逐组处理 Metadata → Turn → 归并提炼 → 总结。
 
 ## Constraints

@@ -8,10 +8,12 @@ pipeline:
 ## What
 
 ### Is
+
 闭卷召回：出题 → 停等作答 → 批改(0/1/2 + gap) → [gap 未闭合] 最多 1–2 轮追问 → 询问类比/mapping/展开 → 用户确认后起 sub-agent 合并 → next hint。
 坐标：3w3h=Teach；mdscc=Test（主 role = meta|derive|sol|cost|case|l3）；kind=topic 策略；qs=题面细节。
 
 ### Is not
+
 不是先讲、先搜标准答案全文、先贴 mdscc 答案。
 不是 roadmap/profile 落盘、HTML、跨 session resume、完整 diagnose 问卷。
 不是用 /sigma 替代本 skill（sigma 不认 kind/mdscc/maps）。
@@ -20,6 +22,7 @@ pipeline:
 ## Gates
 
 ### Gate 1
+
 **Q:** 用户是否已交卷（出题后是否轮到批改）？
    **Fail:** 出题后停止等待；首轮声明 skipped: analogy — 用户未确认（出题阶段）
 

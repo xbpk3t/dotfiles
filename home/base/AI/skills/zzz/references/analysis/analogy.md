@@ -6,14 +6,17 @@ desc: 跨域生活隐喻助记；同一 case 贯穿细节（供 recall pipeline�
 ## What
 
 ### Is
+
 跨域、偏生活的隐喻，降低记忆成本。
 
 ### Is not
+
 异层同构（那是 `mapping`）、相关 topic 列表、竞品对比（那是 `vs`）。
 
 ## Gates
 
 ### Gate 1
+
 **Q:** 用户是否明确同意要类比、且有可挂的 gap？
    **Fail:** status: skipped + 原因，不硬编
 

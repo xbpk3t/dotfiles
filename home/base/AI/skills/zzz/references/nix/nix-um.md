@@ -6,9 +6,11 @@ desc: 定期巡检本地未纳管配置（Unified Management），产出 P0/P1 �
 ## What
 
 ### Is
+
 对本地配置路径做一次纳管（Unified Management）差距巡检：找出「应该被 nix 纳管、但还没被纳管」的未纳管配置文件，按两档分级输出清单。
 
 ### Is not
+
 runtime / state / secret / 已纳管 不在输出中（它们是过滤依据，不是候选）；不写代码 / 不改配置 / 不自动拆 issue / 不做清理
 
 ## Constraints
@@ -35,6 +37,7 @@ runtime / state / secret / 已纳管 不在输出中（它们是过滤依据，�
 3. 候选目录必须递归 `find <candidate> -type f`；目录级 `ls -la` 会把混合态误判为纳管。
 4. 候选过多（>20 个 real file / non-store symlink）时：优先检查 secret 高发区（~/.ssh、~/.gnupg、~/.aws、~/.config/sops）与 P0 风险高发区（secret 目录、双轨文件名、工具配置目录、指向 git repo 的软链），其余跳过待下次
 5. 执行以下命令
+
 ```bash
 find ~ -maxdepth 1 -name '.*' -not -name '.DS_Store' 2>/dev/null   # $HOME 顶层
 find ~/.config -maxdepth 1 -mindepth 1 2>/dev/null                  # ~/.config 子目录
@@ -42,6 +45,7 @@ find ~/.local/share -maxdepth 1 -mindepth 1 2>/dev/null             # 应用数�
 find ~/.local/state -maxdepth 1 -mindepth 1 2>/dev/null             # 状态
 find ~/Library/Application\\ Support -maxdepth 1 -mindepth 1 2>/dev/null  # macOS 应用数据
 ```
+
 6. 明确不扫：/var/lib/、/run/secrets/（daemon/secret 层）；.cache、.npm、.cargo、.bun、.pip 等可再生包缓存；session/history/DB/socket（~/.claude/history、.zsh_history、*.sqlite、.local/state 内 runtime 文件）
 
 ### Criteria (Managed = Declared + Converged)

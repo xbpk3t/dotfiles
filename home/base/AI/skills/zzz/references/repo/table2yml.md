@@ -6,9 +6,11 @@ desc: 把 md 对比表格转扁平 YAML codeblock（用 miller，不用 AI 心�
 ## What
 
 ### Is
+
 用 miller 把用户粘贴的 md 对比表格转成扁平 YAML list（`- name: <第一列值>`，其余列标题作 key）。
 
 ### Is not
+
 不是 AI 心算转换（会漂移/幻觉）
 不是 json/csv 转换
 不做多表拆分（一次一个表）

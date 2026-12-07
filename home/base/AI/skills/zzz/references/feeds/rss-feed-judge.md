@@ -6,9 +6,11 @@ desc: 判定单个 RSS feed 是否符合收录标准；输出 pass/fail + 原因
 ## What
 
 ### Is
+
 给定一个 feed（URL 或 种子信息），抓取解析后按固定标准判定是否值得收录，输出结构化判定
 
 ### Is not
+
 不做候选提取（OPML 解析是输入不是本 prompt 职责）；不做批量汇总；不输出 type YAML（那是后续环节）
 
 ## Input
@@ -24,6 +26,7 @@ desc: 判定单个 RSS feed 是否符合收录标准；输出 pass/fail + 原因
 ## Gates
 
 ### Gate 1
+
 **Q:** 是否已确认 URL 真实（来自 OPML xmlUrl 或可信模板）？
    **Fail:** 停止——禁止凭空构造 URL，若只有名字则先找到可信来源
 

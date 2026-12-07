@@ -82,6 +82,7 @@ desc: 按需介绍/评估 repo；dive（N=1）与 explore（N=k）共用身份�
 ### Explore
 
 **Gate:** mode == explore，或用户要求定位同类。
+
 1. 按 5 视角各拉 2–5 个候选（工具不限：GitHub search / web / deepwiki 等），全部带 URL；合并后输出 ≤5。
 2. 去重合并：保留命中 ≥2 视角的；同视角内定位近似的只留一个；标 peer/covers；过质量底线。
 3. 输出候选表（l1）；只对 top 1–2 做 l2 快评，不 dive 全部。
