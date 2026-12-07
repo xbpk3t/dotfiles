@@ -21,6 +21,9 @@ in
     post-start = {
       # 创建新 worktree 后在后台复制 ignored 文件；失败不会阻塞 wt switch
       copy = "wt step copy-ignored";
+      # APM 是 copy 语义的生成物（AGENTS.md / .claude 等），新 worktree 需要
+      # 重新生成才能让 agent 读到最新规则；--clean 顺带清掉旧 target 的 CLAUDE.md。
+      apm = "apm compile --clean";
     };
 
     step = {

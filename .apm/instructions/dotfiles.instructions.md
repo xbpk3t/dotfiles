@@ -36,6 +36,34 @@ task tf:validate           # Terraform validate
 ```
 
 
+## what（fleet 事实读取）
+
+`dots what` 不做独立 CLI；fleet 事实从仓库侧读取，分两个入口。
+
+### 静态事实（声明 + 派生）
+
+- `task nix:meta:json`：`{ schemaVersion, nodes, deployRoutes, checks }`。
+  `nodes.<host>.comments` 是人工维护的运维元数据。
+- `task nix:meta:md`：同一份数据的人可读摘要。
+- `task nix:meta:show NODE=<host>`：单节点。
+- `task nix:meta:peers`：声明节点 vs tailscale 实际 peer，列出 undeclared。
+
+### 配置层事实（求值后）
+
+- `nix eval --impure --json .#fleetFacts.<host>`：实际 enabled systemd units +
+  firewall。只读、惰性；darwin/sm 无对应 option 时为 null。
+
+### 约定
+
+- `comments.notes` 非权威，agent 不得据此做决策。
+- `comments.online` 是人工快照，不是实时探针。
+- `comments.lifecycle`：`active` / `staging` / `retired`；`retired` 不参与部署。
+- `comments.hosting.form`：`physical` / `vm` / `pa`，与 `tailscale.role`
+  （网络加入能力）正交；VPS/WSL 都归 `vm`，厂商托管归 `pa`。
+- `comments.billing` 仅付费机；`hosting.provider` 是购买/托管渠道。
+- `tailscale.hostname` 是 tailnet 设备名（MagicDNS label），不是 OS hostname。
+- 未知事实必须显式上报给人，不要猜。
+
 ## 架构与重要决策
 
 ### Flake 通道策略

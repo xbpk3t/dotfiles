@@ -3,8 +3,10 @@ version: 0.1.0
 description: APM manifest for dotfiles (NixOS/nix-darwin/home-manager fleet management)
 author: luck
 license: MIT
+# 只生成 AGENTS.md：Claude Code v2.1.277+ 原生读取，Codex 等其他 agent 也读它。
+# 原来的 claude target 会生成 CLAUDE.md（并屏蔽 AGENTS.md），故不用。
 targets:
-  - claude
+  - codex
 includes: auto
 compilation:
   exclude:
