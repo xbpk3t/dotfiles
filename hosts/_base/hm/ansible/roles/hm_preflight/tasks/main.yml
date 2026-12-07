@@ -95,13 +95,26 @@
           set -eu
           ver=$({{ hm_home }}/.local/bin/nix --version | awk '{print $3}')
           rt=$(ls -d {{ hm_home }}/.nix-portable/nix/store/*-nix-"$ver" | head -1)
+          # root 实体放在 auto/ 之外；--indirect 会在 auto/ 里生成哈希条目。
           {{ hm_home }}/.local/bin/nix-store --add-root \
-            {{ hm_home }}/.nix-portable/nix/var/nix/gcroots/auto/nix-portable-runtime \
+            {{ hm_home }}/.nix-portable/nix/var/nix/gcroots/nix-portable-runtime \
             --indirect -r "$rt"
       environment: "{{ hm_build_env }}"
+      register: hm_preflight_pin
       changed_when: true
       failed_when: false
 
+    - name: "Preflight: warn when the GC root pin failed"
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: failed to pin the nix-portable runtime as a GC root.
+          Skipping the GC step below, otherwise keep-derivations=false could
+          delete the runtime and break the build.
+      when: hm_preflight_pin.rc != 0
+
+    # 注意：stat -f -c %d 是文件系统级的空闲 inode，不是 XFS project quota
+    # 的余量。PA 的卷是专用 quota 时两者近似；若与其它目录共享同一 XFS，
+    # 这个阈值可能永远不触发（只会少回收，不会误删）。
     - name: "Preflight: free inodes on the home filesystem"
       ansible.builtin.command:
         cmd: "stat -f -c %d {{ hm_home | quote }}"
@@ -112,7 +125,11 @@
     - name: "Preflight: reclaim store inodes when headroom is low"
       when:
         - hm_preflight_iavail.rc == 0
+        # 非数字输出（stat 失败/平台差异）不能当 0 处理，否则会误触发 GC。
+        - (hm_preflight_iavail.stdout | trim) is match('^[0-9]+$')
         - (hm_preflight_iavail.stdout | trim | int) < (hm_min_free_inodes | int)
+        # 只有 pin 成功才允许 GC；pin 失败时 GC 可能删掉 nix-portable runtime。
+        - hm_preflight_pin.rc == 0
       block:
         - name: "Preflight: keep only recent HM generations"
           ansible.builtin.command:
