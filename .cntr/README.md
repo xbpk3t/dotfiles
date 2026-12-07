@@ -42,7 +42,7 @@ CNTR_DIR=./.cntr CNTR_DRY_RUN=true task cntr:reconcile
 
 | Stack | 容器 | 入口 | 网络 | 持久化 | 备份 | 更新 |
 |-------|------|------|------|--------|------|------|
-| `axonhub` | axonhub:latest, postgres:15-alpine, 9router:latest, resin:latest, cpa:latest, magpie:latest | `127.0.0.1:8090/20228/2260/8317` + edge；9router dashboard: http://9router.tailf19540.ts.net/；magpie WebUI: http://nixos-vps-dev.tailf19540.ts.net:3430/ | edge | named volumes + `./CPA/auth-dir`, `./resin/*`, `magpie_config` | `backup-pgsql.nu axonhub`（`axonhub-pgsql`） | watchtower: axonhub/9router/resin/cpa/magpie；postgres 手动 |
+| `axonhub` | axonhub:latest, postgres:15-alpine, 9router:latest, resin:latest, cpa:latest, magpie:latest | `127.0.0.1:8090/20228/2260/8317` + edge；9router dashboard: <http://9router.tailf19540.ts.net/；magpie> WebUI: <http://nixos-vps-dev.tailf19540.ts.net:3430/> | edge | named volumes + `./CPA/auth-dir`, `./resin/*`, `magpie_config` | `backup-pgsql.nu axonhub`（`axonhub-pgsql`） | watchtower: axonhub/9router/resin/cpa/magpie；postgres 手动 |
 | `rsshub` | rsshub:latest, browserless:1.43-chrome-stable | `127.0.0.1:1200`；`https://rsshub.lucc.dev`（tailnet） | edge | — | — | watchtower |
 | `openlist` | openlistteam/openlist:latest | `127.0.0.1:5244`；`https://as.lucc.dev`（tailnet） | edge | `./data`, `./downloads` | — | watchtower |
 | `actions-runner` | myoung34/github-runner:2.338.2 | 无 | default + edge | `runner_data` + `~/.opencli/xiaoyuzhou.json` | — | 手动；**必须**保持 `DISABLE_AUTO_UPDATE` |

@@ -63,7 +63,6 @@ task tf:validate           # Terraform validate
 - `tailscale.hostname` 是 tailnet 设备名（MagicDNS label），不是 OS hostname。
 - 未知事实必须显式上报给人，不要猜。
 
-
 ## ADR（架构决策）
 
 架构级改动（flake / lib / hosts / modules/sm / infra / .github/workflows）前，按 `.github/workspace/adr-map.yml` 找到对应 topic，再读取 docs repo 的 record：
