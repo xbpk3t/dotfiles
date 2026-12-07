@@ -191,6 +191,15 @@ dots adr --check                     # 校验 map 与 L1 覆盖
 
 ## 其他提醒
 
+- **OCR（open-code-review）的项目配置在 `.opencodereview/`**：
+  - `rule.json` 是按文件路径生效的评审规则（`ocr rules check <path>` 可验证），把本仓常见的误判模式（上游 option 是否存在、Nix 属性书写顺序、den 语义、HM 合并语义）写成了硬约束。**改仓库约定时同步改这里。**
+  - `background.md` 是 review 的默认上下文（≤2000 字符最佳，硬上限 8000），描述仓库结构、三轨部署和判断约定。
+  - OCR **不读** `AGENTS.md` / `CLAUDE.md`，只认 `--background-file`、`.opencodereview/rule.json` 和 `--rule`。跑法：
+    ```bash
+    ocr review --from main --to <branch> -B .opencodereview/background.md \
+      --effort medium --timeout 30 --concurrency 4
+    ```
+  - OCR 的 `file_read` 读不到 `/nix/store` 和上游输入（range 模式只读 git blob），所以「option 不存在」类结论必须以 `flake.lock` 锁定的源码为准，不要直接采信。
 - **SOPS 安全**：`secrets/` 包含加密密钥，永远不要尝试解密后明文提交。检查 diff 时确认只有密文变更
 - **Impure 评估**：部署和部分 eval 命令需要 `--impure`，因为仓库中存在未 track 的源码目录会阻断 pure flake evaluation。这是有意为之，不要尝试"修复"
 - **跨平台注意**：macOS 用 `nix-darwin`，NixOS 用 `nixosSystem`，非 NixOS Debian 用 `system-manager`（sm 轨）。同一份 home-manager 配置在不同平台上可能有不同的可用包集合
