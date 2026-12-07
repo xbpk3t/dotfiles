@@ -1,13 +1,13 @@
 #!/usr/bin/env nu
 
-# Fleet metadata entrypoints.
+# Fleet/hosts metadata entrypoints.
 #
-#   nu meta.nu list
-#   nu meta.nu show <node>
-#   nu meta.nu json
-#   nu meta.nu md
-#   nu meta.nu check
-#   nu meta.nu peers
+#   nu hosts.nu list
+#   nu hosts.nu show <node>
+#   nu hosts.nu json
+#   nu hosts.nu md
+#   nu hosts.nu check
+#   nu hosts.nu peers
 #
 # 求值使用 flake-locked nixpkgs（flake.inputs.nixpkgs.lib），不依赖 NIX_PATH，
 # 避免 <nixpkgs> channel 与 flake.lock 漂移。
@@ -47,7 +47,7 @@ def sorted-json []: any -> string {
 }
 
 def main [] {
-    print "usage: nu meta.nu <list|show <node>|json|md|check|peers>"
+    print "usage: nu hosts.nu <list|show <node>|json|md|check|peers>"
 }
 
 def "main list" [] {

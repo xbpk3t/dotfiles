@@ -42,11 +42,11 @@ task tf:validate           # Terraform validate
 
 ### 静态事实（声明 + 派生）
 
-- `task nix:meta:json`：`{ schemaVersion, nodes, deployRoutes, singboxServers, nezha, knownDevices, checks }`。
+- `task nix:hosts:json`：`{ schemaVersion, nodes, deployRoutes, singboxServers, nezha, knownDevices, checks }`。
   `nodes.<host>.comments` 是人工维护的运维元数据。
-- `task nix:meta:md`：同一份数据的人可读摘要。
-- `task nix:meta:show NODE=<host>`：单节点。
-- `task nix:meta:peers`：声明节点 vs tailscale 实际 peer；按 tailnet 设备名比较
+- `task nix:hosts:md`：同一份数据的人可读摘要。
+- `task nix:hosts:show NODE=<host>`：单节点。
+- `task nix:hosts:peers`：声明节点 vs tailscale 实际 peer；按 tailnet 设备名比较
   （`tailscale.hostname`，缺省等于节点名），`globals.tailnet.knownDevices`
   里的手机等设备不算 undeclared。
 

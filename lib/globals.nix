@@ -48,7 +48,7 @@
   ];
 
   # Tailnet devices that are not fleet hosts (phones/tablets/...).
-  # `task nix:meta:peers` treats these as known, not undeclared.
+  # `task nix:hosts:peers` treats these as known, not undeclared.
   tailnet.knownDevices = [
     {
       name = "nod-am";

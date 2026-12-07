@@ -1,6 +1,6 @@
 ---
 role: atom
-desc: nixos-anywhere VPS 刷机 runbook：磁盘/阶段/closure/构建/首启验收/失败恢复；入口固定为 task nix:nixos-anywhere
+desc: prov VPS 刷机 runbook：磁盘/阶段/closure/构建/首启验收/失败恢复；入口固定为 task nix:prov
 ---
 
 ## What
@@ -34,7 +34,7 @@ desc: nixos-anywhere VPS 刷机 runbook：磁盘/阶段/closure/构建/首启验
 
 ### Read Entry
 
-1. 读 flake.nix、.taskfile/nix/Taskfile.nixos-anywhere.yml、.taskfile/nix/scripts/nixos-anywhere.nu、hosts/<family>/<machine>/{meta,default,home,disko,hardware}.nix、secrets/default.nix、.sops.yaml、lib/mkHost.nix。
+1. 读 flake.nix、.taskfile/nix/Taskfile.prov.yml、.taskfile/nix/scripts/prov.nu、hosts/<family>/<machine>/{meta,default,home,disko,hardware}.nix、secrets/default.nix、.sops.yaml、lib/mkHost.nix。
 2. 确认 `.#nixosConfigurations.<NODE>` 存在且 eval 通过（`nix eval --impure --raw .#nixosConfigurations.<NODE>.config.system.build.toplevel.drvPath`）；确认 flake.lock 已提交；确认 Linear issue 范围与验收项。不要自建 bootstrap host 或临时 flake。
 
 ### Preflight
@@ -60,7 +60,7 @@ desc: nixos-anywhere VPS 刷机 runbook：磁盘/阶段/closure/构建/首启验
 
 ### Flash
 
-1. 先 dry-run：`task nix:nixos-anywhere FLAKE="<flakeref>#<NODE>" HOST="<user>@<IP>" DISK=<device> [STAGED=true | PHASES=...] [AGE_KEY=...]`；核对命令、磁盘和 preflight 输出。优先用已安装的 nixos-anywhere；`nix run --refresh` 不锁版本。
+1. 先 dry-run：`task nix:prov FLAKE="<flakeref>#<NODE>" HOST="<user>@<IP>" DISK=<device> [STAGED=true | PHASES=...] [AGE_KEY=...]`；核对命令、磁盘和 preflight 输出。优先用已安装的 nixos-anywhere；`nix run --refresh` 不锁版本。
 2. 确认无误后执行：`DRY_RUN=false CONFIRM="<flakeref>#<NODE>"`；CONFIRM 必须等于 FLAKE，防止环境变量误触。host key 未知时 NA_ARGS 加 `--ssh-option StrictHostKeyChecking=accept-new`。
 3. VPS 首次：`STAGED=true`（kexec → installer 检查/自动启用旧 swap → Enter 确认 → disko,install → 安装后检查，不自动 reboot）或 `PHASES=kexec,disko,install`（一次跑完不 reboot）。`NA_ARGS` 只放额外 flags（`--debug --option pure-eval false`、`--no-substitute-on-destination`）；不要在里面放 `--phases`。在 installer 检查 `/mnt/boot/initrd` 含 virtio（`lsinitrd ... | grep virtio`，或 `zstdcat ... | cpio -t`），再 reboot。
 4. 默认 `PHASES=kexec,disko,install`（不自动 reboot）；要自动 reboot 用 `PHASES=kexec,disko,install,reboot`。`STAGED=true` 不自动 reboot；若直接 reboot，保留云控制台 OrcaTerm/VNC 兜底。

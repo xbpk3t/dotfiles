@@ -2,7 +2,7 @@
 
 # 新 host 骨架生成器（CHANGES-TODO T15）。
 #
-#   task nix:nixos-anywhere:new-host FAMILY=<family> MACHINE=<machine> [BASE=<_base 名称>] [DRY_RUN=true]
+#   task nix:prov:new-host FAMILY=<family> MACHINE=<machine> [BASE=<_base 名称>] [DRY_RUN=true]
 #   或：nu .taskfile/nix/scripts/new-host.nu <family> <machine> [--base <_base 名称>] [--dry-run]
 #
 # 只做四件事：
@@ -284,5 +284,5 @@ def main [
     print ''
     print '下一步：'
     print $'  1. 按实际机器补 hardware.nix（facter 报告 / 磁盘 / GPU）'
-    print $'  2. task nix:nixos-anywhere FLAKE=.#($node) HOST=root@<ip> PHASES=disko,install'
+    print $'  2. task nix:prov FLAKE=.#($node) HOST=root@<ip> PHASES=disko,install'
 }

@@ -7,9 +7,9 @@ includes:
   gc: ./Taskfile.gc.yml
   hm: ./Taskfile.hm.yml
   iso: ./Taskfile.iso.yml
-  meta: ./Taskfile.meta.yml
-  nixos-anywhere: ./Taskfile.nixos-anywhere.yml
-  nixos-container: ./Taskfile.nixos-container.yml
+  hosts: ./Taskfile.hosts.yml
+  prov: ./Taskfile.prov.yml
+  container: ./Taskfile.container.yml
   phone: ./Taskfile.phone.yml
   rollback: ./Taskfile.rollback.yml
   sk: ./Taskfile.sops.yml

@@ -1,6 +1,6 @@
 #!/usr/bin/env nu
 
-# nixos-anywhere 远程刷机脚本
+# NixOS 远程装机/刷机脚本（nixos-anywhere wrapper）
 #
 # 设计要点:
 #   - 默认 dry-run：只做本地/远端 preflight 并打印命令，不 staging、不安装
@@ -12,10 +12,10 @@
 #   - 本地已有 nixos-anywhere 则直接调用，否则用 nix run 回退（--refresh 不锁版本）
 #
 # 用法:
-#   nu .taskfile/nix/scripts/nixos-anywhere.nu --flake "path#host" --host "root@ip" --disk /dev/vda
-#   nu .taskfile/nix/scripts/nixos-anywhere.nu --flake "path#host" --host "root@ip" --staged
-#   nu .taskfile/nix/scripts/nixos-anywhere.nu --flake "path#host" --host "root@ip" --phases kexec
-#   nu .taskfile/nix/scripts/nixos-anywhere.nu --flake "path#host" --host "root@ip" \
+#   nu .taskfile/nix/scripts/prov.nu --flake "path#host" --host "root@ip" --disk /dev/vda
+#   nu .taskfile/nix/scripts/prov.nu --flake "path#host" --host "root@ip" --staged
+#   nu .taskfile/nix/scripts/prov.nu --flake "path#host" --host "root@ip" --phases kexec
+#   nu .taskfile/nix/scripts/prov.nu --flake "path#host" --host "root@ip" \
 #     --age-key "$HOME/Library/Application Support/sops/age/keys.txt" --execute
 #
 # NA_ARGS 按空格拆分；值里含空格/引号时无法可靠传参，请避免。
@@ -67,7 +67,7 @@ def main [
     print '  ✓ 全部通过'
     print ''
 
-    print $'■ nixos-anywhere: FLAKE=($flake) HOST=($host) DISK=($disk) PHASES=($phases) STAGED=($staged)'
+    print $'■ prov: FLAKE=($flake) HOST=($host) DISK=($disk) PHASES=($phases) STAGED=($staged)'
     print ''
     print ''
 
@@ -77,7 +77,7 @@ def main [
     print ''
 
     # ── [3/3] 执行 ──────────────────────────────────
-    print '◆ [3/3] nixos-anywhere 计划'
+    print '◆ [3/3] prov 计划'
 
     if not $execute {
         print-plan $flake $host $na_args $age_key $phases $staged
@@ -275,7 +275,7 @@ def print-next-step [
     let flake_q = (shquote $flake)
     print ''
     print '  · installer 已就绪；继续安装（不自动 reboot）：'
-    print $'    task nix:nixos-anywhere FLAKE=($flake_q) HOST=(shquote $host) DISK=(shquote $disk) PHASES="disko,install"($age) NA_ARGS=(shquote $na_value) STAGED=false STAGED_YES=false DRY_RUN=false CONFIRM=($flake_q)'
+    print $'    task nix:prov FLAKE=($flake_q) HOST=(shquote $host) DISK=(shquote $disk) PHASES="disko,install"($age) NA_ARGS=(shquote $na_value) STAGED=false STAGED_YES=false DRY_RUN=false CONFIRM=($flake_q)'
 }
 
 def run-na [

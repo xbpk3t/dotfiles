@@ -2,7 +2,7 @@
 # 机器清单 / 元数据查询（跨平台）
 #
 # 数据源：lib/fleet（唯一 hosts/ 遍历点）+ flake-locked nixpkgs。
-# 求值逻辑集中在 .taskfile/nix/scripts/meta.nu，Taskfile 只做薄封装。
+# 求值逻辑集中在 .taskfile/nix/scripts/hosts.nu，Taskfile 只做薄封装。
 #
 # 目的（CHANGES-TODO T24）：活文档 = 命令实时生成 > 入库 md。
 # AGENTS.md 只写「跑哪个命令」，不贴会过期的表。
@@ -10,61 +10,61 @@
 version: '3'
 
 vars:
-  META_SCRIPT: '{{.TASKFILE_DIR}}/scripts/meta.nu'
+  HOSTS_SCRIPT: '{{.TASKFILE_DIR}}/scripts/hosts.nu'
 
 tasks:
 
   list:
     desc: "列出所有节点（从 hosts/**/meta.nix 派生，不是手写清单）"
     summary: |
-      task nix:meta:list
+      task nix:hosts:list
 
       数据源：lib/fleet（唯一的 hosts/ 遍历点），所以结果永远和 meta.nix 一致。
     cmds:
-      - nu "{{.META_SCRIPT}}" list
+      - nu "{{.HOSTS_SCRIPT}}" list
 
   show:
     desc: "看某个节点的完整元数据"
-    summary: "task nix:meta:show NODE=nixos-ws-lnxx20a"
+    summary: "task nix:hosts:show NODE=nixos-ws-lnxx20a"
     vars:
       NODE: '{{.NODE | default ""}}'
     preconditions:
       - sh: 'test -n "{{.NODE}}"'
-        msg: "NODE is required (e.g. task nix:meta:show NODE=nixos-ws-lnxx20a)"
+        msg: "NODE is required (e.g. task nix:hosts:show NODE=nixos-ws-lnxx20a)"
     cmds:
-      - nu "{{.META_SCRIPT}}" show "{{.NODE}}"
+      - nu "{{.HOSTS_SCRIPT}}" show "{{.NODE}}"
 
   json:
     desc: "全部节点元数据导出为 JSON（给 agent / dashboard 消费）"
     summary: |
-      task nix:meta:json > /tmp/fleet.json
+      task nix:hosts:json > /tmp/fleet.json
 
       输出：{ schemaVersion, nodes, deployRoutes, checks }。
       机器事实从 meta.nix 派生，不落库、不手抄。
     cmds:
-      - nu "{{.META_SCRIPT}}" json
+      - nu "{{.HOSTS_SCRIPT}}" json
 
   md:
     desc: "全部节点元数据的 Markdown 摘要（给人看）"
     summary: |
-      task nix:meta:md
+      task nix:hosts:md
     cmds:
-      - nu "{{.META_SCRIPT}}" md
+      - nu "{{.HOSTS_SCRIPT}}" md
 
   check:
     desc: "跑 fleet 不变量检查（lifecycle/online/billing/form 等）"
     summary: |
-      task nix:meta:check
+      task nix:hosts:check
 
       等价于 lib/fleet 的 checks attrset；失败时非零退出。
     cmds:
-      - nu "{{.META_SCRIPT}}" check
+      - nu "{{.HOSTS_SCRIPT}}" check
 
   peers:
     desc: "对比声明节点与 tailscale 实际 peer，列出 undeclared"
     summary: |
-      task nix:meta:peers
+      task nix:hosts:peers
 
       用于发现手机等未纳入 fleet 的 tailnet 设备（例如 nod-am）。
     cmds:
-      - nu "{{.META_SCRIPT}}" peers
+      - nu "{{.HOSTS_SCRIPT}}" peers
