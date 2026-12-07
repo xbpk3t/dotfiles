@@ -32,8 +32,14 @@ tasks:
       下载全量依赖。CI 已在跑同一条（.github/workflows/flake-check.yml），
       日常请用 task nix:test。
     preconditions:
-      # MemTotal 单位 kB；16G = 16777216 kB。
-      - sh: 'test "$(grep MemTotal /proc/meminfo | tr -dc "0-9")" -ge 16777216'
+      # 内存门槛只在 Linux 成立：macOS 没有 /proc/meminfo，用 sysctl。
+      # 16G = 16777216 kB（Linux）/ 17179869184 bytes（Darwin）。
+      - sh: |
+          if [ "{{OS}}" = darwin ]; then
+            test "$(sysctl -n hw.memsize)" -ge 17179869184
+          else
+            test "$(grep MemTotal /proc/meminfo | tr -dc '0-9')" -ge 16777216
+          fi
         msg: "本机内存 < 16G：nix flake check 会下载全量依赖并 OOM。用 CI，或改用 task nix:test。"
     cmd: nix flake check --accept-flake-config
 
