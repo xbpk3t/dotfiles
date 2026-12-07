@@ -1,10 +1,16 @@
 ---
 # 机器清单 / 元数据查询（跨平台）
 #
+# 数据源：lib/fleet（唯一 hosts/ 遍历点）+ flake-locked nixpkgs。
+# 求值逻辑集中在 .taskfile/nix/scripts/meta.nu，Taskfile 只做薄封装。
+#
 # 目的（CHANGES-TODO T24）：活文档 = 命令实时生成 > 入库 md。
 # AGENTS.md 只写「跑哪个命令」，不贴会过期的表。
 
 version: '3'
+
+vars:
+  META_SCRIPT: '{{.TASKFILE_DIR}}/scripts/meta.nu'
 
 tasks:
 
@@ -15,14 +21,7 @@ tasks:
 
       数据源：lib/fleet（唯一的 hosts/ 遍历点），所以结果永远和 meta.nix 一致。
     cmds:
-      - |
-        nix-instantiate --eval --strict --json -E '
-        let
-          pkgs = import <nixpkgs> { };
-          lib = pkgs.lib;
-          fleet = import ./lib/fleet { inherit lib; };
-        in builtins.attrNames fleet.nodes
-        ' | jq -r '.[]'
+      - nu "{{.META_SCRIPT}}" list
 
   show:
     desc: "看某个节点的完整元数据"
@@ -33,59 +32,39 @@ tasks:
       - sh: 'test -n "{{.NODE}}"'
         msg: "NODE is required (e.g. task nix:meta:show NODE=nixos-ws-lnxx20a)"
     cmds:
-      - |
-        nix-instantiate --eval --strict --json -E '
-        let
-          pkgs = import <nixpkgs> { };
-          lib = pkgs.lib;
-          fleet = import ./lib/fleet { inherit lib; };
-        in fleet.nodes.{{.NODE}}
-        ' | jq .
+      - nu "{{.META_SCRIPT}}" show "{{.NODE}}"
 
   json:
     desc: "全部节点元数据导出为 JSON（给 agent / dashboard 消费）"
     summary: |
       task nix:meta:json > /tmp/fleet.json
 
-      这是「collect 单元」：机器事实从 meta.nix 派生，不落库、不手抄。
+      输出：{ schemaVersion, nodes, deployRoutes, checks }。
+      机器事实从 meta.nix 派生，不落库、不手抄。
     cmds:
-      - |
-        nix-instantiate --eval --strict --json -E '
-        let
-          pkgs = import <nixpkgs> { };
-          lib = pkgs.lib;
-          fleet = import ./lib/fleet { inherit lib; };
-        in fleet.nodes
-        ' | jq -S .
+      - nu "{{.META_SCRIPT}}" json
+
+  md:
+    desc: "全部节点元数据的 Markdown 摘要（给人看）"
+    summary: |
+      task nix:meta:md
+    cmds:
+      - nu "{{.META_SCRIPT}}" md
 
   check:
-    desc: "检查 meta.nix 必填字段是否齐全（system + hardware 四项）"
+    desc: "跑 fleet 不变量检查（lifecycle/online/billing/form 等）"
     summary: |
       task nix:meta:check
 
-      已有的等价物：nix-unit 的 host-metadata-test（随 task nix:test 之外的
-      checks 跑）。这里只做「人肉快速看一眼」的版本，不替代 nix-unit。
+      等价于 lib/fleet 的 checks attrset；失败时非零退出。
     cmds:
-      - |
-        nix-instantiate --eval --strict --json -E '
-        let
-          pkgs = import <nixpkgs> { };
-          lib = pkgs.lib;
-          fleet = import ./lib/fleet { inherit lib; };
-          # system 是 host 顶层字段；hardware 是可选块，存在时才要求四项齐全。
-          # 字段名必须与 modules/den/schema.nix 的 hardwareType 一致。
-          requiredTop = [ "system" ];
-          requiredHardware = [ "cpuCores" "memGiB" "bwMbps" "rttMs" ];
-          check = name: node:
-            let
-              missingTop = builtins.filter (k: !(node ? ${k})) requiredTop;
-              missingHw =
-                if node ? hardware
-                then builtins.filter (k: !(node.hardware ? ${k})) requiredHardware
-                else [ ];
-              missing = missingTop ++ missingHw;
-            in if missing == [] then null else { inherit name; inherit missing; };
-          results = builtins.filter (x: x != null)
-            (lib.mapAttrsToList check fleet.nodes);
-        in { ok = results == []; problems = results; }
-        ' | jq .
+      - nu "{{.META_SCRIPT}}" check
+
+  peers:
+    desc: "对比声明节点与 tailscale 实际 peer，列出 undeclared"
+    summary: |
+      task nix:meta:peers
+
+      用于发现手机等未纳入 fleet 的 tailnet 设备（例如 nod-am）。
+    cmds:
+      - nu "{{.META_SCRIPT}}" peers
