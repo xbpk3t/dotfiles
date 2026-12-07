@@ -42,11 +42,13 @@ task tf:validate           # Terraform validate
 
 ### 静态事实（声明 + 派生）
 
-- `task nix:meta:json`：`{ schemaVersion, nodes, deployRoutes, checks }`。
+- `task nix:meta:json`：`{ schemaVersion, nodes, deployRoutes, singboxServers, nezha, knownDevices, checks }`。
   `nodes.<host>.comments` 是人工维护的运维元数据。
 - `task nix:meta:md`：同一份数据的人可读摘要。
 - `task nix:meta:show NODE=<host>`：单节点。
-- `task nix:meta:peers`：声明节点 vs tailscale 实际 peer，列出 undeclared。
+- `task nix:meta:peers`：声明节点 vs tailscale 实际 peer；按 tailnet 设备名比较
+  （`tailscale.hostname`，缺省等于节点名），`globals.tailnet.knownDevices`
+  里的手机等设备不算 undeclared。
 
 ### 配置层事实（求值后）
 
@@ -114,6 +116,22 @@ lib/fleet/             # 扫描 hosts/**/meta.nix，派生节点名与跨机拓�
 - **sops-nix**：系统/用户级密钥（age key），配置文件在 `secrets/`
 - **SOPS**：`secrets/` 下的加密文件，按 key 粒度解密后由 sops-nix 注入
 - `.sops.yaml` 定义加密规则，按路径正则分流
+
+## ADR（架构决策）
+
+架构级改动（flake / lib / hosts / modules/sm / infra / .github/workflows）前，按 `.github/workspace/adr-map.yml` 找到对应 topic，再读取 docs repo 的 record：
+
+```bash
+dots adr --from-path <path>          # 单个文件/目录，按 map 解析 L1 topic
+dots adr <topic>                     # 显式 topic；裸名默认 infra/nixos
+dots adr --list                      # 看 L1 topic 索引
+dots adr --check                     # 校验 map 与 L1 覆盖
+```
+
+- record 是**历史决策**，不是结论；结合当前文件注释、git log 一起判断。
+- 本次改动产生新决策或反向触发条件 → 在 docs repo 对应 topic 追加 record（date / tpc / des / url）。
+- 新增/移动架构目录 → 先更新 `.github/workspace/adr-map.yml` 并跑 `dots adr --check`。
+- L1 之外的 home/services：用 `dots adr --pkg <nixpkgs名>`；普通包替换看 git log 即可。
 
 ## 代码规范与约定
 

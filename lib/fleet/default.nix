@@ -224,6 +224,9 @@ let
       online == null || builtins.isBool online
     );
 
+    # online 是人工快照；要求显式声明，避免新 host 漏写后 agent 只能猜。
+    "test-online-present" = every (node: (commentsOf node) ? online);
+
     # retired 是“不再运维”的强声明，不能同时宣称在线。
     "test-retired-offline" = every (
       node: lifecycleOf node != "retired" || ((commentsOf node).online or null) != true

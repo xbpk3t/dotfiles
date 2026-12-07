@@ -1,0 +1,104 @@
+# dots ADR map — L1 only.
+#
+# 路径相对 dots repo root；topic 可写裸名（走 defaults）或 tag/type/topic。
+# 规则语义：最具体的 glob 胜出；同一具体度才报错。
+# scope 之外的文件不参与 L1 ADR 覆盖检查。L2（home/services）暂不处理：
+# 用 `dots adr --pkg <nixpkgs名>` 或显式 `dots adr <topic>`。
+version: 1
+
+defaults:
+  tag: infra
+  type: nixos
+
+scope:
+  - flake.nix
+  - topology.nix
+  - outputs/**/*.nix
+  - lib/**/*.nix
+  - hosts/**/*.nix
+  - modules/sm/**/*.nix
+  - infra/**/*.nix
+  - .github/workflows/**
+
+rules:
+  # flake 骨架同时承载 nix-fwk 与 deploy 的接线
+  - paths:
+      - flake.nix
+    topics: [nix-fwk, deploy]
+
+  - paths:
+      - outputs/**/*.nix
+      - lib/nixos.nix
+      - lib/macos.nix
+      - lib/home-standalone.nix
+      - lib/system-manager.nix
+      - lib/mkHost.nix
+      - topology.nix
+      - lib/fleet/**/*.nix
+      - hosts/**/meta.nix
+    topics: [nix-fwk]
+
+  - paths:
+      - hosts/**/default.nix
+      - hosts/**/home.nix
+      - modules/sm/**/*.nix
+    topics: [deploy]
+
+  - paths:
+      - .github/workflows/**
+    topics: [nix-CI]
+
+  # carve-outs：跨 tag，写全 triple
+  - paths:
+      - lib/mihomo/**/*.nix
+    topics: [infra/infra/proxy]
+
+  - paths:
+      - lib/tailscale*.nix
+    topics: [infra/infra/wireguard, devops/DevOps/terraform]
+
+  # terranix：工具决策归 terraform；资源决策同时带 cloudflare / tailscale
+  - paths:
+      - infra/facts.nix
+      - infra/terranix-lib.nix
+    topics: [devops/DevOps/terraform]
+
+  - paths:
+      - infra/stacks/homelab/cloudflare/**/*.nix
+    topics: [devops/DevOps/terraform, infra/cloud-platform/cloudflare]
+
+  - paths:
+      - infra/stacks/homelab/tailscale/**/*.nix
+    topics: [devops/DevOps/terraform, infra/infra/wireguard]
+
+  # sm 轨里的网络模块同时属于 deploy 与对应网络 topic
+  - paths:
+      - modules/sm/mihomo.nix
+      - modules/sm/singbox.nix
+    topics: [deploy, infra/infra/proxy]
+
+  - paths:
+      - modules/sm/tailscale.nix
+    topics: [deploy, infra/infra/wireguard]
+
+  - paths:
+      - lib/globals.nix
+      - lib/special-args.nix
+    topics: [nix-fwk]
+
+  - paths:
+      - lib/ports.nix
+      - lib/deploy-node.nix
+      - hosts/**/vm.nix
+    topics: [deploy]
+
+exclude:
+  - lib/desktop-power-profile.nix
+  - lib/default.nix
+  - lib/hardware-profile*.nix
+  - lib/vps-sysctl*.nix
+  - lib/precommit-tools.nix
+  - lib/infra-tools.nix
+  - lib/nix-cache-settings.nix
+  - hosts/**/hardware.nix
+  - hosts/**/disko.nix

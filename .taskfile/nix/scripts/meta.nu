@@ -31,6 +31,7 @@ in {
   deployRoutes = fleet.deployRoutes;
   singboxServers = fleet.singboxServers;
   nezha = fleet.nezha;
+  knownDevices = (import ./lib/globals.nix).tailnet.knownDevices;
   checks = fleet.checks;
 }
 '
@@ -70,6 +71,7 @@ def "main json" [] {
         deployRoutes: $fleet.deployRoutes
         singboxServers: $fleet.singboxServers
         nezha: $fleet.nezha
+        knownDevices: $fleet.knownDevices
         checks: $fleet.checks
     } | sorted-json
 }
@@ -110,10 +112,21 @@ def "main check" [] {
     }
 }
 
-# 声明节点 vs tailscale 实际 peer。用于发现 undeclared 设备（如手机 nod-am）。
+# 声明节点 vs tailscale 实际 peer。
+#
+# 比较用 tailnet 设备名（meta 的 tailscale.hostname，缺省等于节点名），
+# 而不是 fleet 节点名：hm-lightvela 的设备名是 hermes-wb，直接拿节点名
+# 比会误报 undeclared。globals.tailnet.knownDevices 里的设备（手机等）
+# 不算 undeclared。
 def "main peers" [] {
     let fleet = (eval-fleet)
-    let declared = ($fleet.nodes | columns | sort)
+    let declaredDevices = (
+        $fleet.nodes
+        | transpose name node
+        | each {|r| ($r.node | get -o tailscale | default {} | get -o hostname | default $r.name) }
+        | sort
+    )
+    let known = ($fleet.knownDevices | each {|d| $d.name } | sort)
     let result = (^tailscale status --json | complete)
     if $result.exit_code != 0 {
         error make { msg: $'tailscale status failed: ($result.stderr | str trim)' }
@@ -133,9 +146,12 @@ def "main peers" [] {
         }
         | sort-by device
     )
-    let undeclared = ($peers | where {|p| not ($p.device in $declared) })
+    let undeclared = (
+        $peers | where {|p| not (($p.device in $declaredDevices) or ($p.device in $known)) }
+    )
     {
-        declared: $declared
+        declared: $declaredDevices
+        known: $known
         peers: $peers
         undeclared: $undeclared
     } | sorted-json

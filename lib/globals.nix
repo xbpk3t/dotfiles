@@ -47,6 +47,16 @@
     "2606:4700:4700::1111"
   ];
 
+  # Tailnet devices that are not fleet hosts (phones/tablets/...).
+  # `task nix:meta:peers` treats these as known, not undeclared.
+  tailnet.knownDevices = [
+    {
+      name = "nod-am";
+      owner = "luck";
+      note = "phone";
+    }
+  ];
+
   # Global system preferences shared across hosts.
   # 用户密码 hash 走 sops（ME_PASS_HASH），见 secrets/default.nix。
   auth = {

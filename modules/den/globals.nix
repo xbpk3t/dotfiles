@@ -72,6 +72,31 @@ let
         };
       };
 
+      tailnet = lib.mkOption {
+        description = "Known non-host tailnet devices (phones, tablets, ...).";
+        type = lib.types.submodule {
+          options.knownDevices = lib.mkOption {
+            type = lib.types.listOf (
+              lib.types.submodule {
+                options = {
+                  name = lib.mkOption { type = lib.types.str; };
+                  owner = lib.mkOption {
+                    type = lib.types.nullOr lib.types.str;
+                    default = null;
+                  };
+                  note = lib.mkOption {
+                    type = lib.types.nullOr lib.types.str;
+                    default = null;
+                  };
+                };
+              }
+            );
+            default = [ ];
+          };
+        };
+        default = { };
+      };
+
       auth = lib.mkOption {
         description = "Fleet-wide trusted SSH keys.";
         type = lib.types.submodule {
