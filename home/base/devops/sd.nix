@@ -47,17 +47,21 @@
       fi
 
       local pattern=$1
-      if ! git grep -q -E -e "$pattern" 2>/dev/null; then
+      # 只扫一次工作树：-q 探测与 -l 列表合并成一次 git grep。
+      local files
+      # 依赖 zsh：$(...) 保留 NUL；bash 会丢弃 NUL 并把多文件名粘接成一个。
+      files=$(git grep -lz -E -e "$pattern" 2>/dev/null)
+      if [[ -z $files ]]; then
         print -u2 "replace: no git-tracked file matches: $pattern"
         return 0
       fi
 
       if (( $# == 1 )); then
-        git grep -lz -E -e "$pattern" | tr '\0' '\n'
+        print -rn -- "$files" | tr '\0' '\n'
         return 0
       fi
 
-      git grep -lz -E -e "$pattern" | xargs -0 sd -- "$pattern" "$2"
+      print -rn -- "$files" | xargs -0 sd -- "$pattern" "$2"
     }
   '';
 }

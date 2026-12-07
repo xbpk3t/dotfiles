@@ -11,6 +11,7 @@
     hosting = {
       form = "physical";
     };
+    notes = "我日常使用的 workstation 机器";
   };
 
   # fleet SSH 统一寻址：ssh.nix 只认 tailscale.ip。

@@ -76,9 +76,7 @@ let
   smHomeNames =
     system:
     map (n: n.name) (
-      lib.filter (n: n.kind == "sm" && builtins.pathExists (n.path + "/home.nix")) (
-        nodesBySystem.${system} or [ ]
-      )
+      lib.filter (n: n.kind == "sm" && mylib.fleet.hasHome n) (nodesBySystem.${system} or [ ])
     );
   missingOutputsFor =
     system:
@@ -115,14 +113,11 @@ let
   # 与 Phase 3 之前不同的是：配置不再在这里构建，而是从 den 的输出里取。
   deployNode = import ../lib/deploy-node.nix { inherit inputs mylib; };
 
-  # retired 节点连 deploy-rs 的 deploy.nodes 也不应出现（lifecycle 缺省 active）。
+  # retired / 无 driver 的过滤由 lib/fleet 统一拥有（deployableNodes），
+  # 这里只筛出走 deploy-rs 的节点。
   deployableNodes = lib.filterAttrs (
-    _: node:
-    let
-      c = node.comments or null;
-    in
-    node.deployDriver == "deploy-rs" && (c == null || (c.lifecycle or "active") != "retired")
-  ) mylib.fleet.nodes;
+    _: node: node.deployDriver == "deploy-rs"
+  ) mylib.fleet.deployableNodes;
 
   deployNodes = lib.mapAttrs (
     name: node:
@@ -134,9 +129,6 @@ let
       homeConfiguration = config.flake.homeConfigurations.${name} or null;
     }
   ) deployableNodes;
-
-  # flake 顶层：配置输出由 den 提供（见 modules/den/hosts.nix）。
-  mergedDeployNodes = deployNodes;
 
   # 配置层事实（求值后）：实际 enabled systemd units + firewall。
   # 只读、惰性：访问 fleetFactsView.<host> 时才求值那一台。
@@ -446,7 +438,7 @@ assert lib.assertMsg (
     # 部署路由事实：deploy-rs / sm / ansible-hm 三条 track 的节点列表来源。
     deployRoutes = mylib.fleet.deployRoutes;
     deploy = {
-      nodes = mergedDeployNodes;
+      nodes = deployNodes;
     };
 
     # 配置层事实（求值后）：实际 enabled systemd units + firewall。

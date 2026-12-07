@@ -21,6 +21,9 @@
 # null / empty so existing meta.nix files keep their exact meaning.
 { lib, ... }:
 let
+  # Remote deploy drivers, single source (lib/fleet/nodes.nix derives from it too).
+  inherit (import ../../lib/fleet/nodes.nix { inherit lib; }) deployDrivers;
+
   opt = type: default: lib.mkOption { inherit type default; };
   maybe =
     type:
@@ -62,12 +65,7 @@ let
 
   deployType = lib.types.submodule {
     options = {
-      driver = maybe (
-        lib.types.enum [
-          "deploy-rs"
-          "ansible-hm"
-        ]
-      );
+      driver = maybe (lib.types.enum deployDrivers);
       auto = opt lib.types.bool false;
       remoteBuild = opt lib.types.bool true;
       magicRollback = opt lib.types.bool true;
@@ -204,12 +202,7 @@ in
       );
 
       # Derived by lib/fleet/nodes.nix from kind + the deploy block.
-      deployDriver = maybe (
-        lib.types.enum [
-          "deploy-rs"
-          "ansible-hm"
-        ]
-      );
+      deployDriver = maybe (lib.types.enum deployDrivers);
 
       tailscale = opt tailscaleType { };
       ssh = opt sshType { };

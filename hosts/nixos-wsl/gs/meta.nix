@@ -14,6 +14,7 @@
     hosting = {
       form = "vm";
     };
+    notes = "公司机器";
   };
   # 2026-11-17 首次 join 后 `tailscale ip -4`（节点名 nixos-wsl-gs）。
   tailscale = {

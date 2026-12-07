@@ -31,7 +31,7 @@ let
   # became null; hm-lightvela's home-manager-files changed).
   # So the schema VALIDATES the host entity, while specialArgs keeps reading the
   # original attrset — same values as before strict mode.
-  inherit (import ../../lib/fleet/nodes.nix { inherit lib; }) nodes;
+  inherit (mylib.fleet) nodes;
   rawNode = host: nodes.${host.name} or host;
   # globals is a typed den.schema.conf option (modules/den/globals.nix); the
   # plain values live in lib/globals.nix so specialArgs and perSystem share one
@@ -69,9 +69,8 @@ let
   # the `home/<user>/default.nix` convention. Giving every user the primary's
   # imports would silently clone one profile onto all accounts.
   mkHomeManagerModule =
-    host:
+    host: specialArgs:
     let
-      specialArgs = mkSpecialArgs host.system mylib (rawNode host);
       userImports = host.__userHomeImports or { };
     in
     {
@@ -112,7 +111,7 @@ in
               ++ nixosExtraModules
               ++ lib.optionals (host.__userHomeImports or { } != { }) [
                 inputs.home-manager.nixosModules.home-manager
-                (mkHomeManagerModule host)
+                (mkHomeManagerModule host specialArgs)
               ];
           }
         else if host.class == "darwin" then
@@ -135,7 +134,7 @@ in
               ]
               ++ lib.optionals (host.__userHomeImports or { } != { }) [
                 inputs.home-manager.darwinModules.home-manager
-                (mkHomeManagerModule host)
+                (mkHomeManagerModule host specialArgs)
               ];
           }
         else if host.class == "systemManager" then

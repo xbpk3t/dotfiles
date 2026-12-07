@@ -23,20 +23,11 @@
 #   hosts/<family>/<machine>/home.nix     -> Home Manager (only when present)
 { lib, ... }:
 let
-  inherit (import ../../lib/fleet/nodes.nix { inherit lib; }) nodes;
-
-  # kind -> den host class. NOTE: explicit if/else; `<attrset>.${x} or null`
-  # silently yields an attrset instead of null for an unknown kind.
-  hostClassOf =
-    kind:
-    if kind == "nixos" then
-      "nixos"
-    else if kind == "darwin" then
-      "darwin"
-    else if kind == "sm" then
-      "systemManager"
-    else
-      null;
+  inherit (import ../../lib/fleet/nodes.nix { inherit lib; })
+    nodes
+    hostClassOf
+    hasHome
+    ;
 
   # den host class -> the aspect key that class content is written under.
   # `os` is a den battery that forwards to nixos + darwin ONLY, so
@@ -47,12 +38,12 @@ let
     systemManager = "systemManager";
   };
 
-  hostNodes = lib.filterAttrs (_: node: node.kind != "home") nodes;
+  # Same partition as modules/den/hosts.nix: OS-class nodes vs home-only.
+  hostNodes = lib.filterAttrs (_: node: hostClassOf node.kind != null) nodes;
   homeOnlyNodes = lib.filterAttrs (_: node: node.kind == "home") nodes;
 
   hostDefault = node: node.path + "/default.nix";
   hostHome = node: node.path + "/home.nix";
-  hasHome = node: builtins.pathExists (hostHome node);
 
   # The Home Manager half. Present for any node with home.nix.
   homePart =

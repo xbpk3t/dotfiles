@@ -18,7 +18,7 @@
       endDate = null;
       autoRenew = true;
     };
-    notes = "VPS 无人值守 runner 宿主；Nezha hub。";
+    notes = "长期续费的 racknerd 机器（LA DC03），作为建站机使用，顺便也作为 fallback 的线路机。";
   };
 
   # 硬件事实：sysctl mode 与 limits profile 由 memGiB 统一派生。

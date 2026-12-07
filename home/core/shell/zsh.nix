@@ -163,11 +163,8 @@
 
       # TUI tool aliases
       t = "btop";
-      # yazi 是可选模块（modules.devops.yazi），不是所有 host 都 import 它
-      # （standalone HM 的 curated 组合可能没有）。用 config.modules.devops.yazi
-      # 会在未导入该模块的 host 上报 attribute missing，所以按「包是否在
-      # home.packages 里」判断，不引用 option。
-      yz = lib.mkIf (lib.any (p: (p.pname or p.name or "") == "yazi") config.home.packages) "yazi";
+      # yazi 是可选模块：未导入该模块的 host 上 option 不存在，`or false` 兜底。
+      yz = lib.mkIf (config.modules.devops.yazi.enable or false) "yazi";
       lg = "lazygit";
       v = "${editorMeta.command} .";
     };

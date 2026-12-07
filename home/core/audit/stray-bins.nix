@@ -133,6 +133,18 @@ in
                 for dir in ${lib.escapeShellArgs cfg.dirs}; do
                   abs="$home/$dir"
                   [ -d "$abs" ] || continue
+
+                  # 每个目录只展开一次白名单/忽略表，避免对目录里每个文件
+                  # 都重新 fork 一次 jq。
+                  known_here=()
+                  while IFS= read -r k; do
+                    [ -n "$k" ] && known_here+=("$k")
+                  done < <(jq -r --arg d "$dir" '.[$d] // [] | .[]' <<<"$known")
+                  ignore_here=()
+                  while IFS= read -r pat; do
+                    [ -n "$pat" ] && ignore_here+=("$pat")
+                  done < <(jq -r '.[]' <<<"$ignore")
+
                   # 只扫目录第一层的条目；不递归。括号不能省：find 的 -o 优先级比
                   # 隐式 -a 低，漏括号会让 -maxdepth 只作用于最后一个分支。
                   find "$abs" -maxdepth 1 -mindepth 1 \( -type f -o -type l \) 2>/dev/null |
@@ -147,17 +159,18 @@ in
                     fi
 
                     # 白名单命中 → 直接跳过，不写进报告。
-                    if jq -e --arg d "$dir" --arg n "$name" '.[$d] // [] | index($n)' <<<"$known" >/dev/null 2>&1; then
-                      continue
-                    fi
+                    whitelisted=false
+                    for k in "''${known_here[@]}"; do
+                      if [ "$k" = "$name" ]; then whitelisted=true; break; fi
+                    done
+                    [ "$whitelisted" = true ] && continue
 
                     # ignoreGlobs 命中 → 记录但标记 ignored。
                     ignored="false"
-                    while IFS= read -r pat; do
-                      [ -z "$pat" ] && continue
+                    for pat in "''${ignore_here[@]}"; do
                       # shellcheck disable=SC2254  # 需要 glob 语义
                       case "$name" in $pat) ignored="true"; break ;; esac
-                    done < <(jq -r '.[]' <<<"$ignore")
+                    done
 
                     jq -nc \
                       --arg dir "$dir" --arg name "$name" --arg kind "$kind" \

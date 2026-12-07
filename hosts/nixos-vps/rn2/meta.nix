@@ -19,6 +19,7 @@ in
     billing = {
       endDate = "2027-11-24";
     };
+    notes = "zjc买的 racknerd机器（LA DC03），托管给我。我作为 fallback 的fq机器来用。";
   };
 
   # 硬件事实：sysctl mode 与 limits profile 由 memGiB 统一派生。

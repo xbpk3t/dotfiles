@@ -156,10 +156,9 @@ def render-home [base: string]: nothing -> string {
 '
 }
 
-# 骨架只从 base 复制「模板能确定」的文件。disko.nix / hardware.nix 刻意不复制：
-# 前者需要真实设备名，后者需要到货后实测。
 # 先校验 base 再 mkdir：base 缺文件时不能在目标路径留下半成品目录。
-def copy-skeleton [root: path, base: string, target: path]: nothing -> nothing {
+# （实际文件由 render-* 生成；这里只确保模板来源存在并建目录。）
+def create-target [root: path, base: string, target: path]: nothing -> nothing {
     let base_dir = $root | path join 'hosts' '_base' $base
     for f in ['default.nix' 'home.nix'] {
         let src = $base_dir | path join $f
@@ -251,7 +250,7 @@ def main [
     # 从这一刻起，任何失败都必须回滚（目录 + git 索引）。
     # 用 try/catch 包住，避免 git 缺失 / eval 报错时留下半成品目录。
     try {
-        copy-skeleton $root $base $target
+        create-target $root $base $target
         let state_version = '26.05'
         render-meta $family $machine $state_version $base | save --force ($target | path join 'meta.nix')
         render-default $base | save --force ($target | path join 'default.nix')

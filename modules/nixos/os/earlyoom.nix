@@ -53,6 +53,21 @@ in
         Process-name regexes to avoid killing, so the box stays reachable.
       '';
     };
+
+    # Additions on top of the defaults. A plain assignment to `prefer`/`avoid`
+    # replaces the whole default list, so hosts that only want to add entries
+    # should use these instead of copying the defaults.
+    extraPrefer = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "Entries appended to `prefer` without replacing its default.";
+    };
+
+    extraAvoid = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "Entries appended to `avoid` without replacing its default.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -82,9 +97,9 @@ in
       # earlyoom 只匹配 /proc/<pid>/comm，不含路径，锚定首尾即可。
       extraArgs = [
         "--prefer"
-        "^(${lib.concatStringsSep "|" cfg.prefer})$"
+        "^(${lib.concatStringsSep "|" (cfg.prefer ++ cfg.extraPrefer)})$"
         "--avoid"
-        "^(${lib.concatStringsSep "|" cfg.avoid})$"
+        "^(${lib.concatStringsSep "|" (cfg.avoid ++ cfg.extraAvoid)})$"
       ];
     };
   };

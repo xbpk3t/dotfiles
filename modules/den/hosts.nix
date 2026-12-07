@@ -19,29 +19,17 @@
 # That replaces the old single node with two outputs plus hand-written pairing.
 { lib, ... }:
 let
-  inherit (import ../../lib/fleet/nodes.nix { inherit lib; }) nodes;
+  inherit (import ../../lib/fleet/nodes.nix { inherit lib; })
+    nodes
+    hostClassOf
+    hasHome
+    ;
 
   # The fleet's primary human user comes from globals.identity (lib/globals.nix),
   # never from meta.nix. The same values back the typed
   # `den.schema.conf.globals` option (modules/den/globals.nix), so aspects and
   # this file cannot drift. Additional users come from meta.nix `users.<name>`.
   primaryUser = (import ../../lib/globals.nix).identity.user.username;
-
-  # kind -> den host class. `home` is not a host class at all: it only ever
-  # produces a standalone home, so it is filtered out of den.hosts below.
-  # NOTE: written as explicit if/else because `<attrset>.${x} or null` parses as
-  # `(<attrset>.${x}) or ...` over the whole dynamic path and silently yields an
-  # attrset instead of null for an unknown kind.
-  hostClassOf =
-    kind:
-    if kind == "nixos" then
-      "nixos"
-    else if kind == "darwin" then
-      "darwin"
-    else if kind == "sm" then
-      "systemManager"
-    else
-      null;
 
   # Nodes that produce an OS-class configuration (nixos / darwin / sm).
   hostNodes = lib.filterAttrs (_: node: hostClassOf node.kind != null) nodes;
@@ -57,10 +45,6 @@ let
   # The fleet's single human user. `globals.identity.user.username` is the
   # source of truth (flake.nix); meta.nix must not repeat it.
   defaultUser = primaryUser;
-
-  # A host has Home Manager content when its directory contains home.nix
-  # (mirrors lib/mkHost.nix's `hasHome`).
-  hasHome = node: builtins.pathExists (node.path + "/home.nix");
 
   # meta.nix already carries `system`, so group by it instead of hardcoding
   # the supported system list.

@@ -28,6 +28,7 @@
 let
   inherit (node) system;
   deployLib = inputs."deploy-rs".lib.${system};
+  primaryUser = (import ./globals.nix).identity.user.username;
 
   # deploy-rs only exists for nodes with a deploy driver. `home` nodes are
   # vendor-managed and deploy through ansible-hm (Taskfile route), never here.
@@ -42,7 +43,7 @@ let
   mkDarwinDeploy =
     (mylib.fleet.deployTarget {
       inherit name node;
-      defaultSshUser = "luck";
+      defaultSshUser = primaryUser;
       remoteBuild = node.deploy.remoteBuild or true;
     })
     // {

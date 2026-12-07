@@ -26,6 +26,34 @@ let
   # (they are concatenated into hostnames).
   nameSegment = name: builtins.match "[a-z0-9]+(-[a-z0-9]+)*" name != null;
 
+  # kind -> den host class. `home` has no OS class (null).
+  # Single source: modules/den/{hosts,aspects}.nix read this map, and knownKinds
+  # is derived from it, so validation and mapping cannot drift.
+  # Unknown kinds throw instead of mapping to null: a null would silently drop
+  # the node from den.hosts, with no config and no error.
+  kindToClass = {
+    nixos = "nixos";
+    darwin = "darwin";
+    sm = "systemManager";
+    home = null;
+  };
+  knownKinds = builtins.attrNames kindToClass;
+
+  hostClassOf =
+    kind:
+    kindToClass.${toString kind}
+    or (throw "fleet: unknown kind '${toString kind}' (expected one of ${lib.concatStringsSep ", " knownKinds})");
+
+  # A node has Home Manager content when its directory contains home.nix.
+  hasHome = node: builtins.pathExists (node.path + "/home.nix");
+
+  # Remote deploy drivers. Derived per node below; exported so
+  # modules/den/schema.nix uses the same enum instead of repeating the list.
+  deployDrivers = [
+    "deploy-rs"
+    "ansible-hm"
+  ];
+
   # sing-box protocol ports/paths are fleet conventions, not per-machine facts:
   # defaults live only here, meta declares just the fields that actually vary.
   singboxProtocolDefaults = {
@@ -119,24 +147,13 @@ let
         else
           null;
 
-      driverKnown =
-        deployDriver == null
-        || builtins.elem deployDriver [
-          "deploy-rs"
-          "ansible-hm"
-        ];
+      driverKnown = deployDriver == null || builtins.elem deployDriver deployDrivers;
 
       homeDriverValid = !(meta.kind == "home" && deployDriver == "deploy-rs");
 
-      # Unknown kinds must fail here, not silently disappear: the kind -> den
-      # class mapping returns null for them, and the node would simply be
-      # filtered out of den.hosts (no configuration, no error).
-      knownKinds = [
-        "nixos"
-        "darwin"
-        "sm"
-        "home"
-      ];
+      # Cheap pre-check for a friendly error with the node name; hostClassOf
+      # itself now throws on unknown kinds, so this cannot drift into a
+      # silent drop even if the assert is removed.
       kindKnown = builtins.elem meta.kind knownKinds;
     in
     assert lib.assertMsg kindKnown
@@ -219,8 +236,9 @@ in
 {
   inherit
     allNodes
-    singboxProtocolDefaults
-    normalizeSingbox
+    hostClassOf
+    hasHome
+    deployDrivers
     ;
   nodes = allNodes;
 }

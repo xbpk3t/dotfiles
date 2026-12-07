@@ -157,8 +157,13 @@ rex.on(terminal .. ".process_changed", function(ev)
   local old_cwd = last_cwd[ev.block_id]
   -- 只为已知的 shell block 更新 cwd；未知 block 交给 sync_names 按 flavor 判断，
   -- 否则非 shell 的 pane 也会被自动改名成目录名。
-  if last_cwd[ev.block_id] ~= nil then
-    last_cwd[ev.block_id] = block_cwd(ev.session_id, ev.block_id)
+  if old_cwd ~= nil then
+    local new_cwd = block_cwd(ev.session_id, ev.block_id)
+    -- cwd 没变时标签不可能变，跳过整个 session 遍历（这是最常见的情况）。
+    if new_cwd == old_cwd then
+      return
+    end
+    last_cwd[ev.block_id] = new_cwd
   end
   sync_names(ev.session_id, ev.block_id, old_cwd)
 end)

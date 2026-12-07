@@ -38,12 +38,9 @@ task tf:validate           # Terraform validate
 
 ## what（fleet 事实读取）
 
-`dots what` 不做独立 CLI；fleet 事实从仓库侧读取，分两个入口。
-
 ### 静态事实（声明 + 派生）
 
-- `task nix:hosts:json`：`{ schemaVersion, nodes, deployRoutes, singboxServers, nezha, knownDevices, checks }`。
-  `nodes.<host>.comments` 是人工维护的运维元数据。
+- `task nix:hosts:json`：
 - `task nix:hosts:md`：同一份数据的人可读摘要。
 - `task nix:hosts:show NODE=<host>`：单节点。
 - `task nix:hosts:peers`：声明节点 vs tailscale 实际 peer；按 tailnet 设备名比较
@@ -78,7 +75,7 @@ dots adr --list                      # 看 L1 topic 索引
 dots adr --check                     # 校验 map 与 L1 覆盖
 ```
 
-- record 是**历史决策**，不是结论；结合当前文件注释、git log 一起判断。
+- ADR 里 当前文件注释 > git log > record；record 是**历史决策**，用来提供更多 context 和我的 prefs，不是结论；
 - 本次改动产生新决策或反向触发条件 → 在 docs repo 对应 topic 追加 record（date / tpc / des / url）。
 - 新增/移动架构目录 → 先更新 `.github/workspace/adr-map.yml` 并跑 `dots adr --check`。
 - L1 之外的 home/services：用 `dots adr --pkg <nixpkgs名>`；普通包替换看 git log 即可。
@@ -100,8 +97,6 @@ dots adr --check                     # 校验 map 与 L1 覆盖
 - `hosts/<family>/<machine>/`：每台机器的 identity，包含 `default.nix`（系统配置）和 `home.nix`（用户配置）
 - `hosts/_base/<name>/`：类型层/家族层共享配置（system `default.nix` + `home.nix` + 默认 `disko.nix`/`hardware.nix`）
 - `pkgs/`：存放自己打包的 nix package
-- `compound/`：沉淀已解决问题和可复用实践（不在本仓库，在 docs monorepo 侧）
-- `docs/` 中的文档只读，不随意修改
 
 ### 通用约定
 
@@ -138,24 +133,3 @@ dots adr --check                     # 校验 map 与 L1 覆盖
 7. **Linear 驱动开发**：开始任务前先检查是否有对应 Linear issue；较大任务先创建 issue 再开工。
 8. **issue 状态管理**：开始 → In Progress，阻塞 → comment 说明，完成 → Done + 总结。
 9. **分支命名**：`luc-{ISSUE_KEY}-{short-slug}`，PR 标题和 body 包含 issue key 触发自动关联。
-
-## 其他提醒
-
-- **OCR（open-code-review）的项目配置在 `.opencodereview/`**：
-  - `rule.json` 是按文件路径生效的评审规则（`ocr rules check <path>` 可验证），把本仓常见的误判模式（上游 option 是否存在、Nix 属性书写顺序、den 语义、HM 合并语义）写成了硬约束。**改仓库约定时同步改这里。**
-
-  - `background.md` 是 review 的默认上下文（≤2000 字符最佳，硬上限 8000），描述仓库结构、三轨部署和判断约定。
-
-  - OCR **不读** `AGENTS.md` / `CLAUDE.md`，只认 `--background-file`、`.opencodereview/rule.json` 和 `--rule`。跑法：
-
-    ```bash
-    ocr review --from main --to <branch> -B .opencodereview/background.md \
-      --effort medium --timeout 30 --concurrency 4
-    ```
-
-  - OCR 的 `file_read` 读不到 `/nix/store` 和上游输入（range 模式只读 git blob），所以「option 不存在」类结论必须以 `flake.lock` 锁定的源码为准，不要直接采信。
-- **SOPS 安全**：`secrets/` 包含加密密钥，永远不要尝试解密后明文提交。检查 diff 时确认只有密文变更
-- **Impure 评估**：部署和部分 eval 命令需要 `--impure`，因为仓库中存在未 track 的源码目录会阻断 pure flake evaluation。这是有意为之，不要尝试"修复"
-- **跨平台注意**：macOS 用 `nix-darwin`，NixOS 用 `nixosSystem`，非 NixOS Debian 用 `system-manager`（sm 轨）。同一份 home-manager 配置在不同平台上可能有不同的可用包集合
-- **`hosts/<family>/<machine>/` 是机器的 identity**：新增机器时在已有家族下建 machine 目录（或先建新家族目录），包含 `meta.nix`（跨机事实）、`default.nix`（系统级）和 `home.nix`（用户级）；节点名 = `<family>-<machine>`，`lib/fleet` 自动发现，无需手动注册 flake outputs。目录约定是强制的：顶层目录不许有 `meta.nix`，家族目录里除 `_` 前缀外只允许节点目录，共享层一律放 `hosts/_base/`
-- **flake.lock 是部署的关键契约**：它锁定了所有 inputs 的版本，部署到任何机器都使用同一份 lock，保证 fleet 一致性
