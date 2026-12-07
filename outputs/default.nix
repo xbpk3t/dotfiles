@@ -64,9 +64,9 @@ let
   );
 
   # perSystem 会直接取 architectureOutputs.${system}；每个 supported system 必须有节点。
-  missingSystemHosts = lib.filter (
-    system: !(builtins.hasAttr system architectureOutputs)
-  ) supportedSystems;
+  # architectureOutputs 现在由 genAttrs 对每个 supported system 生成，hasAttr 恒真；
+  # 真正的节点覆盖要看 nodesBySystem，否则某个系统的节点被删空也不会报错。
+  missingSystemHosts = lib.filter (system: !(builtins.hasAttr system nodesBySystem)) supportedSystems;
   currentSystem = builtins.currentSystem or null;
 
   # deploy-rs 的 deployChecks 只对“当前求值系统”运行。

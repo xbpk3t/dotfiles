@@ -32,6 +32,8 @@ let
       {
         inherit id;
         http = httpBase + id;
+        # 来源标记：测试用它区分 mk 派生段与 legacy 存值（legacy 允许任何段）。
+        derived = true;
       };
 
   # 存值：只做形状校验，不校验数值范围（历史端口可能在任何段）。
@@ -48,6 +50,7 @@ let
     else
       {
         inherit id http;
+        derived = false;
       }
       // (if note == null then { } else { inherit note; });
 in

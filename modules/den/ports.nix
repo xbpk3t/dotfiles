@@ -27,6 +27,11 @@ let
         type = lib.types.nullOr lib.types.str;
         default = null;
       };
+      derived = lib.mkOption {
+        description = "true = ports.mk 派生（http 必须落在 20000-29999）；false = legacy 存值。";
+        type = lib.types.bool;
+        default = false;
+      };
     };
   };
 

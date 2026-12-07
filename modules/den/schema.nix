@@ -142,6 +142,15 @@ in
       # hosts/<family>/<machine> — set by lib/fleet/nodes.nix from the path.
       path = maybe lib.types.path;
 
+      # host 级 nixpkgs 通道（lib/special-args.nix）。strict 模式必须声明，
+      # 否则照文档在 meta.nix 写这个字段会被 "not declared on host" 拒绝。
+      nixpkgsChannel = maybe (
+        lib.types.enum [
+          "rolling"
+          "stable"
+        ]
+      );
+
       # Derived by lib/fleet/nodes.nix from kind + the deploy block.
       deployDriver = maybe (
         lib.types.enum [

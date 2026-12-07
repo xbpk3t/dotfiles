@@ -142,8 +142,10 @@ in
           inputs.system-manager.lib.makeSystemConfig {
             # sm 走 specialArgs（新 API 用 specialArgs，extraSpecialArgs 已 deprecated）。
             # 旧路径 lib/mkHost.nix 传的是 `specialArgs // { inherit lib; }`，
-            # 缺 lib 会让 etcFiles/services 的求值路径不同（drv 会漂）。
-            specialArgs = builtins.removeAttrs specialArgs [ "pkgs" ] // {
+            # 这里必须保留 per-host pkgs：modules/sm/mihomo.nix 等消费
+            # customPkgsOverlay（with_gvisor / with_vless），去掉后会退回
+            # system-manager 的裸 nixpkgs，drv 与旧路径不一致。
+            specialArgs = specialArgs // {
               inherit lib;
             };
             modules = modules ++ [

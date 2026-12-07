@@ -58,8 +58,14 @@ let
   mkPkgsForHost =
     system: hostMeta:
     let
-      channel = hostMeta.nixpkgsChannel or "rolling";
-      inherit (hostMeta) hostName;
+      # schema 把未设置的 nixpkgsChannel 变成 null（不是缺失），所以不能只用
+      # `or "rolling"`，否则 null 会漏进 hasAttr。
+      channel =
+        let
+          c = hostMeta.nixpkgsChannel or null;
+        in
+        if c == null then "rolling" else c;
+      hostName = hostMeta.hostName or hostMeta.name or "unknown";
       inputsByChannel = {
         rolling = inputs.nixpkgs;
         stable = inputs.nixpkgs-stable;

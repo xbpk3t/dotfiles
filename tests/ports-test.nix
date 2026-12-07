@@ -20,20 +20,31 @@ let
   ];
   names = builtins.attrNames entries;
 
-  ids = map (n: entries.${n}.id) names;
-  https = map (n: entries.${n}.http) names;
+  # 先找出缺字段的条目，再对完整条目做唯一性检查：否则 `.id` / `.http`
+  # 的解引用会先抛原始 "attribute missing"，永远到不了 missingFields 的
+  # 友好诊断。
+  missingFields = builtins.filter (n: !(entries.${n} ? id) || !(entries.${n} ? http)) names;
+  completeNames = builtins.filter (n: !(builtins.elem n missingFields)) names;
+
+  ids = map (n: entries.${n}.id) completeNames;
+  https = map (n: entries.${n}.http) completeNames;
 
   countOf = x: l: builtins.length (builtins.filter (y: y == x) l);
 
   dupIds = builtins.filter (x: countOf x ids > 1) ids;
   dupHttps = builtins.filter (x: countOf x https > 1) https;
 
-  missingFields = builtins.filter (n: !(entries.${n} ? id) || !(entries.${n} ? http)) names;
-
-  derived = builtins.filter (n: entries.${n}.http >= 20000) names;
+  # 用 mk/legacy 写入的 derived 标记区分来源；legacy 允许任意端口段。
+  derived = builtins.filter (n: entries.${n}.derived or false) completeNames;
   badDerived = builtins.filter (n: entries.${n}.http > 29999) derived;
+  badDerivedFormula = builtins.filter (n: entries.${n}.http != 20000 + entries.${n}.id) derived;
 
-  allTestsPass = dupIds == [ ] && dupHttps == [ ] && missingFields == [ ] && badDerived == [ ];
+  allTestsPass =
+    dupIds == [ ]
+    && dupHttps == [ ]
+    && missingFields == [ ]
+    && badDerived == [ ]
+    && badDerivedFormula == [ ];
 in
 {
   testResults = {
@@ -42,6 +53,7 @@ in
       dupHttps
       missingFields
       badDerived
+      badDerivedFormula
       ;
     inherit allTestsPass;
   };
@@ -53,5 +65,6 @@ in
     Duplicate https:  ${toString dupHttps}
     Missing fields:   ${toString missingFields}
     Derived out of range: ${toString badDerived}
+    Derived formula mismatch (http != 20000 + id): ${toString badDerivedFormula}
   '';
 }
