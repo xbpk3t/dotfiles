@@ -4,10 +4,7 @@
 [![flake-check](https://github.com/xbpk3t/dotfiles/actions/workflows/flake-check.yml/badge.svg)](https://github.com/xbpk3t/dotfiles/actions/workflows/flake-check.yml)
 [![pre-commit](https://github.com/xbpk3t/dotfiles/actions/workflows/pre-commit.yml/badge.svg)](https://github.com/xbpk3t/dotfiles/actions/workflows/pre-commit.yml)
 
-
-
 ---
-
 
 ![topology](https://cdn.jsdelivr.net/gh/xbpk3t/dotfiles@topology/topology/latest.svg)
 

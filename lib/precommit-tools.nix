@@ -27,6 +27,7 @@ with pkgs;
   hadolint
   kdlfmt
   nixfmt
+  nu-lint
   opentofu
   pre-commit
   prettier

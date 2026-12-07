@@ -293,22 +293,13 @@ repos:
         entry: rumdl check --config .github/linters/.rumdl.toml
         types: [markdown]
         language: system
-        # 原来的 ^blog/ 是死代码（仓里没有 blog/ 目录）。改成覆盖全仓 md。
         files: \.md$
-        # 例外分两类：
-        #   1) 上游 vendored 内容，不归本仓维护
-        #   2) 存量违规基线（TODO: 逐个修完后从列表里删掉，不要长期留）
-        exclude: |
-          (?x)^(
-            home/darwin/\.hammerspoon/Spoons/.*|
-            home/base/AI/skills/.*|
-            hosts/_base/hm/.*|
-            hosts/_base/sm-vps/ansible/README\.md|
-            hosts/nixos-wsl/README\.md|
-            \.taskfile/AGENTS\.md|
-            \.tms/packages/flomo-cleaner/README\.md|
-            \.apm/instructions/dotfiles\.instructions\.md
-          )$
+
+      - id: nu-lint
+        name: Lint Nushell scripts
+        entry: nu-lint check --format compact -c .github/linters/nu-lint.toml
+        files: \.nu$
+        language: system
 
       - id: yamllint
         name: Lint YAML files

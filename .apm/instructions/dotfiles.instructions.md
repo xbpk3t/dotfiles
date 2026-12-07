@@ -36,7 +36,6 @@ task tf:apply              # Terraform apply
 task tf:validate           # Terraform validate
 ```
 
-
 ## what（fleet 事实读取）
 
 `dots what` 不做独立 CLI；fleet 事实从仓库侧读取，分两个入口。
@@ -67,56 +66,6 @@ task tf:validate           # Terraform validate
 - `tailscale.hostname` 是 tailnet 设备名（MagicDNS label），不是 OS hostname。
 - 未知事实必须显式上报给人，不要猜。
 
-## 架构与重要决策
-
-### Flake 通道策略
-
-主仓默认跟随 `nixpkgs-unstable`；公网 VPS 可通过 host metadata 的 `nixpkgsChannel = "stable"` 切到 `nixpkgs-stable`。channel 选择只发生在 host 边界，不引入全局双通道抽象。
-
-### 分层结构
-
-```text
-hosts/<family>/<machine>/  # 机器 identity：meta.nix (跨机事实) + default.nix (系统) + home.nix (用户)
-hosts/<family>/            # 家族命名空间：只放 machine 子目录；节点永远在 leaf，名字 = <family>-<machine>
-hosts/_base/<name>/        # 共享层（类型层/家族层）：default.nix + home.nix + 默认 disko/hardware，不进 hostname
-home/base/             # 跨平台共享的用户 app 配置 (AI/desktop/devops/infra/langs/ms/os/works 等)
-home/core/             # 更底层/通用的用户配置 (shell/devops/infra/audit)
-home/darwin/           # macOS 专属 home-manager 配置
-home/nixos/            # NixOS 专属 home-manager 配置
-modules/nixos/os/       # OS 底座能力（内核参数/内存/日志/会话/时间/用户/加固）
-modules/nixos/hardware/ # 硬件能力（有这个硬件才成立，如蓝牙）
-modules/nixos/desktop/ # 桌面能力
-modules/nixos/infra/   # 跨机基础设施能力
-modules/darwin/        # nix-darwin 系统模块
-modules/sm/            # 非 NixOS system-manager 模块
-lib/                   # Nix helper 函数库
-pkgs/                  # 自定义 nix 包
-outputs/               # flake-parts 装配；host 输出由 lib/mkHost 生成
-lib/fleet/             # 扫描 hosts/**/meta.nix，派生节点名与跨机拓扑
-```
-
-### home/base vs home/core 的分层原因
-
-- `home/base/`：按功能分类的大类 app 配置（AI、desktop、devops、infra、langs、ms、os、works 等），跨平台共享
-- `home/core/`：更核心/通用的配置，如 shell、devops 和 infra 基础工具，也是跨平台但更偏底层
-
-### 部署三轨（deploy-rs / sm / ansible-hm）
-
-从 colmena 迁移到 deploy-rs，原因：colmena 不支持 multi-profile（Darwin 和 NixOS 需要不同部署工具），deploy-rs 统一了所有 profile 的部署流程。部署使用 `--impure` 评估以兼容当前 working tree（仓库内存在未 track 的源码目录时 pure evaluation 会失败）。
-
-入口按平台轨道拆分，互不混用：
-
-- `task nix:deploy`：nixos + darwin，deploy-rs 多选；
-- `task nix:deploy:sm`：sm-vps，deploy-rs + sm 专属后处理（zsh shell、drop-in reload）；
-- `task nix:deploy:hm`：hm-only PA，Ansible 本地 nix-portable build + activate。
-
-`lib/fleet` 为每个节点派生 `deployDriver` / `kind`，并通过 flake `.#deployRoutes` 发布：带 `deploy` 块的 nixos/darwin/sm 节点走 `deploy-rs`；`kind = "home"` 的厂商托管 PA 走 `ansible-hm`（不产出 `deploy.nodes`）。三条 track task 从 `.#deployRoutes` 过滤节点，新增同类 hm 节点只需 `hosts/hm/<name>/`，无需改 Taskfile 或 Ansible inventory。
-
-### 密钥管理
-
-- **sops-nix**：系统/用户级密钥（age key），配置文件在 `secrets/`
-- **SOPS**：`secrets/` 下的加密文件，按 key 粒度解密后由 sops-nix 注入
-- `.sops.yaml` 定义加密规则，按路径正则分流
 
 ## ADR（架构决策）
 

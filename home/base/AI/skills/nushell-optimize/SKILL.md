@@ -152,7 +152,6 @@ def --env setup-project [] {
 }
 ```
 
-
 ## Advanced Script Patterns
 
 ### Configuration Extraction Pattern (Config Record)
@@ -641,7 +640,6 @@ if ($user_dir | path type) == 'dir' {
   - `rclone delete --min-age` 等
 - 流式处理时优先保持 pipeline（`rclone cat | gunzip | docker exec -i`），避免不必要的中间文件。
 - 复杂命令可提取为 `build-backup-pipeline`、`execute-pipeline` 等函数。
-
 
 ## Script Review Checklist
 
