@@ -8,7 +8,7 @@ ansible_python_interpreter: /usr/bin/python3
 # when the platform pauses the PA or the SSH channel goes idle.
 ansible_ssh_common_args: -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -o ServerAliveCountMax=20
 
-# The source is the dotfiles tree; the playbook is under hosts/_base/hm/ansible,
+# The source is the dots tree; the playbook is under hosts/_base/hm/ansible,
 # so ../../../.. is the repo root. `hm_source` can be overridden from the CLI
 # (e.g. a clean `git archive` checkout).
 hm_source: "{{ playbook_dir }}/../../../.."

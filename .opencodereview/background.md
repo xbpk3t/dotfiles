@@ -1,6 +1,6 @@
 # 仓库背景（OCR review 默认上下文）
 
-这是个人 dotfiles：NixOS / nix-darwin / home-manager 的 flake-parts fleet。
+这是个人 dots：NixOS / nix-darwin / home-manager 的 flake-parts fleet。
 
 ## 结构
 

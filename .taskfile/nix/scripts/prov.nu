@@ -445,10 +445,10 @@ def check-local [
     execute: bool
 ]: nothing -> nothing {
     if ($flake | str trim | is-empty) {
-        error make {msg: '缺少 FLAKE（例：./dotfiles#nixos-vps）'}
+        error make {msg: '缺少 FLAKE（例：./dots#nixos-vps）'}
     }
     if not ('#' in $flake) {
-        error make {msg: 'FLAKE 必须包含 #（例：./dotfiles#my-host）'}
+        error make {msg: 'FLAKE 必须包含 #（例：./dots#my-host）'}
     }
     if ($host | str trim | is-empty) {
         error make {msg: '缺少 HOST（例：root@1.2.3.4）'}

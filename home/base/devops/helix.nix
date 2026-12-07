@@ -228,7 +228,7 @@ in
         {
           name = "nix";
           formatter = {
-            # dotfiles 统一用 nixfmt；由 modules.infra.nix-tools 提供。
+            # dots 统一用 nixfmt；由 modules.infra.nix-tools 提供。
             command = "nixfmt";
           };
           auto-format = true;

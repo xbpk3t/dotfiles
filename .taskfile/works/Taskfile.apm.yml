@@ -2,7 +2,7 @@
 version: "3"
 
 vars:
-  # APM 项目根 = 运行 task 时的当前目录（全局复用：docs / docs-alfred / dotfiles 各自有 apm.yml）
+  # APM 项目根 = 运行 task 时的当前目录（全局复用：docs / docs-alfred / dots 各自有 apm.yml）
   # 用 USER_WORKING_DIR 而非 TASKFILE_DIR，否则从其它项目/经 -g 展开时 TASKFILE_DIR 指向 taskfile 所在盘，找不到各项目的 apm.yml
   APM_PROJECT_DIR: '{{.USER_WORKING_DIR}}'
 

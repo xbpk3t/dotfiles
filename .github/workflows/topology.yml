@@ -67,4 +67,4 @@ jobs:
       - name: Purge jsDelivr cache
         run: |
           # jsDelivr 会缓存 branch 版本；purge 失败不影响构建。
-          curl -fsS "https://purge.jsdelivr.net/gh/xbpk3t/dotfiles@topology/topology/latest.svg" || true
+          curl -fsS "https://purge.jsdelivr.net/gh/xbpk3t/dots@topology/topology/latest.svg" || true

@@ -86,7 +86,7 @@ infra/stacks/homelab/tailscale/tailnet/
 ## 推荐命令
 
 ```bash
-cd /path/to/dotfiles
+cd /path/to/dots
 
 task tf                    # 列出 stacks
 task tf:validate STACK=infra/stacks/homelab/cloudflare/lucc.dev/dns

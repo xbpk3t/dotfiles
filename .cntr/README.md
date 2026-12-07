@@ -8,7 +8,7 @@
 ## 日常操作
 
 ```bash
-# 在 dotfiles 仓库内：task <name>
+# 在 dots 仓库内：task <name>
 # 在任意目录（VPS 日常）：task -g <name>（~/.taskfile 由 HM 分发）
 
 # 收敛所有 stack（幂等；先创建 edge 网络；单 stack 失败不阻断其他）

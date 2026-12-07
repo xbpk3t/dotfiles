@@ -16,7 +16,7 @@ in
 
     url = lib.mkOption {
       type = lib.types.str;
-      default = "https://github.com/xbpk3t/dotfiles";
+      default = "https://github.com/xbpk3t/dots";
       description = "Repository URL the runner registers to.";
     };
 

@@ -53,8 +53,8 @@ let
     cp -r ${./skills}/. $out/skills/
     cat > $out/dim-plugin.json <<'JSON'
     {
-      "name": "dotfiles-skills",
-      "description": "Skills managed by the dotfiles repo (shared with claude/codex via agent-skills)",
+      "name": "dots-skills",
+      "description": "Skills managed by the dots repo (shared with claude/codex via agent-skills)",
       "skills": "skills"
     }
     JSON
@@ -203,7 +203,7 @@ in
         ''}
 
         # skills：只有 plugin 能提供；已装过就不再装。
-        if ! "$_dim" plugin list 2>/dev/null | grep -q '^dotfiles-skills '; then
+        if ! "$_dim" plugin list 2>/dev/null | grep -q '^dots-skills '; then
           if ! _err=$("$_dim" plugin install ${skillsPlugin} 2>&1); then
             echo "dimcode: plugin install 未执行：$_err" >&2
           fi

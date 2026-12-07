@@ -9,5 +9,5 @@ terramate {
 }
 
 globals {
-  project_name = "dotfiles-infra"
+  project_name = "dots-infra"
 }

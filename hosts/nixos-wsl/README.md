@@ -86,17 +86,17 @@ chmod 400 /home/luck/.config/sops/age/keys.txt
 由 `modules/nixos/infra/tailscale-client.nix` 按 `tailscale.role` 声明（同一份 sops key 解密）。
 没有 key 时第一次 boot 会在 users/sops activation 阶段失败。
 
-## 放入 dotfiles 并首次 boot
+## 放入 dots 并首次 boot
 
-repo 必须放在 WSL 的 ext4 里（例如 `/home/luck/dotfiles`），**不要**放
+repo 必须放在 WSL 的 ext4 里（例如 `/home/luck/dots`），**不要**放
 `/mnt/c`，否则 Nix 构建和文件访问都会很慢。
 
 ```sh
-sudo mkdir -p /home/luck/dotfiles
-sudo tar -xzf /mnt/c/Users/<you>/Downloads/dotfiles.tar.gz -C /home/luck/dotfiles
-sudo chown -R 1001:100 /home/luck/dotfiles
+sudo mkdir -p /home/luck/dots
+sudo tar -xzf /mnt/c/Users/<you>/Downloads/dots.tar.gz -C /home/luck/dots
+sudo chown -R 1001:100 /home/luck/dots
 
-cd /home/luck/dotfiles
+cd /home/luck/dots
 sudo nixos-rebuild boot --flake .#nixos-wsl-gs
 ```
 
@@ -257,7 +257,7 @@ sudo nixos-rebuild boot --flake .#nixos-wsl-gs --option substituters ''
 - 删除发行版：`wsl --unregister NixOS`（不可恢复）
 - 卸载新版 WSL：`wsl --uninstall` 或 MSI 卸载
 - inbox 内核 MSI（如装过）：`msiexec /x {36EF257E-21D5-44F7-8451-07923A8C465E}`
-- 不要把唯一状态放在 WSL 里：配置在 dotfiles，secrets 在 sops；机器被重置就
+- 不要把唯一状态放在 WSL 里：配置在 dots，secrets 在 sops；机器被重置就
   按本文重建。
 
 ## 验证清单
@@ -272,7 +272,7 @@ hostname
 systemctl is-active sshd
 tailscale status
 tailscale ip -4
-sudo nixos-rebuild switch --flake /home/luck/dotfiles#nixos-wsl-gs   # 二次幂等
+sudo nixos-rebuild switch --flake /home/luck/dots#nixos-wsl-gs   # 二次幂等
 ```
 
 再从 Windows 侧 `wsl --shutdown`，重新 `wsl -d NixOS`，确认默认用户是 `luck`，

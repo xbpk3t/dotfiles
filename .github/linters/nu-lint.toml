@@ -1,4 +1,4 @@
-# nu-lint configuration for the dotfiles repository.
+# nu-lint configuration for the dots repository.
 #
 # Legacy helper scripts predate nu-lint and intentionally use:
 # - optional env/flag defaults of "" (empty means "not provided")

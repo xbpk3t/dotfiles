@@ -70,7 +70,7 @@ desc: 工具形态决策器——判断某工具对我是否有效、该以什�
 
 ## Hint
 
-- **If:** replace → CLI → **Then:** 装进 dotfiles / Taskfile；需要时包一层 nu 或 alias
+- **If:** replace → CLI → **Then:** 装进 dots / Taskfile；需要时包一层 nu 或 alias
 - **If:** keep → devtools → **Then:** 进 cmd/devtools 的 toolsIndex（只收生成类+可逆变换、输出单行）
 - **If:** keep → 网页 → **Then:** 进书签（若高频）或仅记 URL（低频但想得起来）；不默认收藏
 - **If:** drop → **Then:** 不占书签位，需要时 Google 第一屏

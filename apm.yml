@@ -1,6 +1,6 @@
-name: dotfiles-agent-config
+name: dots-agent-config
 version: 0.1.0
-description: APM manifest for dotfiles (NixOS/nix-darwin/home-manager fleet management)
+description: APM manifest for dots (NixOS/nix-darwin/home-manager fleet management)
 author: luck
 license: MIT
 # 只生成 AGENTS.md：Claude Code v2.1.277+ 原生读取，Codex 等其他 agent 也读它。

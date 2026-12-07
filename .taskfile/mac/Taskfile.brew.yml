@@ -34,7 +34,7 @@ version: "3"
 
 
 vars:
-#  BREWFILE: $HOME/Desktop/dotfiles/Brewfile
+#  BREWFILE: $HOME/Desktop/dots/Brewfile
 
 
 tasks:

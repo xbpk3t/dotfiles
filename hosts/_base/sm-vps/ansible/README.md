@@ -27,7 +27,7 @@ task nix:deploy:smoke → 验证（etc/unit/secret/tailnet/SSH）
 ```
 
 所以 bootstrap **不** rsync flake、**不**做 HM/sm switch——那些是 deploy-rs 的职责
-（S3 已打通）。目标机上也不保留 dotfiles 源码树。
+（S3 已打通）。目标机上也不保留 dots 源码树。
 
 ## 用法
 

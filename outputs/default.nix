@@ -387,7 +387,7 @@ assert lib.assertMsg (
       # home/base/devops/default.nix），加/换 linter 只改一处。
       # 用法：CI 里 `nix develop -c pre-commit run --all-files`；本地 `nix develop` 亦可。
       devShells.default = pkgs.mkShell {
-        name = "dotfiles-dev";
+        name = "dots-dev";
         packages = mylib.precommitTools { inherit pkgs; };
       };
 
@@ -395,7 +395,7 @@ assert lib.assertMsg (
       # 包清单唯一来源是 lib/infra-tools.nix（与 home/base/devops/tf.nix 共用）。
       # 用法：`nix develop .#infra -c tofu version`。
       devShells.infra = pkgs.mkShell {
-        name = "dotfiles-infra";
+        name = "dots-infra";
         packages = lib.concatLists (lib.attrValues (mylib.infraTools { inherit pkgs; }));
         # terranix 在运行期 `import <nixpkgs> {}`；默认 NIX_PATH 是 flake
         # registry 的 `flake:nixpkgs`（不随 flake.lock 固定）。这里指向本 flake

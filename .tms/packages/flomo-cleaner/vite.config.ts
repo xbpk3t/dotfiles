@@ -7,7 +7,7 @@ export default defineConfig({
       entry: "src/main.ts",
       userscript: {
         name: "Flomo Cleaner",
-        namespace: "https://github.com/luck/dotfiles",
+        namespace: "https://github.com/xbpk3t/dots",
         version: "0.1.0",
         description: "Tampermonkey migration of flomo-cleaner.",
         match: ["https://v.flomoapp.com/mine*"],

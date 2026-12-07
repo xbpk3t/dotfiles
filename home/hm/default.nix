@@ -15,7 +15,7 @@
     (mylib.relativeToRoot "home/hm/nezha.nix")
 
     # home/core: curated for vendor PAs. No db/ms/cntr/taskfile; those are
-    # either unconditional package sets or tied to the dotfiles path.
+    # either unconditional package sets or tied to the dots path.
     (mylib.relativeToRoot "home/core/init.nix")
     (mylib.relativeToRoot "home/core/shell")
     (mylib.relativeToRoot "home/core/langs")

@@ -61,7 +61,7 @@ in
             "5"
           ];
         };
-        flake = "${config.home.homeDirectory}/Desktop/dotfiles";
+        flake = "${config.home.homeDirectory}/Desktop/dots";
       };
     };
   };

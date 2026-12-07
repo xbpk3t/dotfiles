@@ -373,7 +373,7 @@ in
 
         defaultMode = "acceptEdits";
         additionalDirectories = [
-          "~/Desktop/dotfiles"
+          "~/Desktop/dots"
           "~/Desktop/docs"
           "~/Desktop/docs-alfred"
           "~/Desktop/docs-images"

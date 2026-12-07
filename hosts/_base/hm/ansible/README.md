@@ -61,7 +61,7 @@ ansible-playbook -i hosts/_base/hm/ansible/inventory/hm.ini \
   hosts/_base/hm/ansible/bootstrap.yml
 ```
 
-The build source is the current dotfiles tree (`hm_source` in
+The build source is the current dots tree (`hm_source` in
 `group_vars/hm.yml`). It is tarred on the control node, copied to
 `{{ hm_home }}/hm-build` on the PA, built there, and activated.
 

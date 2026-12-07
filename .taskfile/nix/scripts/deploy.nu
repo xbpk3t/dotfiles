@@ -12,7 +12,7 @@
 
 const RELOAD_SCRIPT = 'set -e; sudo -n systemctl reload ssh 2>/dev/null || sudo -n systemctl reload sshd 2>/dev/null || true; sudo -n systemctl restart systemd-journald; sudo -n systemctl restart systemd-logind; echo "drop-ins reloaded"'
 
-# Resolve the dotfiles repo root from this script's directory:
+# Resolve the dots repo root from this script's directory:
 # .taskfile/nix/scripts -> ../../..
 def repo-root []: nothing -> path {
     $env.FILE_PWD | path join ../../.. | path expand

@@ -60,7 +60,7 @@ jobs:
         # token 用 PAT（UPDATE_FLAKE_LOCK_PAT）而非 GITHUB_TOKEN：
         #   - PR 以 PAT 属主身份开启 → 能正常触发 flake-check / pre-commit 的 pull_request CI；
         #   - 用 GITHUB_TOKEN 开的 PR 默认不会触发 CI（GitHub 防递归机制）。
-        # PAT 最低权限：fine-grained 限 xbpk3t/dotfiles 的 Contents R/W + Pull requests R/W。
+        # PAT 最低权限：fine-grained 限 xbpk3t/dots 的 Contents R/W + Pull requests R/W。
         # 若 update 无任何变化（所有输入已最新），create-pull-request 不会开 PR，属正常。
         uses: peter-evans/create-pull-request@v8
         with:

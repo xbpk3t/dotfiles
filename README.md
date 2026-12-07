@@ -1,13 +1,13 @@
-# dotfiles
+# dots
 
 [![NixOS](https://img.shields.io/badge/NixOS-5277C3?logo=nixos&logoColor=white)](https://nixos.org)
-[![flake-check](https://github.com/xbpk3t/dotfiles/actions/workflows/flake-check.yml/badge.svg)](https://github.com/xbpk3t/dotfiles/actions/workflows/flake-check.yml)
-[![pre-commit](https://github.com/xbpk3t/dotfiles/actions/workflows/pre-commit.yml/badge.svg)](https://github.com/xbpk3t/dotfiles/actions/workflows/pre-commit.yml)
-[![deploy](https://github.com/xbpk3t/dotfiles/actions/workflows/deploy.yml/badge.svg)](https://github.com/xbpk3t/dotfiles/actions/workflows/deploy.yml)
+[![flake-check](https://github.com/xbpk3t/dots/actions/workflows/flake-check.yml/badge.svg)](https://github.com/xbpk3t/dots/actions/workflows/flake-check.yml)
+[![pre-commit](https://github.com/xbpk3t/dots/actions/workflows/pre-commit.yml/badge.svg)](https://github.com/xbpk3t/dots/actions/workflows/pre-commit.yml)
+[![deploy](https://github.com/xbpk3t/dots/actions/workflows/deploy.yml/badge.svg)](https://github.com/xbpk3t/dots/actions/workflows/deploy.yml)
 
 ## Fleets
 
-![topology](https://cdn.jsdelivr.net/gh/xbpk3t/dotfiles@topology/topology/latest.svg)
+![topology](https://cdn.jsdelivr.net/gh/xbpk3t/dots@topology/topology/latest.svg)
 
 ## Stack
 

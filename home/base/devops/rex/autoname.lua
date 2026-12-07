@@ -7,7 +7,7 @@
 -- 版本的 Rex **不会**从 init.lua 里跑 rex.on。上游的用法是把它当成一个
 -- watcher 单独起：
 --
---     rex do ~/Desktop/dotfiles/home/base/devops/rex/autoname.lua --all
+--     rex do ~/Desktop/dots/home/base/devops/rex/autoname.lua --all
 --
 -- 所以 programs.rex.config 只写 init.lua（actions/binds），本文件手动跑。
 -- 规则：手输的名字优先；改成空则回到自动名；重启后按「当前目录名」判断

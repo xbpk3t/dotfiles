@@ -33,7 +33,7 @@ runtime / state / secret / 已纳管 不在输出中（它们是过滤依据，�
 ### Scan Scope
 
 1. 直接跑 shell 盘点以下目录，列出其中出现的实体（点文件 / 子目录）：软链 → 已纳管（不进候选）；普通文件/目录 → 候选
-2. 软链目标在 nix store（含 -home-manager-files）或 sops rendered → 已纳管；软链到非 store（如 ~/Desktop/dotfiles）→ 仍是候选（不受 nix 收敛控制）。
+2. 软链目标在 nix store（含 -home-manager-files）或 sops rendered → 已纳管；软链到非 store（如 ~/Desktop/dots）→ 仍是候选（不受 nix 收敛控制）。
 3. 候选目录必须递归 `find <candidate> -type f`；目录级 `ls -la` 会把混合态误判为纳管。
 4. 候选过多（>20 个 real file / non-store symlink）时：优先检查 secret 高发区（~/.ssh、~/.gnupg、~/.aws、~/.config/sops）与 P0 风险高发区（secret 目录、双轨文件名、工具配置目录、指向 git repo 的软链），其余跳过待下次
 5. 执行以下命令
@@ -56,10 +56,10 @@ find ~/Library/Application\\ Support -maxdepth 1 -mindepth 1 2>/dev/null  # macO
 2. 对每个候选路径执行三查（每查都给出可直接执行的命令，不得臆测基准值）：
   1. 查声明：是否有对应 nix 模块 / HM option？
      - 先 ls -la <path> 看是否已软链（已软链 → 声明必然有，查落盘/收敛即可）
-     - 未软链 → 用文件名 stem grep（nix 里路径常拼接）：grep -r "<stem>" ~/Desktop/dotfiles/home/base/
+     - 未软链 → 用文件名 stem grep（nix 里路径常拼接）：grep -r "<stem>" ~/Desktop/dots/home/base/
   2. 查落盘：ls -la <path> 是否为软链？链尾在哪？
      - readlink <path>：在 nix store 或 sops rendered 都算合法纳管。
-     - ⚠️ 链尾在 ~/Desktop/dotfiles/ / ~/Documents/ 等非 store 本地路径 → 不算合法纳管形态，标为弱收敛或未纳管
+     - ⚠️ 链尾在 ~/Desktop/dots/ / ~/Documents/ 等非 store 本地路径 → 不算合法纳管形态，标为弱收敛或未纳管
   3. 查收敛：候选文件的软链目标是否属于当前 generation 的 hm-files？
      - 对软链候选：readlink <path> 的 store 片段，与 readlink ~/.zshrc 的 store 片段对比——一致 → 收敛；不一致 → 收敛失败
      - 对 sops 渲染候选：stat -f "%Sm" <path> mtime 是否晚于最近一次 activate
