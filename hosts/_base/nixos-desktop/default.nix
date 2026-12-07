@@ -150,5 +150,9 @@
       tailscale.enable = lib.mkDefault true;
       mihomo-client.enable = lib.mkDefault true;
     };
+
+    # rustnet：TUI 需要 cap_net_raw/bpf/perfmon，由 security.wrappers 安装。
+    # 这里打开后，home/base/os/network.nix 不再装裸包（避免 shadow wrapper）。
+    infra.rustnet.enable = lib.mkDefault true;
   };
 }

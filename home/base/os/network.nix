@@ -140,19 +140,18 @@ in
       # Why：同时安装 netcat + netcat-openbsd 会在 home-manager buildEnv 冲突（nc.1.gz）。
       # netcat-openbsd
 
-      rustnet
+      # rustnet 由 modules/nixos/infra/rustnet.nix 以 security.wrappers 安装
+      # （带 cap_net_raw/bpf/perfmon）。这里不再装裸包：HM 的 ~/.nix-profile/bin
+      # 排在 /run/wrappers/bin 前面，裸包会 shadow 掉带 cap 的 wrapper，
+      # 用户拿到的还是要 sudo 的版本。桌面类型层已 enable 该模块。
+
+      # https://www.wireshark.org/
+      # 正如 modules/wireshark 所说，在 darwin/nixos 拆分安装 wireshark
+      # wireshark
+
+      tshark
+
+      ngrep
     ]
-    ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux (
-      with pkgs;
-      [
-        # https://www.wireshark.org/
-        # 正如 modules/wireshark 所说，在 darwin/nixos 拆分安装 wireshark
-        # wireshark
-
-        tshark
-
-        ngrep
-      ]
-    )
   );
 }
