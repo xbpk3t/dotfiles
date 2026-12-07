@@ -5,6 +5,16 @@
   system = "x86_64-linux";
   stateVersion = "24.11";
 
+  comments = {
+    lifecycle = "retired";
+    online = false;
+    owner = "luck";
+    hosting = {
+      form = "vm";
+      provider = "tencent";
+    };
+  };
+
   hardware = {
     cpuCores = 4;
     memGiB = 4;

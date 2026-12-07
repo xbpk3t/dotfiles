@@ -121,6 +121,58 @@ let
       anytls = maybe singboxProtoType;
     };
   };
+
+  # 机器形态（不是 tailscale 角色）。
+  #   physical = 自有物理机（笔记本/工作站/裸金属）
+  #   vm       = 虚拟机（VPS、WSL，以及未来其他 VM）
+  #   pa       = 厂商托管的 PA/容器（owner 不是自己）
+  # 与 tailscale.role 正交：role 决定网络加入能力（ws/vps key 与 tag），
+  # form 决定机器本身是什么。VPS 的 provider 是购买渠道，physical/vm 可为空。
+  hostingType = lib.types.submodule {
+    options = {
+      form = lib.mkOption {
+        type = lib.types.enum [
+          "physical"
+          "vm"
+          "pa"
+        ];
+        description = ''
+          机器形态：physical（自有物理机）/ vm（虚拟机，含 VPS、WSL）/
+          pa（厂商托管的 PA/容器，owner 不是自己）。
+          与 tailscale.role（ws/vps，网络加入能力）正交。
+        '';
+      };
+      provider = maybe lib.types.str;
+    };
+  };
+
+  # 付费信息：只对 vm/pa 且由自己付费的机器出现。
+  #   endDate   = YYYY-MM-DD；null = 无固定到期（配合 autoRenew）
+  #   autoRenew = true 表示自动续费/无限续费
+  billingType = lib.types.submodule {
+    options = {
+      endDate = maybe lib.types.str;
+      autoRenew = maybe lib.types.bool;
+    };
+  };
+
+  commentsType = lib.types.submodule {
+    options = {
+      # active = 在役；staging = 临时/验证/待上线/待删除；retired = 已退役，不再部署。
+      lifecycle = opt (lib.types.enum [
+        "active"
+        "staging"
+        "retired"
+      ]) "active";
+      # 人工维护的当前可达性快照，不是探针；retired 必须为 false。
+      online = maybe lib.types.bool;
+      owner = maybe lib.types.str;
+      hosting = maybe hostingType;
+      billing = maybe billingType;
+      # 自由文本；非权威，agent 不得据此做决策。
+      notes = maybe lib.types.str;
+    };
+  };
 in
 # Single `den` attrset: statix's repeated_keys rule flags `den.x` / `den.y`
 # spelled separately.
@@ -169,6 +221,9 @@ in
 
       # Public IPv4, used by DNS/DERP records and sing-box endpoints.
       publicIpv4 = maybe lib.types.str;
+
+      # 生命周期 / 运维归属 / 付费信息（人工维护，见 commentsType）。
+      comments = maybe commentsType;
 
       # Home Manager entry points per user (the few imports this host owns).
       # Kept on the host entity because den treats unknown ASPECT keys as content.

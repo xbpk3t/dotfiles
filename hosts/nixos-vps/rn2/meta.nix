@@ -8,6 +8,19 @@ in
   system = "x86_64-linux";
   stateVersion = "26.05";
 
+  comments = {
+    lifecycle = "active";
+    online = true;
+    owner = "zjc";
+    hosting = {
+      form = "vm";
+      provider = "racknerd";
+    };
+    billing = {
+      endDate = "2027-11-24";
+    };
+  };
+
   # 硬件事实：sysctl mode 与 limits profile 由 memGiB 统一派生。
   hardware = {
     cpuCores = 1;

@@ -10,6 +10,15 @@
   # 全新安装，用当前 stable 锚点。
   stateVersion = "26.05";
 
+  comments = {
+    lifecycle = "staging";
+    online = false;
+    owner = "luck";
+    hosting = {
+      form = "physical";
+    };
+  };
+
   tailscale = {
     # 设备 join 后写回 `tailscale ip -4`（ssh alias / deploy 都从它派生）。
     role = "ws";

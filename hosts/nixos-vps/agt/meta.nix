@@ -5,6 +5,19 @@
   system = "x86_64-linux";
   stateVersion = "26.05";
 
+  comments = {
+    lifecycle = "active";
+    online = true;
+    owner = "luck";
+    hosting = {
+      form = "vm";
+      provider = "tencent-cloud";
+    };
+    billing = {
+      endDate = "2028-02-13";
+    };
+  };
+
   # 硬件事实：sysctl mode 与 limits profile 由 memGiB 统一派生。
   hardware = {
     cpuCores = 4;

@@ -80,10 +80,13 @@ def validate-base [root: path, base: string]: nothing -> path {
 def render-meta [family: string, machine: string, state_version: string, base: string]: nothing -> string {
     # role 会决定 tailscale auth key / device tag：VPS base → vps，其余 → ws。
     let role = if $base == 'nixos-vps' { 'vps' } else { 'ws' }
+    # 机器形态与 tailscale.role 正交：desktop base 是物理机，其余先按 vm 起。
+    let form = if $base == 'nixos-desktop' { 'physical' } else { 'vm' }
     $'# ($machine): fleet-visible facts only.
 # 节点名由路径 hosts/($family)/($machine) 派生为 "($family)-($machine)"。
 #
 # TODO: 到货/入网后补齐下面几项：
+#   comments.online = true
 #   tailscale.ip = "<tailscale ip -4 的输出>"
 #   deploy = { remoteBuild = true; };   # 想远程部署才加
 #   infra.nezha.agent.uuid：VPS base 默认开 nezha agent，没 uuid 会 eval 失败；
@@ -93,6 +96,17 @@ def render-meta [family: string, machine: string, state_version: string, base: s
   kind = "nixos";
   system = "x86_64-linux";
   stateVersion = "($state_version)";
+
+  comments = {
+    lifecycle = "staging";
+    online = false;
+    owner = "luck";
+    hosting = {
+      form = "($form)";
+      # provider = "<tencent-cloud|racknerd|volcengine|...>";  # vm/pa 才需要
+    };
+    # billing = { endDate = "YYYY-MM-DD"; autoRenew = false; };  # 仅付费机
+  };
 
   tailscale = {
     role = "($role)";

@@ -4,6 +4,15 @@
   system = "aarch64-darwin";
   stateVersion = "24.11";
 
+  comments = {
+    lifecycle = "active";
+    online = true;
+    owner = "luck";
+    hosting = {
+      form = "physical";
+    };
+  };
+
   # fleet SSH 统一寻址：ssh.nix 只认 tailscale.ip。
   tailscale = {
     ip = "100.87.216.84";

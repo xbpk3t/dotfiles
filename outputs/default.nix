@@ -83,7 +83,14 @@ let
   # 与 Phase 3 之前不同的是：配置不再在这里构建，而是从 den 的输出里取。
   deployNode = import ../lib/deploy-node.nix { inherit inputs mylib; };
 
-  deployableNodes = lib.filterAttrs (_: node: node.deployDriver == "deploy-rs") mylib.fleet.nodes;
+  # retired 节点连 deploy-rs 的 deploy.nodes 也不应出现（lifecycle 缺省 active）。
+  deployableNodes = lib.filterAttrs (
+    _: node:
+    let
+      c = node.comments or null;
+    in
+    node.deployDriver == "deploy-rs" && (c == null || (c.lifecycle or "active") != "retired")
+  ) mylib.fleet.nodes;
 
   deployNodes = lib.mapAttrs (
     name: node:

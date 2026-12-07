@@ -19,10 +19,33 @@ let
   # tailnet 优先：sshd 统一经 tailnet 访问，公网 IP 只保留给 DNS/代理等对外服务。
   primaryHostForNode = name: node: node.tailscale.ip or node.ssh.host or name;
 
+  # comments 是人工维护的运维元数据；缺失时按最保守的默认值处理。
+  # 注意：`maybe submodule` 的缺省值是 null，不能只用 `or {}`（属性存在但值为
+  # null 时 `or` 不会兜底），否则未来漏写 hosting 会变成 eval 错误而不是 check 报红。
+  commentsOf =
+    node:
+    let
+      c = node.comments or null;
+    in
+    if c == null then { } else c;
+  hostingOf =
+    node:
+    let
+      h = (commentsOf node).hosting or null;
+    in
+    if h == null then { } else h;
+  lifecycleOf = node: (commentsOf node).lifecycle or "active";
+
+  # retired 节点不再参与部署；lifecycle 缺省视为 active。
+  # 这是强语义：retired 的机器只保留配置留档，deploy 入口不应再看到它。
+  isRetired = node: lifecycleOf node == "retired";
+
   # 可远程部署的节点：driver 由 nodes.nix 派生。这里只发布部署路由消费的最小事实，
   # Taskfile（nix:deploy / nix:deploy:sm / nix:deploy:hm）按 driver/kind 分发；
   # 不把部署逻辑写进 Nix。
-  deployableNodes = lib.filterAttrs (_: node: node.deployDriver != null) allNodes;
+  deployableNodes = lib.filterAttrs (
+    _: node: node.deployDriver != null && !(isRetired node)
+  ) allNodes;
 
   defaultDeploySshUser = node: if node.kind == "darwin" || node.kind == "sm" then "luck" else "root";
 
@@ -51,6 +74,8 @@ let
     # 无人值守部署策略：默认 false，必须由 host meta 显式 opt-in。
     # 不能用 deployDriver 推断：可远程部署 ≠ 可自动部署（USB/工作站/PA 都要排除）。
     auto = (node.deploy or { }).auto or false;
+    lifecycle = lifecycleOf node;
+    online = (commentsOf node).online or null;
     inherit (node) system;
   }) deployableNodes;
 
@@ -178,6 +203,104 @@ let
 
     # auto 只接受 boolean；默认 false，避免新节点“新增即可自动上线”。
     "test-deploy-auto-bool" = every (node: builtins.isBool ((node.deploy or { }).auto or false));
+
+    # comments 是人工维护的声明字段。den strict 只校验字段名、
+    # 不校验类型（见 modules/den/schema.nix），所以类型与一致性在这里兜底。
+    "test-comments-present" = every (node: node ? comments);
+
+    "test-lifecycle-valid" = every (
+      node:
+      builtins.elem (lifecycleOf node) [
+        "active"
+        "staging"
+        "retired"
+      ]
+    );
+
+    "test-online-type" = every (
+      node:
+      let
+        online = (commentsOf node).online or null;
+      in
+      online == null || builtins.isBool online
+    );
+
+    # retired 是“不再运维”的强声明，不能同时宣称在线。
+    "test-retired-offline" = every (
+      node: lifecycleOf node != "retired" || ((commentsOf node).online or null) != true
+    );
+
+    "test-owner-type" = every (
+      node:
+      let
+        owner = (commentsOf node).owner or null;
+      in
+      owner == null || builtins.isString owner
+    );
+
+    "test-form-valid" = every (
+      node:
+      builtins.elem (hostingOf node).form [
+        "physical"
+        "vm"
+        "pa"
+      ]
+    );
+
+    "test-provider-type" = every (
+      node:
+      let
+        v = (hostingOf node).provider or null;
+      in
+      v == null || builtins.isString v
+    );
+
+    # billing 只对 vm/pa 且由自己付费的机器出现；且必须有 provider。
+    "test-billing-form" = every (
+      node:
+      let
+        c = commentsOf node;
+      in
+      !(c ? billing)
+      || builtins.elem (hostingOf node).form [
+        "vm"
+        "pa"
+      ]
+    );
+
+    "test-billing-provider" = every (
+      node:
+      let
+        c = commentsOf node;
+      in
+      !(c ? billing) || ((hostingOf node).provider or null) != null
+    );
+
+    "test-billing-end-date-format" = every (
+      node:
+      let
+        b = (commentsOf node).billing or null;
+      in
+      b == null
+      || (b.endDate or null) == null
+      || builtins.match "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]" b.endDate != null
+    );
+
+    "test-billing-auto-renew-type" = every (
+      node:
+      let
+        b = (commentsOf node).billing or null;
+      in
+      b == null || (b.autoRenew or null) == null || builtins.isBool (b.autoRenew or null)
+    );
+
+    "test-notes-type" = every (
+      node:
+      let
+        v = (commentsOf node).notes or null;
+      in
+      v == null || builtins.isString v
+    );
 
     # 自动部署只允许 deploy-rs。
     # home 不可能是 deploy-rs（test-home-not-deploy-rs），所以不需要单独的 home 断言。

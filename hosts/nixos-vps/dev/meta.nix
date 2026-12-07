@@ -6,6 +6,21 @@
   system = "x86_64-linux";
   stateVersion = "24.11";
 
+  comments = {
+    lifecycle = "active";
+    online = true;
+    owner = "luck";
+    hosting = {
+      form = "vm";
+      provider = "racknerd";
+    };
+    billing = {
+      endDate = null;
+      autoRenew = true;
+    };
+    notes = "VPS 无人值守 runner 宿主；Nezha hub。";
+  };
+
   # 硬件事实：sysctl mode 与 limits profile 由 memGiB 统一派生。
   hardware = {
     cpuCores = 5;

@@ -5,6 +5,21 @@
   system = "x86_64-linux";
   stateVersion = "24.11";
 
+  # sm-vps 都是 VPS 角色；设备名由 lib/fleet/nodes.nix 补为节点名。
+  tailscale = {
+    role = "vps";
+  };
+
+  comments = {
+    lifecycle = "retired";
+    online = false;
+    owner = "luck";
+    hosting = {
+      form = "vm";
+      provider = "tencent";
+    };
+  };
+
   hardware = {
     cpuCores = 4;
     memGiB = 4;

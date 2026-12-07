@@ -6,6 +6,16 @@
   # 全新安装，用当前 stable 锚点。
   stateVersion = "26.05";
 
+  comments = {
+    lifecycle = "staging";
+    online = false;
+    owner = "luck";
+    hosting = {
+      form = "vm";
+      provider = "volcengine";
+    };
+  };
+
   tailscale = {
     # 公网机按 tag:vps 加入（用 vps join key），不占用 ws 的 tag。
     role = "vps";
