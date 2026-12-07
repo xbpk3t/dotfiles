@@ -1,14 +1,19 @@
 # 跨平台字体包清单
 #
-# cross:  两端都安装的核心字体
-# linux:  NixOS 额外安装的字体（含 cross）
+# cross:     两端都安装的核心字体
+# desktop:   只有桌面 GUI 需要的中文/等宽字体（体积大）
+# linux:     NixOS 非桌面消费者（如 VPS 上的 Chrome 渲染）用的最小 Linux 集
 #
 # macOS（nix-darwin）上用 fonts.packages 装到 /Library/Fonts/Nix Fonts，
 # Linux（NixOS）上用 fonts.packages 系统级安装。
 #
 # 重要：`modules/nixos/desktop/fonts.nix` 的 `fontconfig.defaultFonts` 里
-# 写的 family 名必须能在下面这个列表里找到，否则 fontconfig 每次解析都
+# 写的 family 名必须能在 desktop 列表里找到，否则 fontconfig 每次解析都
 # 先失败一次再 fallback。改动本文件时请同步检查那边。
+#
+# 为什么拆 desktop：source-han-* 三个包各含全部 CJK 变体（J/K/SC/TC/HK），
+# 每个数百 MB。只为了 Chrome 能渲染的 4G VPS（nixos-vps/agt）不该背这套；
+# 它需要的是西文 + 一个中文黑体。
 #
 # PingFang：`pkgs.apple-pingfang` 曾在 dc11d4dc 加入、22d3bcd6 移除
 # （当时理由是"只被 stylix 注释引用"）。它的 license 是
@@ -34,14 +39,8 @@ let
     lxgw-neoxihei
   ];
 
-  linuxOnly = with pkgs; [
-    # ── 西文 ────────────────────────────────────────────────
-    source-serif-pro # family: "Source Serif Pro"
-    source-sans-pro # family: "Source Sans Pro"
-    inter-nerdfont
-    liberation_ttf
-    dejavu_fonts
-
+  # 桌面 GUI 需要、但体积大的中文字体。非桌面 Linux 消费者不要用它。
+  desktopOnly = with pkgs; [
     # ── 中文：思源系列（Adobe/Google 开源，SIL OFL）─────────
     # family 名见各包的 name table，这里是 fontconfig 默认链实际用到的：
     source-han-sans # "Source Han Sans SC/TC/HK"
@@ -55,6 +54,15 @@ let
     # ── 等宽：中英 2:1 ──────────────────────────────────────
     # family: "Maple Mono NF CN"。
     maple-mono.NF-CN
+  ];
+
+  linuxBase = with pkgs; [
+    # ── 西文 ────────────────────────────────────────────────
+    source-serif-pro # family: "Source Serif Pro"
+    source-sans-pro # family: "Source Sans Pro"
+    inter-nerdfont
+    liberation_ttf
+    dejavu_fonts
 
     # ── Emoji ───────────────────────────────────────────────
     noto-fonts-color-emoji
@@ -64,6 +72,9 @@ in
   # 跨平台最小集（cross-platform subset）
   cross = shared;
 
-  # NixOS 全量（Linux-only）
-  linux = shared ++ linuxOnly;
+  # 桌面 GUI 全量（含体积大的中文字体）
+  desktop = shared ++ desktopOnly ++ linuxBase;
+
+  # NixOS 非桌面消费者：西文 + 黑体 + emoji，不背 source-han 全家桶。
+  linux = shared ++ linuxBase;
 }

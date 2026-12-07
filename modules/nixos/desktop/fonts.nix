@@ -19,7 +19,7 @@ in
     enableDefaultPackages = false;
     fontDir.enable = true;
 
-    packages = fontsData.linux;
+    packages = fontsData.desktop;
 
     fontconfig = {
       # User defined default fonts

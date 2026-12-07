@@ -210,6 +210,8 @@ in
   users.users.derper.uid = 993;
 
   # Chrome 需要 fontconfig/字体；不要继承 server 的 fonts 关闭策略。
+  # 用 modules/fonts.nix 的 `linux`（西文 + 黑体 + emoji），不背桌面专用的
+  # source-han-* 全家桶：这台是 4G VPS，只为 Chrome 能渲染。
   fonts = {
     fontconfig.enable = true;
     packages = linuxFonts;
