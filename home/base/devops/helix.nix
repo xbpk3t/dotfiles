@@ -1,17 +1,18 @@
 { config, lib, ... }:
 let
   cfg = config.modules.devops.helix;
-  lspPackages = config.modules.langs.lsp.packages;
+  # LSP 全部关闭（2026-12 用户决定）：helix 不安装、也不启用任何 language server。
+  # 下面的 language-servers / language-server 配置保留原文并注释掉，需要时取消注释。
+  # lspPackages = config.modules.langs.lsp.packages;
 in
 {
-  options.modules.devops.helix.enable =
-    lib.mkEnableOption "Helix editor (default editor + LSP packages)";
+  options.modules.devops.helix.enable = lib.mkEnableOption "Helix editor (default editor)";
 
   config.programs.helix = lib.mkIf cfg.enable {
     enable = true;
     defaultEditor = true;
 
-    extraPackages = lspPackages;
+    # extraPackages = lspPackages;
 
     settings = {
       theme = "monokai";
@@ -217,11 +218,12 @@ in
     };
 
     languages = {
+      # LSP 全部关闭：language-servers 配置保留但注释掉；helix 只用 formatter。
       language = [
         {
           name = "rust";
           auto-format = true;
-          language-servers = [ "rust-analyzer" ];
+          # language-servers = [ "rust-analyzer" ];
         }
         {
           name = "nix";
@@ -233,7 +235,7 @@ in
         }
         {
           name = "go";
-          language-servers = [ "gopls" ];
+          # language-servers = [ "gopls" ];
           formatter = {
             command = "gofmt";
           };
@@ -241,7 +243,7 @@ in
         }
         {
           name = "markdown";
-          language-servers = [ "markdown-oxide" ];
+          # language-servers = [ "markdown-oxide" ];
           formatter = {
             command = "hongdown";
             args = [
@@ -253,7 +255,7 @@ in
         }
         {
           name = "yaml";
-          language-servers = [ "yaml-language-server" ];
+          # language-servers = [ "yaml-language-server" ];
           formatter = {
             command = "prettier";
             args = [
@@ -265,22 +267,22 @@ in
         }
         {
           name = "json";
-          language-servers = [
-            {
-              name = "vscode-json-language-server";
-              except-features = [ "format" ];
-            }
-          ];
+          # language-servers = [
+          #   {
+          #     name = "vscode-json-language-server";
+          #     except-features = [ "format" ];
+          #   }
+          # ];
           auto-format = true;
         }
         {
           name = "jsonc";
-          language-servers = [
-            {
-              name = "vscode-json-language-server";
-              except-features = [ "format" ];
-            }
-          ];
+          # language-servers = [
+          #   {
+          #     name = "vscode-json-language-server";
+          #     except-features = [ "format" ];
+          #   }
+          # ];
           file-types = [
             "jsonc"
             "hujson"
@@ -289,7 +291,7 @@ in
         }
         {
           name = "toml";
-          language-servers = [ "taplo" ];
+          # language-servers = [ "taplo" ];
           auto-format = true;
         }
         {
@@ -306,9 +308,10 @@ in
           auto-format = true;
         }
       ];
-      language-server.rust-analyzer.config.check = {
-        command = "clippy";
-      };
+      # LSP 全部关闭：rust-analyzer 的配置也一并注释掉。
+      # language-server.rust-analyzer.config.check = {
+      #   command = "clippy";
+      # };
     };
   };
 }

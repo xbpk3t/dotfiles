@@ -35,8 +35,8 @@ in
     ]
     ++ lib.optionals cfg.lua.enable [
       pkgs.lua
-      # stylua config: managed by treefmt (home/base/langs/treefmt.nix)
-      pkgs.stylua
+      # stylua 由 treefmt 安装（treefmt.toml 声明了它），不再挂在 lua 组下：
+      # 否则关掉 basePackages 时 stylua 会随 lua 组消失，而 treefmt 仍引用它。
     ]
     ++ lib.optionals cfg.miller.enable [
       pkgs.miller
