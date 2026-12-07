@@ -21,11 +21,12 @@
 # 拆在三个文件里，任一件漏了都是静默失效（装了没启用 / 启用了但没键可触发）。
 # 所以本文件把 vicinae 的三件套收拢，gnome.nix 保持「GNOME 通用调优」的定位。
 #
-# 合并可行性已核实（见 tests/lib/types/gvariant-merge.nix）：
+# 合并语义（依据 home-manager 的 modules/lib/types.nix 与 modules/lib/gvariant.nix）：
 #   - dconf.settings 是 attrsOf (attrsOf gvariant)，按 path 合并；
 #   - enabled-extensions / custom-keybindings 是 gvariant 数组，
 #     gvariant.merge 对同类型数组做 concatenate，
-#     所以这里 append 不会覆盖 gnome.nix 里已有的 6 个扩展。
+#     所以这里 append 不会覆盖 gnome.nix 里已有的扩展。
+# （本仓没有为它单独写测试文件；上面是上游实现的行为，不是本仓自造的断言。）
 let
   cfg = config.modules.desktop.vicinae;
 
