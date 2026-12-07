@@ -57,6 +57,7 @@
         cli = {
           docs-cli.enable = true;
           data-cli.enable = true;
+          dots.enable = true;
           skx.enable = true;
           ccx.enable = true;
         };
