@@ -400,7 +400,9 @@ in
         };
       };
 
-      # 输入法与 Wayland 环境（仅 GNOME 会话下生效，避免污染其他会话）
+      # 输入法与 Wayland 环境。
+      # 注意：environment.sessionVariables 对登录本机的所有会话生效（不只 GNOME），
+      # 本机只有桌面会话时无副作用；若将来加 headless 会话，再考虑按会话收窄。
       environment.sessionVariables = {
         # Wayland 下 GTK/Qt 走 text-input 协议直连 fcitx5 的 wayland frontend，
         # 不要再设 GTK_IM_MODULE / QT_IM_MODULE：那会把应用拽回「客户端输入面板」通路，

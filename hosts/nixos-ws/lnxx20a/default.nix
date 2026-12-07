@@ -9,6 +9,10 @@
 
   # 多用户占位（LUC-645 Phase 5）：test 账号需要 OS 层存在，
   # home-manager.users.test 才有落点。刻意只在这台未到货机器上。
+  #
+  # 注意：users.mutableUsers = false 且这里没有密码 / SSH key，所以 test
+  # 不能交互登录；它只用于验证 den 的 per-user HM 隔离。真要登录时补
+  # hashedPasswordFile（sops）或 openssh.authorizedKeys.keys。
   users.users.test = {
     isNormalUser = true;
     home = "/home/test";
@@ -27,6 +31,11 @@
 
   networking = {
     # GNOME Wi-Fi 依赖 NetworkManager。
+    #
+    # 注意：dns 值最终会被 modules/nixos/infra/mihomo-client.nix mkForce 成
+    # "none"（桌面层默认开 mihomo，NM 不能改 resolv.conf，否则 DHCP DNS 会绕过
+    # TUN）。这里保留 systemd-resolved 是为了不依赖 mihomo 模块时的自解释性；
+    # 若以后关掉 mihomo，删掉本文件的 dns 行即可回到默认。
     networkmanager = {
       enable = true;
       dns = "systemd-resolved";

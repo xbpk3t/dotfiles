@@ -12,13 +12,17 @@
   hardware = {
     enableRedistributableFirmware = lib.mkDefault true;
 
+    # TODO(lnxx20a): 到货确认 CPU 后只保留对应的一份微码，删掉另一份：
+    #   Intel → 保留 intel.updateMicrocode；AMD → 保留 amd.updateMicrocode。
+    # 两份同时开不会报错，只是多拉一个微码包（closure 很小，但没必要）。
     cpu = {
       intel.updateMicrocode = lib.mkDefault true;
       amd.updateMicrocode = lib.mkDefault true;
     };
 
     # Intel iGPU 媒体栈：VA-API 硬解，降低 CPU 占用与功耗。
-    # 到货后确认是 AMD 核显则删掉这两行（AMD 走 mesa 自带 RADV/radeonsi）。
+    # TODO(lnxx20a): 到货确认是 AMD 核显则删掉这两行（AMD 走 mesa 自带
+    # RADV/radeonsi）；保留 Intel 时这两项才有意义。
     graphics.extraPackages = with pkgs; [
       intel-media-driver # iHD driver，Gen8+ 主力
       vpl-gpu-rt # oneVPL runtime，给新版媒体栈
