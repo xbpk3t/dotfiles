@@ -9,7 +9,8 @@
 # 所在的 git 仓库里工作，做成独立脚本只会多一层 PATH/仓库根定位的依赖。
 #
 # 设计取舍（对齐 babarot/dotfiles 的实现）：
-#   - 只改 git 跟踪的文件（git grep -lz），不误伤 untracked / build 产物；
+#   - 只改 git 跟踪的文件（git grep -lz，-E 与 sd 的 Rust regex 语义对齐），
+#     不误伤 untracked / build 产物；
 #   - 用 -z + xargs -0，正确处理含空格/换行的文件名；
 #   - 不加 xargs -r：BSD xargs 不一定支持；
 #   - 默认按正则解释（sd 的默认行为）；要字面量匹配请直接用 `sd -F`；
@@ -46,17 +47,17 @@
       fi
 
       local pattern=$1
-      if ! git grep -q -e "$pattern" 2>/dev/null; then
+      if ! git grep -q -E -e "$pattern" 2>/dev/null; then
         print -u2 "replace: no git-tracked file matches: $pattern"
         return 0
       fi
 
       if (( $# == 1 )); then
-        git grep -lz -e "$pattern" | tr '\0' '\n'
+        git grep -lz -E -e "$pattern" | tr '\0' '\n'
         return 0
       fi
 
-      git grep -lz -e "$pattern" | xargs -0 sd -- "$pattern" "$2"
+      git grep -lz -E -e "$pattern" | xargs -0 sd -- "$pattern" "$2"
     }
   '';
 }
