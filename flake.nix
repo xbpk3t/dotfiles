@@ -163,6 +163,14 @@ rec {
     # Nix unit testing tools
     nix-unit.url = "github:nix-community/nix-unit";
 
+    # docs-alfred：docs/data workspace 的 Go CLI（docs-cli / data-cli / skx / ccx …）。
+    # 跟 main：push 后 `nix flake update docs-alfred` 取新 commit。
+    # nixpkgs follows 避免仓库里出现第二份 nixpkgs。
+    docs-alfred = {
+      url = "github:xbpk3t/docs-alfred";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # system-manager: 非 NixOS Linux 的系统级声明管理（sm-vps 平行轨）
     system-manager = {
       url = "github:numtide/system-manager";

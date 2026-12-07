@@ -15,6 +15,7 @@
 
     # dev 环境：与 macos-ws / vps-dev 同一套 home/base 开关，节点显式 import。
     "home/base/devops/direnv.nix"
+    "home/base/devops/docs-alfred.nix"
     "home/base/devops/helix.nix"
     "home/base/infra/nix-tools.nix"
     "home/base/langs"
@@ -50,6 +51,17 @@
   # `ff` 系统信息入口；其他 host 走 modules.devops.fetch，hm 轨也补上。
   modules = {
     devops = {
+      # docs-alfred CLIs（flake 提供；开关在 host 层决定装哪些）。
+      docs-alfred = {
+        enable = true;
+        cli = {
+          docs-cli.enable = true;
+          data-cli.enable = true;
+          skx.enable = true;
+          ccx.enable = true;
+        };
+      };
+
       fetch = {
         enable = true;
         driver = "microfetch";
