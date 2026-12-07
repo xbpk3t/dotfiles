@@ -1,0 +1,95 @@
+---
+version: '3'
+
+# NixOS 远程装机/刷机（nixos-anywhere wrapper）
+#
+# 逻辑委托给同目录 scripts/prov.nu（Nushell），
+# Taskfile 仅做变量传参和 precondition 前置拦截。
+#
+# 用法:
+#   tgg nix:prov FLAKE="path#host" HOST="root@ip" [DISK=/dev/vda]
+#   tgg nix:prov FLAKE="path#host" HOST="root@ip" STAGED=true
+#   tgg nix:prov FLAKE="path#host" HOST="root@ip" PHASES=kexec
+#   tgg nix:prov FLAKE="path#host" HOST="root@ip" PHASES=disko,install
+#   tgg nix:prov FLAKE="path#host" HOST="root@ip" AGE_KEY="$HOME/Library/Application Support/sops/age/keys.txt"
+#   tgg nix:prov FLAKE="path#host" HOST="root@ip" DRY_RUN=false CONFIRM="path#host"
+#
+# STAGED=true：kexec -> installer 检查/自动启用旧 swap -> 确认 -> disko,install
+#              -> 安装后检查（不自动 reboot）。
+# PHASES：显式阶段，逗号分隔；空则脚本默认 kexec,disko,install（不自动 reboot）。
+# STAGED_YES=true：STAGED 模式下跳过 Enter 确认（非交互用）。
+# NA_ARGS 只放额外 nixos-anywhere flags；不要在 NA_ARGS 里放 --phases。
+#
+# 新 host 骨架（只建目录 + eval 校验，不碰远程机器）：
+#   task nix:prov:new-host FAMILY=nixos-homelab MACHINE=hl1 [BASE=nixos-vps] [DRY_RUN=true]
+
+
+vars:
+  PROV_SCRIPT: "{{.TASKFILE_DIR}}/scripts/prov.nu"
+  # 新 host 骨架生成器，与刷机脚本同目录（都是 .taskfile/nix/scripts/）。
+  NEW_HOST_SCRIPT: "{{.TASKFILE_DIR}}/scripts/new-host.nu"
+  PHASES: '{{.PHASES | default ""}}'
+  STAGED: '{{.STAGED | default "false"}}'
+  STAGED_YES: '{{.STAGED_YES | default "false"}}'
+  _STAGED: '{{if eq .STAGED "true"}}--staged{{end}}'
+  _STAGED_YES: '{{if eq .STAGED_YES "true"}}--yes{{end}}'
+
+
+tasks:
+  # 先建骨架（本任务），再刷机（default）。分开的理由：骨架只做 eval 校验，
+  # 不碰远程机器；刷机失败会浪费一次 kexec + disko，不应该连骨架一起重做。
+  new-host:
+    desc: 生成新 host 骨架并 eval 校验（默认落盘；DRY_RUN=true 只打印计划）
+    summary: "task nix:prov:new-host FAMILY=... MACHINE=... [BASE=nixos-vps] [DRY_RUN=true]"
+    vars:
+      FAMILY: '{{.FAMILY | default ""}}'
+      MACHINE: '{{.MACHINE | default ""}}'
+      BASE: '{{.BASE | default "nixos-vps"}}'
+      _DRY_RUN: '{{if eq .DRY_RUN "true"}}--dry-run{{end}}'
+    cmds:
+      - cmd: >
+          nu "{{.NEW_HOST_SCRIPT}}"
+          '{{.FAMILY}}'
+          '{{.MACHINE}}'
+          --base '{{.BASE}}'
+          {{._DRY_RUN}}
+    preconditions:
+      - sh: command -v nu
+        msg: "需要 nushell（brew install nushell / nix shell nixpkgs#nushell）"
+      - sh: 'test -n "{{.FAMILY}}" -a -n "{{.MACHINE}}"'
+        msg: "需要 FAMILY 和 MACHINE（例：task nix:prov:new-host FAMILY=nixos-homelab MACHINE=hl1）"
+
+  default:
+    desc: 远程装机/刷机（nixos-anywhere，默认 dry-run；执行需 DRY_RUN=false + CONFIRM）
+    summary: "t nix:prov FLAKE=... HOST=... [DISK=/dev/vda] [PHASES=kexec|disko,install|...] [STAGED=true] [AGE_KEY=...] [DRY_RUN=false CONFIRM=<FLAKE>]"
+    vars:
+      FLAKE: '{{.FLAKE | default ""}}'
+      HOST: '{{.HOST | default ""}}'
+      DISK: '{{.DISK | default "/dev/vda"}}'
+      AGE_KEY: '{{.AGE_KEY | default ""}}'
+      CONFIRM: '{{.CONFIRM | default ""}}'
+      # Why 不加 --no-reboot：ssh public key 已写入 NixOS config，
+      # 刷机后直接 reboot 即可 key auth 登录，无需手动传 key。
+      # Why --option pure-eval false：仓库依赖 impure eval（未 track 源码目录），
+      # nixos-anywhere 没有 --impure，但可以把该选项透传给内部 nix。
+      NA_ARGS: '{{.NA_ARGS | default "--debug --option pure-eval false"}}'
+      # DRY_RUN="false" → --execute 传给 Nushell 脚本
+      _EXECUTE: '{{if eq .DRY_RUN "false"}}--execute{{end}}'
+    cmds:
+      - cmd: >
+          nu "{{.PROV_SCRIPT}}"
+          --flake '{{.FLAKE}}'
+          --host '{{.HOST}}'
+          --disk '{{.DISK}}'
+          --phases '{{.PHASES}}'
+          {{._STAGED}}
+          {{._STAGED_YES}}
+          --na-args='{{.NA_ARGS}}'
+          --age-key '{{.AGE_KEY}}'
+          {{._EXECUTE}}
+    preconditions:
+      - sh: command -v nu
+        msg: "需要 nushell（brew install nushell / nix shell nixpkgs#nushell）"
+      # 防止环境里残留 DRY_RUN=false 直接触发刷机；必须显式给出 CONFIRM=<FLAKE>
+      - sh: '{{if eq .DRY_RUN "false"}}test "{{.CONFIRM}}" = "{{.FLAKE}}"{{end}}'
+        msg: "DRY_RUN=false 需要 CONFIRM=<FLAKE>（例：CONFIRM=.#nixos-vps-agt）"

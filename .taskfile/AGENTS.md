@@ -46,14 +46,17 @@ reporting:
 ## 1) 执行模型（你必须理解的调用方式）
 
 ### 1.1 全局使用方式（最终用户路径）
+
 - `.taskfile` 会通过 `home.file` symlink 到：`$HOME/taskfile`
 - 用户通过 `task -g <task>` 调用全局任务
 
 **含义：**
+
 - 任何入口任务的变更都可能影响你所有机器/所有 shell 环境；
 - 任务名、alias、输出格式被视为“稳定接口”。
 
 ### 1.2 调试方式（开发/排错路径）
+
 - 调试时必须使用：`task -t <taskfile-path> <task>`
   - 例如：`task -t .taskfile/Taskfile.yml <task>`
   - 或指向某个被 includes 的子 taskfile（若需要单独验证）

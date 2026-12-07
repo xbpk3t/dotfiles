@@ -33,7 +33,7 @@ tasks:
       INVENTORY: '{{.INVENTORY | default ""}}'
     preconditions:
       - sh: 'test -n "{{.NODES}}"'
-        msg: "NODES is required (e.g. NODES=hm-aliyun)"
+        msg: "NODES is required (e.g. NODES=hm-lightvela)"
     dir: "{{.TASKFILE_DIR}}/../.."
     cmds:
       - |

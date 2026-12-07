@@ -6,7 +6,7 @@
 #   - environment.systemPackages（mihomo） → networking/mihomo-client.nix
 #
 # 【实机/基线依据】本文件每行均经
-#   `nix eval .#darwinConfigurations.macos-ws.config.environment.<x>`
+#   `nix eval .#darwinConfigurations.macos-ws-mba.config.environment.<x>`
 #   结合与 NixOS kernel/openssh.nix 基线的对照才落下，不设空壳、不硬塞无效项。
 {
   lib,
@@ -33,7 +33,7 @@ in
     };
 
     # ─── terminfo：与 NixOS 基线对齐 ───────────────────────────────────
-    # modules/nixos/kernel/openssh.nix 显式 `environment.enableAllTerminfo = true`
+    # modules/nixos/os/openssh.nix 显式 `environment.enableAllTerminfo = true`
     # 来保证远端/SSH 终端的 terminfo 完整（如 ghostty ssh 连入不退化 vt100）。
     # darwin 侧此前缺这条基线 —— 这里补齐对齐。nix-darwin 默认 false。
     environment.enableAllTerminfo = true;

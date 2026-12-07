@@ -41,8 +41,12 @@ in
       # let `xdg-open` to open the url with the correct application.
       defaultApplications =
         let
+          # 只列本仓 Linux 桌面实际安装的 desktop entry：
+          # - chromium HM 模块装的是 chromium-browser.desktop（不是 google-chrome.desktop）
+          # - firefox 在 desktop 层显式关闭，保留为未装时的第二候选无副作用
+          # - 图片用 GNOME 自带的 Loupe，目录用 Nautilus，避免指向不存在的 imv/yazi entry
           browser = [
-            "google-chrome.desktop"
+            "chromium-browser.desktop"
             "firefox.desktop"
           ];
           editor = [
@@ -87,13 +91,13 @@ in
 
           "audio/*" = [ "mpv.desktop" ];
           "video/*" = [ "mpv.desktop" ];
-          "image/*" = [ "imv-dir.desktop" ];
-          "image/gif" = [ "imv-dir.desktop" ];
-          "image/jpeg" = [ "imv-dir.desktop" ];
-          "image/png" = [ "imv-dir.desktop" ];
-          "image/webp" = [ "imv-dir.desktop" ];
+          "image/*" = [ "org.gnome.Loupe.desktop" ];
+          "image/gif" = [ "org.gnome.Loupe.desktop" ];
+          "image/jpeg" = [ "org.gnome.Loupe.desktop" ];
+          "image/png" = [ "org.gnome.Loupe.desktop" ];
+          "image/webp" = [ "org.gnome.Loupe.desktop" ];
 
-          "inode/directory" = [ "yazi.desktop" ];
+          "inode/directory" = [ "org.gnome.Nautilus.desktop" ];
         };
 
       associations.removed = {

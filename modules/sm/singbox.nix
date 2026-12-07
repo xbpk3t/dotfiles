@@ -11,7 +11,7 @@
 #     vmess/hy2/tuic/anytls 需要真实域名证书，SGP 临时机不做。
 #
 # 这是「服务角色」，走 modules.infra.singbox-server.enable 开关（对齐
-# hosts/sm-vps/default.nix 注释），由 hosts/sm-vps 启用。
+# hosts/_base/sm-vps/default.nix 注释），由 hosts/sm-vps 启用。
 {
   config,
   lib,

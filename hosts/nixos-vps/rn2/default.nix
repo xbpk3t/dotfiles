@@ -15,7 +15,7 @@ let
 in
 {
   imports = [
-    ../default.nix
+    ../../_base/nixos-vps/default.nix
     # Single fleet secret file; rn2 holds the fleet key.
     ../../../secrets/default.nix
   ];
@@ -58,7 +58,7 @@ in
     # This box is used by someone who logs in as root with a password. The
     # NixOS baseline disables password auth globally; re-enable it for root
     # only, so `luck` remains key-only. The root password is ME_PASS_HASH (the
-    # fleet unified password), set by modules/nixos/kernel/user-group.nix.
+    # fleet unified password), set by modules/nixos/os/user-group.nix.
     openssh.extraConfig = ''
       Match User root
         PasswordAuthentication yes
@@ -90,7 +90,7 @@ in
   modules = {
     # 1 GiB / 20 GiB: drop the general VPS capabilities this role does not
     # need. The base remains the standard role; these are node-local deltas.
-    kernel = {
+    os = {
       fhs.enable = lib.mkForce false;
       vm = {
         enable = lib.mkForce false;

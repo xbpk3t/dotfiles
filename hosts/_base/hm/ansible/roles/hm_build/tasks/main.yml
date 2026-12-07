@@ -70,7 +70,8 @@
   ansible.builtin.shell:
     cmd: |
       ulimit -n 65536
-      exec {{ hm_home }}/.local/bin/nix build --option sandbox true --impure --no-link --print-out-paths \
+      exec {{ hm_home }}/.local/bin/nix build --option sandbox true --option auto-optimise-store true \
+        --impure --no-link --print-out-paths \
         'path:{{ hm_remote_src }}#homeConfigurations.{{ inventory_hostname }}.activationPackage'
   environment: "{{ hm_build_env | combine(hm_build_proxy_env if (hm_build_proxy | length > 0) else {}) }}"
   register: hm_build_result

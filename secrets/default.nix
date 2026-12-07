@@ -134,7 +134,7 @@ in
       # Atuin
       # 登录态在 ~/.local/share/atuin/meta.db (hub_session/session)，不通过 sops 注入；
       # 旧的 atuin/session token 已失效，各机手动 `atuin login` 一次。
-      # 详见 home/core/kernel/zsh.nix 的 NOTE(atuin)。
+      # 详见 home/core/shell/zsh.nix 的 NOTE(atuin)。
       AUTIN_KEY = mkUserSecret "atuin/key";
 
       # Acme

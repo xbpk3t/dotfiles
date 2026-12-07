@@ -2,7 +2,7 @@
 
 ## Type Hierarchy
 
-```
+```text
 any
 ├── nothing (null/void)
 ├── bool

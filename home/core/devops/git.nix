@@ -91,7 +91,7 @@ in
 
     # worktrunk shell integration：让 `wt switch` 能在当前 shell 里 cd。
     # HM 管理的 ~/.zshrc 是只读 symlink，不能依赖 `wt config shell install`。
-    # 与包 / config.toml / wtpr·wtc 同放本模块，避免散落在 kernel zsh-init。
+    # 与包 / config.toml / wtpr·wtc 同放本模块，避免散落在 shell 层的 zsh-init。
     zsh.initContent = lib.mkAfter ''
       if command -v wt >/dev/null 2>&1; then
         eval "$(command wt config shell init zsh)"

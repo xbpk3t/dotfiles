@@ -16,7 +16,8 @@ in
   config = mkIf cfg.enable {
     systemd.defaultUnit = "graphical.target";
 
-    hardware.bluetooth.enable = true;
+    # 蓝牙硬件开关不在这里（modules.hardware.bluetooth），见文件头注释：
+    # 蓝牙是 hardware 能力，与 GNOME 无关。这里只留配对的托盘 applet。
 
     services = {
       xserver = {
@@ -35,9 +36,12 @@ in
 
       gnome = {
         gnome-keyring.enable = true;
-        # Use gnome keyring's SSH Agent
-        # https://wiki.gnome.org/Projects/GnomeKeyring/Ssh
-        gcr-ssh-agent.enable = false;
+        # 用 gnome-keyring 的 gcr-ssh-agent 作为桌面会话的 ssh-agent。
+        # 之前显式关掉它，结果是：programs.ssh 里写了 addKeysToAgent = "yes"，
+        # 但会话里根本没有 SSH_AUTH_SOCK，git push / deploy-rs 无法免密。
+        # gcr-ssh-agent 与 programs.ssh.startAgent 互斥（上游有 assertion），
+        # 桌面用前者：它和 GNOME 登录/解锁集成，且能在锁屏后保持 key。
+        gcr-ssh-agent.enable = true;
       };
 
       # 确保 greetd/其他 DM 不再启用，避免冲突
@@ -63,6 +67,8 @@ in
       # [bluetooth] # connect [hex-address]
       # Bluetooth devices automatically connect with bluetoothctl as well:
       # [bluetooth] # trust [hex-address]
+      # 依赖 modules.hardware.bluetooth.enable（bluez + bluetoothd 由那个模块提供）；
+      # 没开硬件开关时 blueman 只是空壳，桌面类型层两个开关一起开。
       blueman.enable = true;
     };
 
@@ -70,35 +76,26 @@ in
     programs.dconf.enable = true;
 
     # GNOME 常用工具与扩展
-    # environment.systemPackages = with pkgs; [
-    #   gnome-tweaks
-    #   # 顶栏托盘图标（AppIndicator 支持）
-    #   gnomeExtensions.appindicator
-
-    #   gnomeExtensions.clipboard-indicator
-    #   # 将 Dash 变为 Dock，可自定义位置/自动隐藏
-    #   gnomeExtensions.dash-to-dock
-    #   # 窗口平铺/网格助手
-    #   gnomeExtensions.tiling-assistant
-    #   # 顶栏防休眠/防锁屏开关
-    #   gnomeExtensions.caffeine
-
-    #   # 键盘重映射工具及配置
-    #   # xremap
-    #   # xremap GNOME 扩展（Wayland 前台窗口名称查询）
-    #   # gnomeExtensions.xremap
-    #   # gnome-macos-remap-wayland
-    # ];
-
-    # XDG portal 只保留 GNOME/GTK，避免与其他 compositor portal 冲突
-    xdg.portal = {
-      enable = true;
-      extraPortals = [ pkgs.xdg-desktop-portal-gnome ];
-      config.common.default = [
-        "gnome"
-        "gtk"
-      ];
-    };
+    #
+    # 注意：dconf 里的 `enabled-extensions`（home/nixos/gnome.nix）只负责
+    # “启用”，扩展包必须真的装进 profile，否则 GNOME Shell 会静默忽略。
+    # 之前这里只列了注释，导致 dash-to-dock / tiling-assistant / caffeine /
+    # clipboard-indicator / appindicator 全部静默失效（装了没启用、启用了没装）。
+    environment.systemPackages = with pkgs; [
+      gnomeExtensions.appindicator
+      gnomeExtensions.clipboard-indicator
+      gnomeExtensions.dash-to-dock
+      gnomeExtensions.tiling-assistant
+      gnomeExtensions.caffeine
+      # user-themes 由 stylix 的 gnome target 安装；显式列出更安全，
+      # stylix 关掉时主题仍然可用。
+      gnomeExtensions.user-themes
+      # 顶栏显示 CPU/内存/温度/网络，替代 bottom 的用途（luck 不要 bottom）。
+      gnomeExtensions.vitals
+      # 面板/概览模糊。与 stylix 可能有视觉冲突，不需要时在 home 层从
+      # enabled-extensions 里去掉即可（包留着不影响）。
+      gnomeExtensions.blur-my-shell
+    ];
 
     # KDE Connect 端口仅在 GNOME 桌面启用时开放
     networking.firewall = {

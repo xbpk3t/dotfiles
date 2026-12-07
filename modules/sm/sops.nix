@@ -9,7 +9,7 @@
 #   因此这里手动声明 root secrets（复用 secrets.yaml 同一份加密文件），
 #   isSystemConfig 语义由 mkRootSecret 显式保证（owner=root）。
 #
-# 这是 sm-vps 基线能力（secrets 注入是其他服务的依赖）；由 hosts/sm-vps/default.nix
+# 这是 sm-vps 基线能力（secrets 注入是其他服务的依赖）；由 hosts/_base/sm-vps/default.nix
 # 显式开启 modules.sm.sops.enable。
 # 共享机（shared=true）：系统 sops 整个关闭，不放主 age key 到 /etc/sops/age。
 # 原因：keys.txt 是 secrets.yaml 全量解密钥匙；共享机上他人有 root 密码，

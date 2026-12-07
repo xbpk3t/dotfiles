@@ -71,9 +71,28 @@ hm_ts_authkey_src: ""
 # access: set hm_build_proxy to an HTTP proxy; empty keeps the current behavior.
 hm_build_proxy: ""
 hm_build_no_proxy: "localhost,127.0.0.1,::1"
+
+# nix-portable only knows cache.nixos.org. llm-agents (claude-code / codex /
+# open-code-review) publishes to cache.numtide.com, and other inputs use the
+# nix-community / watersucks caches. Keep in sync with
+# lib/nix-cache-settings.nix. Without them the PA rebuilds every llm-agents
+# package from source: claude-code pulls wrap-buddy (Rust) -> rustc + clang +
+# llvm, ~100k extra inodes against an 819200-inode quota.
+hm_nix_config: |
+  extra-substituters = https://nix-community.cachix.org https://watersucks.cachix.org https://cache.numtide.com
+  extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= watersucks.cachix.org-1:6gadPC5R8iLWQ3EUtfu3GFrVY7X6I4Fwz/ihW25Jbv8= niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
+
+# The vendor PA persistent volume is an XFS project quota with 819200 inodes;
+# bytes are never the constraint. A HM closure plus the flake's nixpkgs
+# snapshots can exhaust it, and then nix fails with ENOSPC while its SQLite DB
+# reports "disk I/O error" (no inode left for the journal). Reclaim before the
+# build instead of failing mid-substitution.
+hm_min_free_inodes: 250000
+hm_keep_generations: 1
 hm_build_env:
   HOME: "{{ hm_home }}"
   PATH: "{{ hm_home }}/.local/bin:{{ ansible_facts.env.PATH }}"
+  NIX_CONFIG: "{{ hm_nix_config }}"
   # nix-portable auto-selects a runtime; proot/chroot can fail with
   # /homeless-shelter or "unable to start build process". bwrap is the
   # reliable sandbox runtime on the current PAs.

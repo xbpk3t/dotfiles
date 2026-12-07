@@ -50,9 +50,12 @@ in
         })"
       fi
 
-      # 设备名钉死到 fleet metadata 的 hostName（幂等）；未连接时跳过。
+      # 设备名钉死到 fleet metadata 的 tailscale.hostname（缺省 = 节点名）；
+      # 未连接时跳过。注意这对应 tailnet 设备名（DNSName），不是 OS hostname。
       if ${pkgs.tailscale}/bin/tailscale status >/dev/null 2>&1; then
-        ${pkgs.tailscale}/bin/tailscale set --hostname=${lib.escapeShellArg hostMeta.hostName}
+        ${pkgs.tailscale}/bin/tailscale set --hostname=${
+          lib.escapeShellArg (hostMeta.tailscale.hostname or hostMeta.hostName)
+        }
       fi
     '';
   };

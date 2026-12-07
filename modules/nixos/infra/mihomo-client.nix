@@ -44,7 +44,37 @@ in
   config = mkIf cfg.enable {
     # TUN 的返回包从 Meta 进入 INPUT；NixOS firewall 不信任该接口会 DROP SYN-ACK，
     # 表现为 direct curl/进程超时，而 127.0.0.1:7890 代理正常。
-    networking.firewall.trustedInterfaces = [ "Meta" ];
+    networking = {
+      firewall.trustedInterfaces = [ "Meta" ];
+
+      dhcpcd = {
+        # DHCP 下发的 per-link DNS 会绕过 TUN：systemd-resolved 对 link 级 DNS 用
+        # SO_BINDTODEVICE 绑该网卡直发，mihomo 的 dns-hijack(any:53) 只看得见进 TUN
+        # 的查询，那条路拿到的是上游真实应答 —— 包括 AAAA。本机没有 IPv6 出口时，
+        # 客户端按 RFC3484 优先连 AAAA，握手被直接 reset（SSL connect error 35 /
+        # unexpected eof while reading），表现为所有 cachix/numtide 拉取全灭。
+        # 丢掉 DHCP DNS 后解析统一落到 Global DNS：那条路经 TUN 被 mihomo 接管，
+        # A 给 fake-ip、AAAA 给 NODATA，客户端只剩 IPv4 可走。
+        extraConfig = mkIf config.networking.useDHCP ''
+          nooption domain_name_servers
+        '';
+
+        # mihomo 的 TUN 接口叫 Meta，不在 dhcpcd 默认 deny 列表（只 deny 了 tun*）。
+        # dhcpcd 重启时会把 Meta 上的 IPv4 地址和 198.18.0.0/30 路由当自己的删掉，
+        # mihomo 只在 monitor 里打一行 "default interface lost"，不会重建 TUN 地址；
+        # 结果 TUN 只剩 IPv6，DNS/流量全部直连（TLS eof、超时）。必须显式 deny。
+        denyInterfaces = [ "Meta" ];
+      };
+
+      # 上面的 nooption/denyInterfaces 只作用于 dhcpcd。NetworkManager 宿主
+      # （nixos-ws 桌面）同样会把 DHCP 下发的 DNS 作为 per-link DNS 交给
+      # systemd-resolved，走的正是绕过 TUN 的那条路。让 NM 完全不改
+      # resolv.conf，DNS 统一走 resolved 的 Global DNS（经 TUN 被劫持）。
+      # 注意：这会覆盖 host 里的 networkmanager.dns 设置，mihomo 开启时以本模块为准。
+      networkmanager = mkIf config.networking.networkmanager.enable {
+        dns = mkForce "none";
+      };
+    };
 
     # Why 静态 mihomo user：
     # 1. services.mihomo 默认开 DynamicUser，每次重启 UID 变化；
@@ -53,11 +83,14 @@ in
     #    确定 UID）；
     # 3. 与 singbox-server 保持一致——那边因为要持有 ACME 证书 group
     #    也走了静态 user，复用同一套 user/group 简化运维。
-    users.users.mihomo = {
-      isSystemUser = true;
-      group = "mihomo";
+    users = {
+      users.mihomo = {
+        isSystemUser = true;
+        group = "mihomo";
+      };
+
+      groups.mihomo = { };
     };
-    users.groups.mihomo = { };
 
     # sops 默认 owner=root mode=0400，DynamicUser 或静态非 root 都读不到。
     # 显式声明 owner+group+mode 让模板对 mihomo 用户可读。group 0440 而非
@@ -126,16 +159,5 @@ in
         FallbackDNS = mkDefault config.networking.nameservers;
       };
     };
-
-    # DHCP 下发的 per-link DNS 会绕过 TUN：systemd-resolved 对 link 级 DNS 用
-    # SO_BINDTODEVICE 绑该网卡直发，mihomo 的 dns-hijack(any:53) 只看得见进 TUN
-    # 的查询，那条路拿到的是上游真实应答 —— 包括 AAAA。本机没有 IPv6 出口时，
-    # 客户端按 RFC3484 优先连 AAAA，握手被直接 reset（SSL connect error 35 /
-    # unexpected eof while reading），表现为所有 cachix/numtide 拉取全灭。
-    # 丢掉 DHCP DNS 后解析统一落到 Global DNS：那条路经 TUN 被 mihomo 接管，
-    # A 给 fake-ip、AAAA 给 NODATA，客户端只剩 IPv4 可走。
-    networking.dhcpcd.extraConfig = mkIf config.networking.useDHCP ''
-      nooption domain_name_servers
-    '';
   };
 }

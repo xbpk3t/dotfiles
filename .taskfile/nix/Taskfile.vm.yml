@@ -1,0 +1,45 @@
+---
+# 本地 VM：不碰真机地验证「这套配置能不能启动」。
+#
+# 为什么值得有：deploy 到真机前，唯一能证明「装出来的系统能开机」的手段就是起
+# 一个 VM。它不替代 nix:test（那只 eval），也不替代 ISO（那是装机介质）。
+
+version: '3'
+
+tasks:
+
+  build:
+    desc: "构建某 host 的 VM（产物 result/bin/run-<host>-vm，不碰真机）"
+    summary: |
+      task nix:vm:build HOST=nixos-ws-lnxx20a
+
+      - 产物是 result/bin/run-<hostname>-vm 启动脚本，不是磁盘镜像：VM 通过
+        virtiofs 只读共享宿主机的 /nix/store，所以 rebuild 很快。
+      - VM 不会继承宿主机密码，也没有 KVM 以外的魔法：登录态（密码/自动登录/
+        内存/磁盘）写在 host 自己的 vm.nix 里（例：hosts/nixos-ws/lnxx20a/vm.nix，
+        密码 luck + autologin + 8G/4core）。没写 vm.nix 的 host 请先补一份，
+        否则会卡在 login 提示。
+      - ⚠ 要构建整台系统的 closure（含桌面）。4G 机器会 OOM，请在 ≥16G 的机器上跑。
+    vars:
+      HOST: '{{.HOST | default ""}}'
+    preconditions:
+      - sh: 'test -n "{{.HOST}}"'
+        msg: "HOST is required (e.g. task nix:vm:build HOST=nixos-ws-lnxx20a)"
+    cmds:
+      - nixos-rebuild build-vm --flake .#{{.HOST}} --impure
+
+  run:
+    desc: "启动上一次 build 出来的 VM"
+    summary: |
+      task nix:vm:run HOST=nixos-ws-lnxx20a
+
+      需要先 task nix:vm:build HOST=...（产物在 ./result）。
+    vars:
+      HOST: '{{.HOST | default ""}}'
+    preconditions:
+      - sh: 'test -n "{{.HOST}}"'
+        msg: "HOST is required (e.g. task nix:vm:run HOST=nixos-ws-lnxx20a)"
+      - sh: 'test -x "./result/bin/run-{{.HOST}}-vm"'
+        msg: "没有 ./result/bin/run-{{.HOST}}-vm：先跑 task nix:vm:build HOST={{.HOST}}"
+    cmds:
+      - ./result/bin/run-{{.HOST}}-vm

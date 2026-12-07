@@ -15,164 +15,160 @@ let
 
   # 仓库内自定义 lib，供 hosts/modules/home 共享。
   mylib = import ../lib { inherit lib; };
-  inherit (config) globals;
-  customPkgsOverlay = import ../pkgs/overlay.nix;
 
-  # pkgs 构造策略统一收口在这里，避免各 host 重复写 import 配置。
-  # 注意：
-  # - overlays 统一在这里注入，避免各 host 重复写。
-  # - allowUnfree / allowBroken 等策略也统一收口在这里。
-  # - 默认使用 rolling；需要 stable 的 host 通过 hostMeta.nixpkgsChannel 显式声明。
-  mkPkgsFrom =
-    nixpkgsInput: system:
-    import nixpkgsInput {
-      inherit system;
-      config = {
-        allowUnfree = true;
-        nvidia.acceptLicense = true;
-        # 默认禁止 broken packages。
-        # Why: broken package 应该是显式例外，而不是整仓默认吞掉风险信号。
-        allowBroken = false;
+  # globals 现在是 den.schema.conf 上的类型化 option（modules/den/globals.nix）。
+  # perSystem 与 specialArgs 仍需要它的纯值，所以从同一份 lib/globals.nix 读。
+  globals = import ../lib/globals.nix;
 
-        # gtk2（pname "gtk+"）已被 nixpkgs 标记 broken（计划 27.05 移除），
-        # 但 legacy NVIDIA 470 的 nvidia-settings 仍依赖它。按上游建议定点降级为
-        # warning；等 nvidia-settings 迁到 gtk3/gtk4 后删除。
-        # https://github.com/NixOS/nixpkgs/issues/410814
-        problems.handlers."gtk+".broken = "warn";
+  # pkgs 构造 + specialArgs 装配已抽到 lib/special-args.nix，
+  # 让 den 与 legacy 两条路径共用同一份实现（避免迁移期漂移，见 LUC-645）。
+  specialArgsLib = import ../lib/special-args.nix { inherit inputs globals; };
+  inherit (specialArgsLib)
+    genSpecialArgs
+    ;
 
-        enableParallelBuilding = true;
-        buildManPages = false;
-        buildDocs = false;
-      };
-      overlays = [
-        customPkgsOverlay
-        inputs.mcp-servers-nix.overlays.default
-      ];
-    };
-
-  mkPkgs = mkPkgsFrom inputs.nixpkgs;
-
-  # host-level channel policy：这里只切 package set，不切 NixOS module system。
-  # NixOS modules 仍来自主 inputs.nixpkgs；HM 通过 useGlobalPkgs 复用同一套 pkgs。
-  mkPkgsForHost =
-    system: hostMeta:
-    let
-      channel = hostMeta.nixpkgsChannel or "rolling";
-      inherit (hostMeta) hostName;
-      inputsByChannel = {
-        rolling = inputs.nixpkgs;
-        stable = inputs.nixpkgs-stable;
-      };
-      nixpkgsInput =
-        if builtins.hasAttr channel inputsByChannel then
-          inputsByChannel.${channel}
-        else
-          throw "Unsupported nixpkgsChannel '${channel}' for host '${hostName}'";
-    in
-    mkPkgsFrom nixpkgsInput system;
-
-  # 共享给 nixos/darwin/home modules 的基础 specialArgs。
-  # 注意：这里是默认 rolling pkgs；NixOS host 会在 mkSpecialArgs 中按 host metadata 覆写。
-  genSpecialArgs = system: {
-    inherit inputs mylib globals;
-    pkgs = mkPkgs system;
-  };
-
-  # host-aware specialArgs：在基础 specialArgs 之上补齐当前主机的身份信息。
-  # why: user/time/networking 等主机差异数据不应散落在各模块里手写。
-  mkSpecialArgs =
-    system: hostMeta:
-    (genSpecialArgs system)
-    // {
-      inherit hostMeta;
-      userMeta = globals.identity.user;
-      mail = globals.identity.user.mail or null;
-      timeMeta = globals.identity.time;
-      editorMeta = globals.identity.editor;
-      stateVersion = hostMeta.stateVersion or "24.11";
-      pkgs = mkPkgsForHost system hostMeta;
-    };
+  # pkgs 构造策略统一收口在 lib/special-args.nix，避免各 host 重复写 import 配置。
+  # （mkPkgsFrom / mkPkgs / mkPkgsForHost / genSpecialArgs / mkSpecialArgs 均从那里 inherit）
 
   # 将多个 host 输出合并为一份标准输出结构。
   # host 输出只含配置/deploy 节点；apps/packages 由 flake 层自己提供。
-  mergeHostOutputs = outputs: {
-    darwinConfigurations = lib.attrsets.mergeAttrsList (
-      map (it: it.darwinConfigurations or { }) outputs
-    );
-    deploy = {
-      nodes = lib.attrsets.mergeAttrsList (map (it: it.deploy.nodes or { }) outputs);
-    };
-    nixosConfigurations = lib.attrsets.mergeAttrsList (map (it: it.nixosConfigurations or { }) outputs);
-    # sm-vps 平行轨
-    homeConfigurations = lib.attrsets.mergeAttrsList (map (it: it.homeConfigurations or { }) outputs);
-    systemConfigs = lib.attrsets.mergeAttrsList (map (it: it.systemConfigs or { }) outputs);
-  };
+  # Per-system view over the configurations DEN produced.
+  #
+  # Phase 4 (LUC-645): den owns `flake.{nixos,darwin}Configurations`,
+  # `flake.systemConfigs` and `flake.homeConfigurations`. This file no longer
+  # builds configurations; it only groups den's outputs by system for the
+  # per-system checks (host-eval) and the nix-topology view.
+  nodesBySystem = lib.groupBy (node: node.system) (builtins.attrValues mylib.fleet.nodes);
 
-  # 每个节点由自己的 meta + host 文件生成全部出口。
-  # 节点发现、名称派生、拓扑事实都在 mylib.fleet 内完成。
-  mkHost = import ../lib/mkHost.nix {
-    inherit
-      inputs
-      lib
-      mylib
-      mkSpecialArgs
-      ;
-  };
+  namesOfKind =
+    system: kind: map (n: n.name) (lib.filter (n: n.kind == kind) (nodesBySystem.${system} or [ ]));
 
-  # 按 node.system 分组；perSystem 的 checks/topology 仍然按系统取视图。
-  architectureOutputs = lib.mapAttrs (
-    _system: nodes:
-    mergeHostOutputs (
-      map (
-        node:
-        mkHost {
-          inherit (node) name;
-          inherit node;
-        }
-      ) nodes
-    )
-  ) (lib.groupBy (node: node.system) (builtins.attrValues mylib.fleet.nodes));
+  architectureOutputs = lib.genAttrs supportedSystems (
+    system:
+    let
+      pick = kind: attrs: lib.filterAttrs (name: _: builtins.elem name (namesOfKind system kind)) attrs;
+    in
+    {
+      nixosConfigurations = pick "nixos" (config.flake.nixosConfigurations or { });
+      darwinConfigurations = pick "darwin" (config.flake.darwinConfigurations or { });
+      systemConfigs = pick "sm" (config.flake.systemConfigs or { });
+      # sm nodes contribute a home too (S2), plus kind=home standalone homes.
+      homeConfigurations =
+        pick "sm" (config.flake.homeConfigurations or { })
+        // pick "home" (config.flake.homeConfigurations or { });
+    }
+  );
 
   unsupportedNodes = lib.filter (node: !(builtins.elem node.system supportedSystems)) (
     builtins.attrValues mylib.fleet.nodes
   );
 
   # perSystem 会直接取 architectureOutputs.${system}；每个 supported system 必须有节点。
-  missingSystemHosts = lib.filter (
-    system: !(builtins.hasAttr system architectureOutputs)
-  ) supportedSystems;
+  # architectureOutputs 现在由 genAttrs 对每个 supported system 生成，hasAttr 恒真；
+  # 真正的节点覆盖要看 nodesBySystem，否则某个系统的节点被删空也不会报错。
+  missingSystemHosts = lib.filter (system: !(builtins.hasAttr system nodesBySystem)) supportedSystems;
 
-  architectureOutputValues = builtins.attrValues architectureOutputs;
+  # den 的 flake 输出是自定义命名。如果 den 没产出某个输出、或键名变了，
+  # 上面 `or { }` 会把它静默变成空集，`nix flake check` 照样通过。
+  # 这里用 fleet 的期望节点名和实际产出逐个比对，缺一个就报错。
+  # 注意：只在 perSystem 里求值（那里能安全读 config.flake），顶层 assert
+  # 读 config.flake 会触发 infinite recursion。
+  smHomeNames =
+    system:
+    map (n: n.name) (
+      lib.filter (n: n.kind == "sm" && mylib.fleet.hasHome n) (nodesBySystem.${system} or [ ])
+    );
+  missingOutputsFor =
+    system:
+    let
+      check =
+        label: expected: attrs:
+        let
+          missing = lib.filter (n: !(builtins.hasAttr n attrs)) expected;
+        in
+        lib.optional (missing != [ ]) "${system}/${label}: ${lib.concatStringsSep "," missing}";
+      out = architectureOutputs.${system};
+    in
+    lib.flatten [
+      (check "nixosConfigurations" (namesOfKind system "nixos") out.nixosConfigurations)
+      (check "darwinConfigurations" (namesOfKind system "darwin") out.darwinConfigurations)
+      (check "systemConfigs" (namesOfKind system "sm") out.systemConfigs)
+      (check "homeConfigurations" (
+        smHomeNames system ++ namesOfKind system "home"
+      ) out.homeConfigurations)
+    ];
   currentSystem = builtins.currentSystem or null;
 
   # deploy-rs 的 deployChecks 只对“当前求值系统”运行。
   # why: deploy-rs 的检查实现按 system 分发，跨系统强行求值没有收益，还会引入噪音。
-  currentSystemValues =
-    if currentSystem != null && builtins.hasAttr currentSystem architectureOutputs then
-      [ architectureOutputs.${currentSystem} ]
-    else
-      [ ];
 
   # 仅收敛当前系统的 deploy nodes，供 deployChecks 使用。
   deployCurrent = {
-    nodes = lib.attrsets.mergeAttrsList (map (it: it.deploy.nodes or { }) currentSystemValues);
+    nodes = lib.filterAttrs (
+      name: _: (mylib.fleet.nodes.${name}.system or null) == currentSystem
+    ) deployNodes;
   };
 
-  # flake 顶层需要汇总后的 darwin/nixos/deploy/sm-vps outputs。
-  mergedNixosConfigurations = lib.attrsets.mergeAttrsList (
-    map (it: it.nixosConfigurations or { }) architectureOutputValues
-  );
-  mergedDarwinConfigurations = lib.attrsets.mergeAttrsList (
-    map (it: it.darwinConfigurations or { }) architectureOutputValues
-  );
-  mergedDeployNodes = lib.attrsets.mergeAttrsList (
-    map (it: it.deploy.nodes or { }) architectureOutputValues
-  );
-  mergedHomeConfigurations = lib.attrsets.mergeAttrsList (
-    map (it: it.homeConfigurations or { }) architectureOutputValues
-  );
-  mergedSystemConfigs = lib.attrsets.mergeAttrsList (
-    map (it: it.systemConfigs or { }) architectureOutputValues
+  # deploy-rs 节点：den 不管部署，所以这里仍由仓库构建。
+  # 与 Phase 3 之前不同的是：配置不再在这里构建，而是从 den 的输出里取。
+  deployNode = import ../lib/deploy-node.nix { inherit inputs mylib; };
+
+  # retired / 无 driver 的过滤由 lib/fleet 统一拥有（deployableNodes），
+  # 这里只筛出走 deploy-rs 的节点。
+  deployableNodes = lib.filterAttrs (
+    _: node: node.deployDriver == "deploy-rs"
+  ) mylib.fleet.deployableNodes;
+
+  deployNodes = lib.mapAttrs (
+    name: node:
+    deployNode {
+      inherit name node;
+      nixosConfiguration = config.flake.nixosConfigurations.${name} or null;
+      darwinConfiguration = config.flake.darwinConfigurations.${name} or null;
+      systemConfiguration = config.flake.systemConfigs.${name} or null;
+      homeConfiguration = config.flake.homeConfigurations.${name} or null;
+    }
+  ) deployableNodes;
+
+  # 配置层事实（求值后）：实际 enabled systemd units + firewall。
+  # 只读、惰性：访问 fleetFactsView.<host> 时才求值那一台。
+  # sm/darwin 没有对应 option 时返回 null，而不是让求值失败。
+  hostFacts =
+    cfg:
+    let
+      c = cfg.config;
+      enabledSystemdServices =
+        if (c ? systemd) && (c.systemd ? services) then
+          lib.attrNames (lib.filterAttrs (_: svc: svc.enable or true) c.systemd.services)
+        else
+          null;
+      firewall =
+        if (c ? networking) && (c.networking ? firewall) then
+          {
+            enable = c.networking.firewall.enable or null;
+            allowedTCPPorts = c.networking.firewall.allowedTCPPorts or [ ];
+            allowedUDPPorts = c.networking.firewall.allowedUDPPorts or [ ];
+            interfaces = lib.mapAttrs (_: iface: {
+              allowedTCPPorts = iface.allowedTCPPorts or [ ];
+              allowedUDPPorts = iface.allowedUDPPorts or [ ];
+            }) (c.networking.firewall.interfaces or { });
+          }
+        else
+          null;
+    in
+    {
+      schemaVersion = 1;
+      hostName = c.networking.hostName or null;
+      inherit enabledSystemdServices firewall;
+    };
+
+  # home 先合并，system/nixos/darwin 后覆盖：sm 节点同时有 systemConfig 和
+  # standalone home，二者同名，必须让系统层事实赢。
+  fleetFactsView = lib.mapAttrs (_: hostFacts) (
+    (config.flake.homeConfigurations or { })
+    // (config.flake.nixosConfigurations or { })
+    // (config.flake.systemConfigs or { })
+    // (config.flake.darwinConfigurations or { })
   );
 in
 assert lib.assertMsg (unsupportedNodes == [ ])
@@ -188,7 +184,7 @@ assert lib.assertMsg (
   perSystem =
     { system, ... }:
     let
-      specialArgs = genSpecialArgs system;
+      specialArgs = genSpecialArgs system mylib;
       inherit (specialArgs) pkgs;
       architectureOutput = architectureOutputs.${system};
       libChecks = import ../tests {
@@ -201,6 +197,7 @@ assert lib.assertMsg (
         (import ../lib/fleet/host-metadata-test.nix { inherit (mylib) fleet; })
         (import ../lib/vps-sysctl-test.nix { inherit (mylib) vpsSysctl; })
         (import ../lib/hardware-profile-test.nix { inherit (mylib) hardwareProfile; })
+        (import ../lib/desktop-power-profile-test.nix { inherit (mylib) desktopPowerProfile; })
         (import ../lib/tailscale-test.nix { inherit lib; })
         (import ../lib/mihomo/outbounds-test.nix { inherit lib; })
       ];
@@ -344,7 +341,19 @@ assert lib.assertMsg (
       # 注意：`checks` 是仓库默认质量闸门的统一入口。
       # deploy-rs checks 负责 deployment safety，libChecks 负责仓库内的基础回归测试，
       # hostEvalChecks 负责「flake 输出的每个 host 都能完整求值」的契约。
-      checks = deployChecks // libChecks // hostEvalChecks;
+      #
+      # output-names：den 的 flake 输出是自定义命名，`or { }` 会把「den 未产出 /
+      # 改名」静默变成空集。这里断言 fleet 期望的节点名都在产出里（按 system）。
+      checks =
+        deployChecks
+        // libChecks
+        // hostEvalChecks
+        // lib.optionalAttrs (missingOutputsFor system != [ ]) {
+          "output-names" = throw ''
+            flake: den did not produce expected configuration outputs (or renamed them):
+            ${lib.concatStringsSep "\n" (missingOutputsFor system)}
+          '';
+        };
 
       # nix-unit：lib 纯函数单测（与源码同目录的 *-test.nix），
       # 由 nix-unit 的 flake-parts module 自动生成 checks.<system>.nix-unit，挂进 `nix flake check`。
@@ -422,16 +431,19 @@ assert lib.assertMsg (
       lockFile = mylib.relativeToRoot ".taskfile/nix/nix-android/apps.lock.json";
     };
 
-    darwinConfigurations = mergedDarwinConfigurations;
+    # 配置输出（nixosConfigurations / darwinConfigurations / systemConfigs /
+    # homeConfigurations）由 den 产出，见 modules/den/hosts.nix。
+    # LUC-645 Phase 4: 本文件不再定义它们。
+
     # 部署路由事实：deploy-rs / sm / ansible-hm 三条 track 的节点列表来源。
     deployRoutes = mylib.fleet.deployRoutes;
     deploy = {
-      nodes = mergedDeployNodes;
+      nodes = deployNodes;
     };
-    nixosConfigurations = mergedNixosConfigurations;
-    # sm-vps 平行轨出口
-    homeConfigurations = mergedHomeConfigurations;
-    systemConfigs = mergedSystemConfigs;
+
+    # 配置层事实（求值后）：实际 enabled systemd units + firewall。
+    # 用 `nix eval --impure --json .#fleetFacts.<host>` 读取；只读、惰性。
+    fleetFacts = fleetFactsView;
 
     # 机读 fleet 清单（调试/外部消费）。
     # infra 的 DNS/Tailscale terranix 直接 import lib/fleet，不依赖这个输出。

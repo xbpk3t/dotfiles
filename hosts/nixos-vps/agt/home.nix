@@ -9,21 +9,25 @@ let
   tailnetIp = hostMeta.tailscale.ip;
 
   # 备份 agt 上的项目、未提交 WIP 和 agent 状态到 R2（restic 仓库 rclone:r2:agt-backup）。
-  backupScript = pkgs.writeShellScript "restic-backup-agt" ''
-    export PATH=${config.home.profileDirectory}/bin:/run/current-system/sw/bin:/usr/bin:/bin
-    exec ${pkgs.restic}/bin/restic -r rclone:r2:agt-backup backup \
-      ${config.home.homeDirectory}/Desktop \
-      ${config.home.homeDirectory}/.claude \
-      ${config.home.homeDirectory}/.codex \
-      ${config.home.homeDirectory}/.config/opencode \
-      --password-file ${config.sops.secrets.RESTIC_PASSWORD.path} \
-      --exclude .git --exclude node_modules \
-      --exclude dist --exclude public --exclude .DS_Store --tag agt
-  '';
+  # writeShellApplication：build 时跑 shellcheck（set -euo pipefail 也由它注入）。
+  backupScript = pkgs.writeShellApplication {
+    name = "restic-backup-agt";
+    text = ''
+      export PATH=${config.home.profileDirectory}/bin:/run/current-system/sw/bin:/usr/bin:/bin
+      exec ${pkgs.restic}/bin/restic -r rclone:r2:agt-backup backup \
+        ${config.home.homeDirectory}/Desktop \
+        ${config.home.homeDirectory}/.claude \
+        ${config.home.homeDirectory}/.codex \
+        ${config.home.homeDirectory}/.config/opencode \
+        --password-file ${config.sops.secrets.RESTIC_PASSWORD.path} \
+        --exclude .git --exclude node_modules \
+        --exclude dist --exclude public --exclude .DS_Store --tag agt
+    '';
+  };
 in
 {
   imports = [
-    ../home.nix
+    ../../_base/nixos-vps/home.nix
   ]
   ++ map mylib.relativeToRoot [
     "home/base"
@@ -111,7 +115,7 @@ in
       dsh.enable = false;
 
       # opencli-browser（Xvfb/chromium-agent/x11vnc）已按 B 方案移除：
-      # 4G 内存跑不动 browser + 并行 digest，浏览器相关 DAG 迁到 macos-ws。
+      # 4G 内存跑不动 browser + 并行 digest，浏览器相关 DAG 迁到 macos-ws-mba。
       # 模块文件保留在 git 历史/未来 headless 需求时再恢复。
 
       # opencode CLI 保留；web UI 已关闭。bind/port 保留，方便以后恢复。
@@ -128,7 +132,7 @@ in
 
     xdg.enable = true;
 
-    kernel = {
+    os = {
       basePackages.enable = true;
       disk.enable = true;
       BPF.enable = true;
@@ -158,7 +162,7 @@ in
       helm.enable = true;
     };
 
-    sys.basePackages.enable = true;
+    langs.golang.scaffolding.enable = true;
 
     works = {
       crawler.enable = true;
@@ -197,7 +201,7 @@ in
     };
     Service = {
       Type = "oneshot";
-      ExecStart = "${backupScript}";
+      ExecStart = "${backupScript}/bin/restic-backup-agt";
     };
   };
 

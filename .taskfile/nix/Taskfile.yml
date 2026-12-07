@@ -6,12 +6,15 @@ includes:
   flake: ./Taskfile.flake.yml
   gc: ./Taskfile.gc.yml
   hm: ./Taskfile.hm.yml
-  nixos-anywhere: ./Taskfile.nixos-anywhere.yml
-  nixos-container: ./Taskfile.nixos-container.yml
+  iso: ./Taskfile.iso.yml
+  hosts: ./Taskfile.hosts.yml
+  prov: ./Taskfile.prov.yml
+  container: ./Taskfile.container.yml
   phone: ./Taskfile.phone.yml
   rollback: ./Taskfile.rollback.yml
   sk: ./Taskfile.sops.yml
   test: ./Taskfile.test.yml
+  vm: ./Taskfile.vm.yml
 
 tasks:
   nvf:

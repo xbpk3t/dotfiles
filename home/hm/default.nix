@@ -17,7 +17,7 @@
     # home/core: curated for vendor PAs. No db/ms/cntr/taskfile; those are
     # either unconditional package sets or tied to the dotfiles path.
     (mylib.relativeToRoot "home/core/init.nix")
-    (mylib.relativeToRoot "home/core/kernel")
+    (mylib.relativeToRoot "home/core/shell")
     (mylib.relativeToRoot "home/core/langs")
     (mylib.relativeToRoot "home/core/devops/btop.nix")
     (mylib.relativeToRoot "home/core/devops/fetch.nix")

@@ -24,19 +24,26 @@ let
   # 上游还没有 home-manager 模块（已提 issue），这里用一层 wrapper 顶替 npm
   # 启动器原本做的三件事：传 web 资源、关自更新、固定 --model-config。
   # 不写进 pkgs/dimcode：mode 是 home 级选择，不该让包的 hash 跟着变。
-  dima = pkgs.writeShellScriptBin "dima" ''
-    export DIMCODE_WEB_ASSETS="${webAssets}"
+  #
+  # writeShellApplication：构建期加 `set -euo pipefail` + shellcheck。
+  # 脚本里只有 export / 数组拼接 / exec，没有依赖「失败继续」的逻辑；
+  # 依赖全部是 store 绝对路径，不需要 runtimeInputs。
+  dima = pkgs.writeShellApplication {
+    name = "dima";
+    text = ''
+      export DIMCODE_WEB_ASSETS="${webAssets}"
 
-    # dim 会把自身复制到 <home>/rust/dimcode-server 当 daemon，并支持
-    # `dima update` 自替换安装目录；nix store 只读，直接关掉。
-    export DIMCODE_DISABLE_AUTOUPDATER=1
+      # dim 会把自身复制到 <home>/rust/dimcode-server 当 daemon，并支持
+      # `dima update` 自替换安装目录；nix store 只读，直接关掉。
+      export DIMCODE_DISABLE_AUTOUPDATER=1
 
-    args=()
-    ${lib.optionalString (cfg.mode == "model-config") ''
-      args+=(--model-config "${modelConfigPath}")
-    ''}
-    exec "${nativeCli}" "''${args[@]}" "$@"
-  '';
+      args=()
+      ${lib.optionalString (cfg.mode == "model-config") ''
+        args+=(--model-config "${modelConfigPath}")
+      ''}
+      exec "${nativeCli}" "''${args[@]}" "$@"
+    '';
+  };
 
   # dim 的 skills 只能来自 plugin（用户级 skills 目录完全不扫描）。plugin 的
   # 最小形态就是一个目录：dim-plugin.json 里写 `"skills": "skills"`，skills/
@@ -113,6 +120,13 @@ in
           type = "http";
           url = "https://mcp.tavily.com/mcp/";
           headers.Authorization = "Bearer \${TAVILY_API_KEY}";
+        };
+        # linear 不在 mcp.nix 的 hostedServers 里（那里只给 Claude Code 单独
+        # 覆盖），dim 这份必须自己写，否则 dim 完全看不到 linear。
+        linear = {
+          type = "http";
+          url = "https://mcp.linear.app/mcp";
+          headers.Authorization = "Bearer \${LINEAR_API_KEY}";
         };
       };
       description = ''

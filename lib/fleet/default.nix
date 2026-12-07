@@ -1,9 +1,8 @@
-# Fleet registry: node-keyed view over hosts/**/meta.nix.
+# Fleet registry: derived cross-host views over the nodes discovered by nodes.nix.
 #
-# 节点发现规则见下方 scanTop：顶层目录有 meta.nix 是单节点，否则是 group，
-# 子目录里的 meta.nix 是节点；节点名由相对路径派生。
-#
-# 这里是“跨机拓扑”的唯一入口：
+# Node discovery (hosts/**/meta.nix -> node attrset) lives in ./nodes.nix, which
+# is the single place that walks the tree. This file only derives fleet-wide
+# views from that node set:
 #   - nodes / tailnetNodes：按节点名索引的扁平表
 #   - singboxServers：所有发布 singbox 能力的节点
 #   - nezha：唯一的 hub 及其派生地址
@@ -14,180 +13,44 @@
 # 单机身份/配置不要加到这里；它们属于 hosts/<name>/。
 { lib }:
 let
-  hostsDir = ../../hosts;
-
-  isDir = type: type == "directory";
-
-  topEntries = builtins.readDir hostsDir;
-
-  # sing-box 的协议端口/path 是 fleet 约定，不是每台机器的事实：默认值只在
-  # 这里维护，meta 只写真正变化的字段（label、域名）。
-  singboxProtocolDefaults = {
-    hy2 = {
-      port = 8500;
-    };
-    vmessWs = {
-      port = 9443;
-      path = "/vmess";
-    };
-    tuic = {
-      port = 10443;
-      congestionControl = "bbr";
-    };
-    anytls = {
-      port = 11443;
-      alpn = [
-        "h2"
-        "http/1.1"
-      ];
-    };
-  };
-
-  # 只对 meta 已声明的协议补默认，避免补出未启用的协议
-  # （singbox-server 用 `singbox ? hy2` 判断是否启用该协议）。
-  # domain 没有默认值：声明了协议就必须在 meta 里写非空域名。
-  normalizeSingbox =
-    name: meta:
-    if !(meta ? singbox) then
-      meta
-    else
-      let
-        sb = meta.singbox;
-        declaredDefaults = lib.intersectAttrs sb singboxProtocolDefaults;
-        missingDomains = lib.filter (protocol: (lib.attrByPath [ protocol "domain" ] "" sb) == "") (
-          builtins.attrNames declaredDefaults
-        );
-      in
-      assert lib.assertMsg (missingDomains == [ ])
-        "fleet: '${name}' singbox protocols require non-empty domain: ${lib.concatStringsSep ", " missingDomains}";
-      meta
-      // {
-        singbox =
-          sb
-          // {
-            vlessPort = sb.vlessPort or 8443;
-          }
-          // lib.mapAttrs (protocol: defaults: defaults // sb.${protocol}) declaredDefaults;
-      };
-
-  # 节点名 = hosts/ 下的相对路径，把 "/" 换成 "-"：
-  #   hosts/nixos-vps/dev      -> nixos-vps-dev
-  #   hosts/macos-ws           -> macos-ws
-  #   hosts/sm-vps/tc          -> sm-vps-tc
-  # meta.nix 不再写 hostName；这里统一派生，避免第二份身份源。
-  scanNode =
-    name: path:
-    let
-      meta = import (path + "/meta.nix");
-      forbidden = lib.filter (field: meta ? ${field}) [
-        "hostName"
-        "name"
-        "path"
-        "deployDriver"
-      ];
-
-      # 部署驱动是节点身份的一部分，但由 kind/deploy 结构派生，避免每台机器重复声明。
-      #   - 显式 deploy.driver 优先（未来新 driver 的扩展点）
-      #   - kind = "home"（厂商托管 PA）→ ansible-hm
-      #   - 其他带 deploy 块的节点 → deploy-rs
-      #   - 没有 deploy 块且不是 home → 不可远程部署（如 nixos-wsl 首装）
-      deployDriver =
-        if meta ? deploy && meta.deploy ? driver then
-          meta.deploy.driver
-        else if meta.kind == "home" then
-          "ansible-hm"
-        else if meta ? deploy then
-          "deploy-rs"
-        else
-          null;
-
-      driverKnown =
-        deployDriver == null
-        || builtins.elem deployDriver [
-          "deploy-rs"
-          "ansible-hm"
-        ];
-
-      homeDriverValid = !(meta.kind == "home" && deployDriver == "deploy-rs");
-    in
-    assert lib.assertMsg (forbidden == [ ])
-      "fleet: '${name}' meta.nix must not declare ${lib.concatStringsSep ", " forbidden} (derived from the hosts path)";
-    assert lib.assertMsg driverKnown
-      "fleet: '${name}' has unknown deploy.driver '${toString deployDriver}' (expected deploy-rs or ansible-hm)";
-    assert lib.assertMsg homeDriverValid
-      "fleet: '${name}' is kind=home but deploy.driver=deploy-rs; use ansible-hm (default) or omit deploy.driver";
-    normalizeSingbox name meta
-    // {
-      inherit name path;
-      hostName = name;
-      inherit deployDriver;
-    };
-
-  # 顶层目录两种形态：
-  #   - 有 meta.nix       -> 单节点（目录名即节点名）
-  #   - 无 meta.nix       -> group；子目录里每个 meta.nix 是一个节点
-  # `_base` / 其他 `_` 前缀目录不参与发现（顶层目录与 group 内子目录同一规则）。
-  scanTop =
-    topName:
-    let
-      topPath = hostsDir + "/${topName}";
-      entries = builtins.readDir topPath;
-      children = lib.filterAttrs (
-        childName: childType:
-        isDir childType
-        && !(lib.hasPrefix "_" childName)
-        && builtins.pathExists (topPath + "/${childName}/meta.nix")
-      ) entries;
-      childNodes = lib.mapAttrs' (
-        childName: _:
-        lib.nameValuePair "${topName}-${childName}" (
-          scanNode "${topName}-${childName}" (topPath + "/${childName}")
-        )
-      ) children;
-    in
-    if entries ? "meta.nix" then
-      assert lib.assertMsg (children == { })
-        "fleet: '${topName}' has meta.nix and child node meta.nix; a directory must be either a node or a group";
-      {
-        ${topName} = {
-          ${topName} = scanNode topName topPath;
-        };
-      }
-    else
-      assert lib.assertMsg (
-        children != { }
-      ) "fleet: group '${topName}' has no meta.nix and no child node meta.nix";
-      {
-        ${topName} = childNodes;
-      };
-
-  groups = lib.foldl' (acc: topName: acc // (scanTop topName)) { } (
-    lib.filter (name: isDir topEntries.${name} && !(lib.hasPrefix "_" name)) (lib.attrNames topEntries)
-  );
-
-  # 节点名必须全局唯一：group 子目录派生的 "<group>-<node>" 与顶层单节点目录可能撞名，
-  # foldl' 的 `//` 会静默只留一个 → 直接报错，避免 host 从 outputs 里悄无声息消失。
-  allNodes = lib.foldl' (
-    acc: group:
-    let
-      duplicates = lib.filter (nodeName: acc ? ${nodeName}) (lib.attrNames group);
-    in
-    if duplicates != [ ] then
-      throw "fleet: duplicate node name(s): ${lib.concatStringsSep ", " duplicates}"
-    else
-      acc // group
-  ) { } (lib.attrValues groups);
+  inherit (import ./nodes.nix { inherit lib; }) nodes allNodes hasHome;
+  # Single source for the fleet's human user (lib/globals.nix).
+  primaryUser = (import ../globals.nix).identity.user.username;
 
   # 按优先级挑一个“主机地址”作为部署/连接默认值。
   # tailnet 优先：sshd 统一经 tailnet 访问，公网 IP 只保留给 DNS/代理等对外服务。
   primaryHostForNode = name: node: node.tailscale.ip or node.ssh.host or name;
 
-  # 可远程部署的节点：driver 由 scanNode 派生。这里只发布部署路由消费的最小事实，
+  # comments 是人工维护的运维元数据；缺失时按最保守的默认值处理。
+  # 注意：`maybe submodule` 的缺省值是 null，不能只用 `or {}`（属性存在但值为
+  # null 时 `or` 不会兜底），否则未来漏写 hosting 会变成 eval 错误而不是 check 报红。
+  commentsOf =
+    node:
+    let
+      c = node.comments or null;
+    in
+    if c == null then { } else c;
+  hostingOf =
+    node:
+    let
+      h = (commentsOf node).hosting or null;
+    in
+    if h == null then { } else h;
+  lifecycleOf = node: (commentsOf node).lifecycle or "active";
+
+  # retired 节点不再参与部署；lifecycle 缺省视为 active。
+  # 这是强语义：retired 的机器只保留配置留档，deploy 入口不应再看到它。
+  isRetired = node: lifecycleOf node == "retired";
+
+  # 可远程部署的节点：driver 由 nodes.nix 派生。这里只发布部署路由消费的最小事实，
   # Taskfile（nix:deploy / nix:deploy:sm / nix:deploy:hm）按 driver/kind 分发；
   # 不把部署逻辑写进 Nix。
-  deployableNodes = lib.filterAttrs (_: node: node.deployDriver != null) allNodes;
+  deployableNodes = lib.filterAttrs (
+    _: node: node.deployDriver != null && !(isRetired node)
+  ) allNodes;
 
-  defaultDeploySshUser = node: if node.kind == "darwin" || node.kind == "sm" then "luck" else "root";
+  defaultDeploySshUser =
+    node: if node.kind == "darwin" || node.kind == "sm" then primaryUser else "root";
 
   # SSH opts 必须与 deploy-rs 完全一致：deployTarget 与 deployRoutes 共用这一份推导。
   # 不要在 deployRoutes 里另写一份，否则 pre-check/post-processing 会和 deploy-rs 漂移。
@@ -214,6 +77,7 @@ let
     # 无人值守部署策略：默认 false，必须由 host meta 显式 opt-in。
     # 不能用 deployDriver 推断：可远程部署 ≠ 可自动部署（USB/工作站/PA 都要排除）。
     auto = (node.deploy or { }).auto or false;
+    lifecycle = lifecycleOf node;
     inherit (node) system;
   }) deployableNodes;
 
@@ -281,13 +145,17 @@ let
   every = pred: lib.all pred nodeList;
 
   # 不变量：值全部是布尔，nix-unit 直接消费；键以 test- 开头。
-  # 注意：hostName 由 scanNode 从路径派生（并在 meta 自带 hostName 时直接报错），
+  # 注意：hostName 由 nodes.nix 从路径派生（并在 meta 自带 hostName 时直接报错），
   # 不再单列 "hostName == node key" 测试——那是构造保证的，写出来只会是永远为真的假测试。
-  # 同理，deployDriver 合法性 / home 不得走 deploy-rs 已由 scanNode 的 assert 保证，
+  # 同理，deployDriver 合法性 / home 不得走 deploy-rs 已由 nodes.nix 的 assert 保证，
   # 不再重复成永远为真的 nix-unit case。
   checks = {
-    "test-kind-present" = every (node: node ? kind);
-
+    # NOTE: 这里只放「schema/断言拦不住」的不变量。
+    # den 的 strict 只做名字级校验（未声明字段会报错），**不做类型校验**，
+    # 所以硬件完整性、deploy.auto 是否 bool、嵌套字段白名单等仍必须留在这里。
+    #
+    # `kind` 的「存在」已被 nodes.nix 的 kindKnown 断言覆盖（未知 kind 直接报错），
+    # 不再单列 test-kind-present。
     "test-system-present" = every (node: node ? system);
 
     "test-stateVersion-non-empty" = every (node: (node.stateVersion or "") != "");
@@ -337,6 +205,107 @@ let
 
     # auto 只接受 boolean；默认 false，避免新节点“新增即可自动上线”。
     "test-deploy-auto-bool" = every (node: builtins.isBool ((node.deploy or { }).auto or false));
+
+    # comments 是人工维护的声明字段。den strict 只校验字段名、
+    # 不校验类型（见 modules/den/schema.nix），所以类型与一致性在这里兜底。
+    "test-comments-present" = every (node: node ? comments);
+
+    "test-lifecycle-valid" = every (
+      node:
+      builtins.elem (lifecycleOf node) [
+        "active"
+        "staging"
+        "retired"
+      ]
+    );
+
+    "test-online-type" = every (
+      node:
+      let
+        online = (commentsOf node).online or null;
+      in
+      online == null || builtins.isBool online
+    );
+
+    # online 是人工快照；要求显式声明，避免新 host 漏写后 agent 只能猜。
+    "test-online-present" = every (node: (commentsOf node) ? online);
+
+    # retired 是“不再运维”的强声明，不能同时宣称在线。
+    "test-retired-offline" = every (
+      node: lifecycleOf node != "retired" || ((commentsOf node).online or null) != true
+    );
+
+    "test-owner-type" = every (
+      node:
+      let
+        owner = (commentsOf node).owner or null;
+      in
+      owner == null || builtins.isString owner
+    );
+
+    "test-form-valid" = every (
+      node:
+      builtins.elem (hostingOf node).form [
+        "physical"
+        "vm"
+        "pa"
+      ]
+    );
+
+    "test-provider-type" = every (
+      node:
+      let
+        v = (hostingOf node).provider or null;
+      in
+      v == null || builtins.isString v
+    );
+
+    # billing 只对 vm/pa 且由自己付费的机器出现；且必须有 provider。
+    "test-billing-form" = every (
+      node:
+      let
+        c = commentsOf node;
+      in
+      !(c ? billing)
+      || builtins.elem (hostingOf node).form [
+        "vm"
+        "pa"
+      ]
+    );
+
+    "test-billing-provider" = every (
+      node:
+      let
+        c = commentsOf node;
+      in
+      !(c ? billing) || ((hostingOf node).provider or null) != null
+    );
+
+    "test-billing-end-date-format" = every (
+      node:
+      let
+        b = (commentsOf node).billing or null;
+      in
+      b == null
+      || (b.endDate or null) == null
+      || builtins.match "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]" b.endDate != null
+    );
+
+    "test-billing-auto-renew-type" = every (
+      node:
+      let
+        b = (commentsOf node).billing or null;
+      in
+      b == null || (b.autoRenew or null) == null || builtins.isBool (b.autoRenew or null)
+    );
+
+    "test-notes-type" = every (
+      node:
+      let
+        v = (commentsOf node).notes or null;
+      in
+      v == null || builtins.isString v
+    );
 
     # 自动部署只允许 deploy-rs。
     # home 不可能是 deploy-rs（test-home-not-deploy-rs），所以不需要单独的 home 断言。
@@ -449,7 +418,7 @@ let
       # standalone HM 的 activationPackage（homeConfigurations.<name>.activationPackage）
       homeActivationPackage,
       deployLib,
-      defaultSshUser ? "luck",
+      defaultSshUser ? primaryUser,
       remoteBuild ? true,
     }:
     let
@@ -510,11 +479,15 @@ in
     deployRsNode
     deploySmHmNode
     deployRoutes
+    deployableNodes
     checks
     ;
 
   # 扁平化所有 group 的节点（节点名全局唯一，可直接查找）。
-  nodes = allNodes;
+  inherit nodes;
+
+  # Whether a node carries a home.nix (single definition, see nodes.nix).
+  inherit hasHome;
 
   nezha = {
     hub = nezhaHub;

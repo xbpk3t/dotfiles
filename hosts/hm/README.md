@@ -29,10 +29,6 @@ hosts/hm/
     meta.nix      # kind = "home"; system; stateVersion; tailscale/ssh facts
     home.nix      # per-machine identity + imports home/hm
     README.md     # machine-specific constraints/status
-  aliyun/
-    meta.nix      # Aliyun PA microVM; tailnet device `aliyun`
-    home.nix      # minimal profile (home/hm + sops + mihomo + nezha)
-    README.md     # constraints / reset semantics
 
 home/hm/
   default.nix     # shared HM profile; per-node modules opt-in
@@ -47,6 +43,13 @@ hosts/_base/hm/
     roles/              # hm_* roles
     group_vars/ host_vars/
 ```
+
+<!--
+DELETED(2026-12): 删掉 hm-aliyun 节点（hosts/hm/aliyun/ + ansible host_vars + topology/terranix 条目）。
+why:     Aliyun PA 实例被厂商回收，机器已不存在，tailnet 里也没有 aliyun-local 设备。
+替代品: 无（hm-lightvela 仍是唯一的 hm 节点）。
+恢复:   git revert 删掉它的那个 commit；若 PA 重新开通，还需在 tailnet 重新 join 并补 host_vars/hm-aliyun.yml。
+-->
 
 ## Adding a new hm node
 
@@ -77,20 +80,20 @@ when local key paths are supplied.
 `herdr-core` package/wrappers remain on the bootstrap path; HM owns the config
 file only. `nezha` is a HM user unit; there is no system-unit fallback.
 Platform-reset recovery is `task nix:hm:restore` (Ansible `--tags restore`)
-only when the platform home survives. A whole-disk reset (aliyun) requires
+only when the platform home survives. A whole-disk platform reset requires
 first-contact + tailscale + age key again.
 
 See `hosts/_base/hm/README.md` for the boundary and exceptions.
 
-## Why not `hosts/sm-vps/ansible`?
+## Why not `hosts/_base/sm-vps/ansible`?
 
-`hosts/sm-vps/ansible` is a **system bootstrap** for a real Debian/Ubuntu VM
+`hosts/_base/sm-vps/ansible` is a **system bootstrap** for a real Debian/Ubuntu VM
 that we control through root: it creates `luck`, installs system Nix, pushes
 the fleet age key, manages Tailscale, and hardens sshd. On a vendor PA those
 assumptions are wrong and the sshd/Tailscale steps can lock us out. The `hm`
 group therefore uses a separate, user-level bootstrap. Do not reuse or move
 the sm-vps playbook.
 
-The aliyun POC confirmed this: the sm firewall would cut the platform services
-on 3000/3001/49983/8931, and sshd/userborn/tailscale modules conflict with
-platform ownership. sm-vps is not a drop-in for a vendor PA.
+The aliyun POC (node since removed) confirmed this: the sm firewall would cut
+the platform services on 3000/3001/49983/8931, and sshd/userborn/tailscale
+modules conflict with platform ownership. sm-vps is not a drop-in for a vendor PA.

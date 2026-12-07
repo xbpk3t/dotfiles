@@ -6,8 +6,8 @@
 #   - PAM limits profile（每个登录进程的资源限制）
 #
 # 两个档位仍然可以在 host 上显式覆盖：
-#   - modules.kernel.sysctl.mode
-#   - modules.kernel.limits.profile
+#   - modules.os.sysctl.mode
+#   - modules.os.limits.profile
 # 但正常 host 只需要维护 memGiB。
 _:
 let

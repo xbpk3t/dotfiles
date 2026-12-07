@@ -25,7 +25,8 @@ env is injected.
 The first install is special: the generation that installs mihomo cannot use
 it yet. Run `task nix:hm:first-contact NODES=<node>` with an operator key (or
 `--ask-pass` when the platform allows password auth); it installs nix-portable
-+ herdr-core through the agt proxy (`http://100.66.22.92:7890`), falling back
+
+- herdr-core through the agt proxy (`http://100.66.22.92:7890`), falling back
 to direct egress if the proxy is unreachable. It also uploads the sops age key
 from `hm_age_key_src` (control node path; never in the repo) and, when
 `hm_ts_authkey_src` is set, installs/joins tailscale. After that, plain
@@ -38,8 +39,8 @@ closure-transfer fallback.
 From the repo root (Mac or agt; both have ansible + SSH to the PA):
 
 ```bash
-task nix:hm:first-contact NODES=hm-aliyun -- --ask-pass          # password-enabled PA
-task nix:hm:first-contact NODES=hm-aliyun -- --private-key ~/.ssh/id_ed25519
+task nix:hm:first-contact NODES=hm-lightvela -- --ask-pass          # password-enabled PA
+task nix:hm:first-contact NODES=hm-lightvela -- --private-key ~/.ssh/id_ed25519
 task nix:deploy:hm               # hm track: multi-select ansible-hm nodes
 task nix:hm:apply                # hm-only: all ansible-hm nodes
 task nix:hm:apply NODES=<node>
@@ -112,19 +113,19 @@ roles/hm_verify         hc/herdr-core, user manager, Nezha, debug
 Group defaults live in `group_vars/hm.yml`; per-node overrides in
 `host_vars/<node>.yml`:
 
-* `hm_user`, `hm_home`, `hm_uid` — platform user facts (sync `meta.nix`
+- `hm_user`, `hm_home`, `hm_uid` — platform user facts (sync `meta.nix`
   `ssh.user`); `hm_runtime_dir` follows `hm_uid`.
-* `hm_user_manager` — enable user manager/linger (required for sops/mihomo/
+- `hm_user_manager` — enable user manager/linger (required for sops/mihomo/
   atuin/nezha user services).
-* `hm_install_pam` — try apt `libpam-systemd` when missing; best-effort, never
+- `hm_install_pam` — try apt `libpam-systemd` when missing; best-effort, never
   aborts.
-* `hm_system_extras_set_shell` — change the platform user shell to zsh
+- `hm_system_extras_set_shell` — change the platform user shell to zsh
   (system-level).
-* `hm_herdr_links` — link `hc`/`herdr-core` into `/usr/local/bin`.
-* `hm_legacy_cleanup` — one-time migration: remove legacy bootstrap regular
+- `hm_herdr_links` — link `hc`/`herdr-core` into `/usr/local/bin`.
+- `hm_legacy_cleanup` — one-time migration: remove legacy bootstrap regular
   herdr/nezha configs before activation. Enable only on nodes that had the old
   bootstrap path.
-* `hm_authorized_keys` — managed marker block. The platform key
+- `hm_authorized_keys` — managed marker block. The platform key
   (`hermes-workbench-client` for lightvela) MUST be in the list; removing a key
   revokes it on the next `authorized-keys` run. Keys outside the marker block
   (the operator's first-contact SSH key) are not managed.

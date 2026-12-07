@@ -8,6 +8,7 @@
 # AI
 .codex/
 .claude/
+.agents/
 .qwen/
 **/CLAUDE.md
 **/AGENTS.md

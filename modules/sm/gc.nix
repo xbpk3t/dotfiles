@@ -4,7 +4,7 @@
 # 死路径。nix 二进制用 nixpkgs 的 pkgs.nix，经 daemon socket 与 Determinate
 # nix-daemon 通信（协议兼容）。
 #
-# 这是 sm-vps 基线能力（防止 /nix/store 无限增长）；由 hosts/sm-vps/default.nix 显式开启
+# 这是 sm-vps 基线能力（防止 /nix/store 无限增长）；由 hosts/_base/sm-vps/default.nix 显式开启
 # modules.sm.gc.enable。
 # 对抗式审查 N1：8.4G store / 2490 死路径 / 无任何自动回收。
 {
@@ -18,12 +18,16 @@ let
 
   # system-manager 环境和 NixOS 不同；只有 profile 存在时才做 count prune，
   # 且失败不阻塞后面的 GC。
-  pruneScript = pkgs.writeShellScript "sm-nix-prune-generations" ''
-    set -eu
-    if [ -e /nix/var/nix/profiles/system ]; then
-      ${pkgs.nix}/bin/nix-env -p /nix/var/nix/profiles/system --delete-generations +3 || true
-    fi
-  '';
+  # 用 writeShellApplication 而不是 writeShellScript：前者在 build 时跑
+  # shellcheck（set -euo pipefail 也由它注入）。
+  pruneScript = pkgs.writeShellApplication {
+    name = "sm-nix-prune-generations";
+    text = ''
+      if [ -e /nix/var/nix/profiles/system ]; then
+        ${pkgs.nix}/bin/nix-env -p /nix/var/nix/profiles/system --delete-generations +3 || true
+      fi
+    '';
+  };
 in
 {
   _file = ./gc.nix;
@@ -35,7 +39,7 @@ in
       description = "Nix store garbage collection (daily, keep last 3 generations + 7d)";
       serviceConfig = {
         Type = "oneshot";
-        ExecStartPre = pruneScript;
+        ExecStartPre = "${pruneScript}/bin/sm-nix-prune-generations";
         ExecStart = "${pkgs.nix}/bin/nix-collect-garbage --delete-older-than 7d";
       };
     };

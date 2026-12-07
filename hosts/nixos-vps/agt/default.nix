@@ -18,7 +18,7 @@ let
 in
 {
   imports = [
-    ../default.nix
+    ../../_base/nixos-vps/default.nix
     ../../../secrets/default.nix
   ];
 
@@ -28,7 +28,7 @@ in
     # 重载机太激进，60s 兼顾兜底与避免正常抖动误重启。
     systemd.manager.watchdog.runtimeSec = "60s";
 
-    kernel = {
+    os = {
       # 内存压力采样：假死时的 PSI / memory.events 必须落在 journal 里（LUC-562）。
       memwatch.enable = true;
       # 4G agent 当前没有容器；Docker 守护进程常驻约 120M，agt 上关闭。
@@ -210,6 +210,8 @@ in
   users.users.derper.uid = 993;
 
   # Chrome 需要 fontconfig/字体；不要继承 server 的 fonts 关闭策略。
+  # 用 modules/fonts.nix 的 `linux`（西文 + 黑体 + emoji），不背桌面专用的
+  # source-han-* 全家桶：这台是 4G VPS，只为 Chrome 能渲染。
   fonts = {
     fontconfig.enable = true;
     packages = linuxFonts;

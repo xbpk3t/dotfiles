@@ -16,7 +16,7 @@
 # 幂等：sm switch 时 iptables-restore 全量应用（--noflush 语义由 -n 承担）。
 # 与 cloud-init 的 YJ-FIREWALL-INPUT 链共存（保留它，不覆盖）。
 #
-# 这是 sm-vps 基线能力（安全硬化必需）；由 hosts/sm-vps/default.nix 显式开启
+# 这是 sm-vps 基线能力（安全硬化必需）；由 hosts/_base/sm-vps/default.nix 显式开启
 # modules.sm.firewall.enable。
 {
   pkgs,

@@ -12,6 +12,20 @@
   system = "x86_64-linux";
   stateVersion = "26.05";
 
+  comments = {
+    lifecycle = "active";
+    online = true;
+    owner = "tencent-lightvela";
+    hosting = {
+      form = "pa";
+      provider = "tencent";
+    };
+    billing = {
+      endDate = "2027-02-20";
+    };
+    notes = "腾讯云托管的 Vela 工作台。";
+  };
+
   # 部署驱动：kind=home 默认派生为 ansible-hm，这里显式写出便于阅读。
   # task nix:deploy:hm 会把它列入多选，并路由到 hosts/_base/hm/ansible
   # （PA 本地 nix-portable build + activate）；不会生成 deploy.nodes。

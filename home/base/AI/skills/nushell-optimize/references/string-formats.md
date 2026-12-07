@@ -12,30 +12,30 @@
 
 ## Conversion Rules
 
-### Use bare words when:
+### Use bare words when
 
 - Inside arrays: `[foo bar baz]` not `["foo" "bar" "baz"]`
 - Path join arrays: `[$dir patches]` not `[$dir "patches"]`
 - Match patterns: `match $x { absolute => ... }` not `match $x { "absolute" => ... }`
 
-### Use raw strings when:
+### Use raw strings when
 
 - Regex patterns with special chars: `r#'(?:a/|b/)?'#` not `"(?:a/|b/)?"`
 - Strings containing both single and double quotes
 - Multi-line content without interpolation
 
-### Use single quotes when:
+### Use single quotes when
 
 - Simple strings: `'hello world'` not `"hello world"`
 - No escape sequences or interpolation needed
 
-### Use single-quoted interpolation when:
+### Use single-quoted interpolation when
 
 - Variables/expressions present but NO escape sequences:
   - `$'Package: ($pkg.name)'` not `$"Package: ($pkg.name)"`
   - `$'Error: ($msg)'` not `$"Error: ($msg)"`
 
-### Keep double quotes ONLY when:
+### Keep double quotes ONLY when
 
 - Escape sequences present: `"\n"`, `"\t"`, `"\r"`, `"\""`
 - Need both interpolation and escapes: `$"Line: ($n)\n"`

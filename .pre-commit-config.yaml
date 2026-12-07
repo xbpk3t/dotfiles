@@ -118,7 +118,9 @@ repos:
     hooks:
       - id: actionlint
         name: Lint GitHub Actions workflow files
-        entry: actionlint
+        # 配置本体在 .github/linters/actionlint.yaml；actionlint 默认只找仓库根和
+        # .github/ 下的 actionlint.yaml，所以这里显式指路。
+        entry: actionlint -config-file .github/linters/actionlint.yaml
         language: system
         types: [yaml]
         files: ^\.github/workflows/
@@ -153,7 +155,8 @@ repos:
       - id: gitleaks
         name: Scan Secrets
         # Local commit only scans staged changes; full history runs in CI.
-        entry: gitleaks git --staged --redact --no-banner --log-level warn .
+        # ignore 文件在 .github/linters/：gitleaks 默认只看仓库根，-i 显式指路。
+        entry: gitleaks git --staged --redact --no-banner --log-level warn -i .github/linters/.gitleaksignore .
         language: system
         pass_filenames: false
         stages: [pre-commit]
@@ -273,13 +276,30 @@ repos:
         pass_filenames: false
         entry: caddy adapt --config hosts/nixos-vps/dev/Caddyfile
 
-      - id: markdownlint
+      # [2026-12] markdownlint -> rumdl：规则覆盖是超集、全仓 md 从 ~1.1s 降到 ~35ms。
+      # 规则选项和「为什么禁用某条」都搬到 .github/linters/.rumdl.toml。
+      #
+      # DELETED(2026-12): 仓库根 .rumdl.toml（一行 extends 转发到本配置）
+      # why:     它只是给「自动发现」用的 shim，而本仓没有任何 rumdl 自动发现的消费者：
+      #          hook 显式 -c；rumdl server 自己支持 -c；helix 的 markdown
+      #          language-servers 是注释状态，仓里没有 rumdl LSP 配置。
+      #          markdownlint 时代同样只靠 hook 的 -c，从没需要过根文件。
+      # 替代品: 本 hook 的 `-c .github/linters/.rumdl.toml`
+      # 恢复:   根目录建 .rumdl.toml 写 `extends = ".github/linters/.rumdl.toml"`
+      #         （仅当将来真的要启用 rumdl LSP / 裸跑 rumdl 时）
+      - id: rumdl
         name: Lint Markdown files
         alias: md
-        entry: markdownlint -c .github/linters/markdownlint.yml
+        entry: rumdl check --config .github/linters/.rumdl.toml
         types: [markdown]
         language: system
-        files: ^blog/
+        files: \.md$
+
+      - id: nu-lint
+        name: Lint Nushell scripts
+        entry: nu-lint check --format compact -c .github/linters/nu-lint.toml
+        files: \.nu$
+        language: system
 
       - id: yamllint
         name: Lint YAML files

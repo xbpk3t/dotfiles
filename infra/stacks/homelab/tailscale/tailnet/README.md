@@ -66,7 +66,7 @@ import；只 `git revert` 会让旧地址计划为 create。
 ## 安全模型（2026-11）
 
 - `tag:vps`：公网/低信任设备（dev、agt、hermes；tc/hk 回来时）
-- `tag:ws`：个人设备（macos-ws、nixos-wsl，以及手动打 tag 的手机 Redmi Note 13 Pro）
+- `tag:ws`：个人设备（macos-ws-mba、nixos-wsl-gs，以及手动打 tag 的手机 Redmi Note 13 Pro）
 - `tag:svc`：Tailscale Services host（dev）
 - `tag:exit`：exit node（dev）
 - tag 是扁平的；一台设备可叠加多个：dev = `tag:vps` + `tag:svc` + `tag:exit`，
@@ -81,7 +81,7 @@ import；只 `git revert` 会让旧地址计划为 create。
 - 手机（`nod-am`）已打 `tag:ws`，与 Mac 共享 `tag:ws` 的 grants/services/SSH；
   唯一区别是手机保留 exit node（`nod-am → autogroup:internet via tag:exit`），
   Mac 不走 exit。手机不在 `deviceCapabilityTags` 的设备表里，tag 是手动/API 打的。
-- 维护通道：`agt → macos-ws:22` 允许从 agt 部署/维护 Mac，不是最终信任
+- 维护通道：`agt → macos-ws-mba:22` 允许从 agt 部署/维护 Mac，不是最终信任
   模型；有固定的可信开发机后删除。
 - `deviceCapabilityTags` 只列当前实际在 tailnet 的设备（角色 tag 由 fleet
   meta 的 `tailscale.role` 派生）；离线/未加入的设备不要加，用 tagged auth
@@ -137,7 +137,7 @@ task nix:sk:edit
 ## Tailnet Lock
 
 2026-11-21 已关闭并移除（LUC-556）。启用后新设备/重装/重新认证都需要在
-macos-ws 上 `tailscale lock sign`，对当前单人 fleet 的操作成本高于收益。
+macos-ws-mba 上 `tailscale lock sign`，对当前单人 fleet 的操作成本高于收益。
 当前控制面依赖 ACL + tagged auth key；如果将来重新启用，需要重新
 `tailscale lock init` 并生成新的 disablement secrets。
 

@@ -152,7 +152,6 @@ def --env setup-project [] {
 }
 ```
 
-
 ## Advanced Script Patterns
 
 ### Configuration Extraction Pattern (Config Record)
@@ -179,6 +178,7 @@ def get-project-config [
 ```
 
 **规则**：
+
 - 任何超过 **2-3 个重复计算**的逻辑都应提取为 `get-xxx-config`。
 - 主函数中先获取 config，再分 `dry-run` / 真实执行。
 - 这能极大减少代码重复，提高可测试性。
@@ -207,6 +207,7 @@ if $dry_run {
 ```
 
 **要求**：
+
 - dry-run 必须打印**即将执行的所有外部命令**（包括 cleanup、delete 等）。
 - 优先使用统一的 `print-dry-run` 辅助函数。
 
@@ -409,7 +410,7 @@ Refer to [String Formats Reference](references/string-formats.md) for the full p
 
 ### Module structure
 
-```
+```text
 my-module/
 ├── mod.nu              # Module entry point
 ├── utils.nu            # Submodule
@@ -498,6 +499,7 @@ let result = (do -c { ^some-cmd })
 ```
 
 **When to use each approach:**
+
 - `do -i` — Fire-and-forget, or when you only need a default on failure
 - `do -c` — Catch errors as values to abort downstream pipeline on failure
 - `try/catch` — When you need to inspect or log the error
@@ -638,7 +640,6 @@ if ($user_dir | path type) == 'dir' {
   - `rclone delete --min-age` 等
 - 流式处理时优先保持 pipeline（`rclone cat | gunzip | docker exec -i`），避免不必要的中间文件。
 - 复杂命令可提取为 `build-backup-pipeline`、`execute-pipeline` 等函数。
-
 
 ## Script Review Checklist
 

@@ -8,10 +8,18 @@
 let
   cfg = config.modules.devops.yazi;
   defaultEditor = "${pkgs.helix}/bin/${editorMeta.command}";
-  yaziEditWrapper = pkgs.writeShellScriptBin "yazi-open-editor" ''
-    editor="''${EDITOR:-${defaultEditor}}"
-    exec "$editor" "$@"
-  '';
+  # writeShellApplication：构建期加 `set -euo pipefail` + shellcheck，
+  # 并把依赖固化进 PATH（runtimeInputs）。
+  # $EDITOR 可能是裸命令名（如 `hx`），把 helix 放进 runtimeInputs，
+  # 不依赖调用方 PATH 恰好有它；默认值本身已是 store 绝对路径。
+  yaziEditWrapper = pkgs.writeShellApplication {
+    name = "yazi-open-editor";
+    runtimeInputs = [ pkgs.helix ];
+    text = ''
+      editor="''${EDITOR:-${defaultEditor}}"
+      exec "$editor" "$@"
+    '';
+  };
 in
 {
   options.modules.devops.yazi.enable = lib.mkEnableOption "Yazi file manager";

@@ -88,7 +88,7 @@ let
         if builtins.hasAttr mode modeTable then
           modeTable.${mode}
         else
-          throw "modules.kernel.sysctl.mode: unknown mode '${mode}' (allowed: ${lib.concatStringsSep ", " (builtins.attrNames modeTable)})";
+          throw "modules.os.sysctl.mode: unknown mode '${mode}' (allowed: ${lib.concatStringsSep ", " (builtins.attrNames modeTable)})";
 
       cores = if cpuCores == null then 1 else cpuCores;
 
@@ -212,6 +212,7 @@ let
       "kernel.randomize_va_space" = 2;
       # 限制 dmesg：减少内核信息泄露面
       "kernel.dmesg_restrict" = 1;
+      # 控制内核地址（kernel pointer）是否会被暴露给用户空间，提高安全性（禁止写2；默认0不限制；设置1仅限特权用户）
       "kernel.kptr_restrict" = 1;
       # perf 权限：限制普通用户访问内核性能事件
       "kernel.perf_event_paranoid" = 2;
@@ -250,7 +251,7 @@ let
       "vm.zone_reclaim_mode" = 0;
 
       # overcommit/OOM 选谁属于工作负载策略，不是硬件属性；由
-      # mkMemoryPolicy 在模块层叠加，见 modules/nixos/kernel/sysctl.nix。
+      # mkMemoryPolicy 在模块层叠加，见 modules/nixos/os/sysctl.nix。
       "vm.overcommit_ratio" = 50;
 
       "vm.max_map_count" = 1048576;
@@ -509,7 +510,7 @@ let
 in
 {
   # mkSysctl / mkDefaultSysctl 只返回硬件推导部分；OOM/overcommit 策略
-  # 由 mkMemoryPolicy 叠加（见 modules/nixos/kernel/sysctl.nix）。
+  # 由 mkMemoryPolicy 叠加（见 modules/nixos/os/sysctl.nix）。
   inherit
     mkSysctl
     mkDefaultSysctl

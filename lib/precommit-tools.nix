@@ -26,13 +26,14 @@ with pkgs;
   golangci-lint
   hadolint
   kdlfmt
-  markdownlint-cli
   nixfmt
+  nu-lint
   opentofu
   pre-commit
   prettier
   python3Packages.pre-commit-hooks
   ruff
+  rumdl
   shellcheck
   shfmt
   statix

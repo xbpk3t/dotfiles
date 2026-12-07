@@ -13,7 +13,7 @@ in
 
   config = lib.mkIf cfg.enable {
     home.packages = with pkgs; [
-      # 网络诊断工具 — tcpdump/openssl 已迁至 home/base/kernel/network.nix
+      # 网络诊断工具 — tcpdump/openssl 已迁至 home/base/os/network.nix
     ];
   };
 }

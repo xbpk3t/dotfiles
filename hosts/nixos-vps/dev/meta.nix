@@ -6,6 +6,21 @@
   system = "x86_64-linux";
   stateVersion = "24.11";
 
+  comments = {
+    lifecycle = "active";
+    online = true;
+    owner = "lucas";
+    hosting = {
+      form = "vm";
+      provider = "racknerd";
+    };
+    billing = {
+      endDate = null;
+      autoRenew = true;
+    };
+    notes = "长期续费的 racknerd 机器（LA DC03），作为建站机使用，顺便也作为 fallback 的线路机。";
+  };
+
   # 硬件事实：sysctl mode 与 limits profile 由 memGiB 统一派生。
   hardware = {
     cpuCores = 5;
