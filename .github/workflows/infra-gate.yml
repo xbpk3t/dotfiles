@@ -34,8 +34,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      # dependabot 的 PR 拿不到 secrets，infra.yml 里的 plan job 已显式跳过；
+      # 这里必须同步跳过，否则 gate 会要求一个永远不存在的成功 plan job。
+      # 用 step 级 if 而不是 job 级：job 若整体 skipped，required check 会一直
+      # pending，PR 反而更卡。
       - name: Detect infra changes
         id: changes
+        if: github.actor != 'dependabot[bot]'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
@@ -58,7 +63,7 @@ jobs:
           echo "infra changes detected: $infra"
 
       - name: Wait for infra plan
-        if: steps.changes.outputs.infra == 'true'
+        if: steps.changes.outputs.infra == 'true' && github.actor != 'dependabot[bot]'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

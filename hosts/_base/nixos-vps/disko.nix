@@ -16,8 +16,9 @@ let
   #  - 只做滚动维护、不折腾重装 → 移除也行，但记得在 host 里保留 fileSystems/swapDevices 描述现有分区。
   # VPS 提供的默认虚拟磁盘设备路径，可被上层覆写
   defaultDisk = "/dev/vda";
-  # 用 mkDefault 便于在其他主机上重写磁盘设备名
-  mkDiskDevice = device: device;
+  # 用 mkDefault 便于在其他主机上重写磁盘设备名；不要退化成恒等函数，
+  # 否则节点普通赋值会与这里冲突（必须 mkForce 才能覆盖）。
+  mkDiskDevice = device: lib.mkDefault device;
   # 各分区标签，便于通过 /dev/disk/by-partlabel 引用
   espLabel = "ESP";
   rootLabel = "NIXOS_ROOT";

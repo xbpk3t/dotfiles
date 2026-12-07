@@ -26,7 +26,10 @@ in
     ./hardware.nix
   ];
 
-  boot.loader = {
+  # 引导器与 vpsLayout 是同一套假设：grub 装到 vda、ESP 挂 /boot/efi。
+  # 若 host 同时 import desktop base 并关掉 vpsLayout，引导配置必须一起
+  # 关掉，否则 grub 会往 /dev/vda 装、ESP 路径却指向 desktop 布局的 /boot。
+  boot.loader = lib.mkIf config.modules.disk.vpsLayout.enable {
     systemd-boot.enable = lib.mkForce false;
     efi.canTouchEfiVariables = lib.mkForce false;
     efi.efiSysMountPoint = lib.mkForce "/boot/efi";
