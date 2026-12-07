@@ -27,11 +27,11 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Nix
         # 需要 flake 支持的 Nix。与 flake-check / pre-commit 一致，复用 nix-installer-action@v19。
-        uses: DeterminateSystems/nix-installer-action@v19
+        uses: DeterminateSystems/nix-installer-action@v23
 
       - name: Update flake.lock (nix flake update)
         # 无参数 = 刷新全部输入；带参数 = 只刷新指定 input（workflow_dispatch 的 inputs）。
