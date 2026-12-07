@@ -207,6 +207,7 @@ Windows 重启后，Windows 侧的 Tailscale/sshd 会自启，但 WSL 发行版�
 `wsl -l -v` 会显示 `Stopped`。需要：
 
 - 手动：SSH 到 Windows 后执行 `wsl -d NixOS --exec /bin/true`，或直接在控制台打开 NixOS；
+
 - 长期：创建 Windows 启动任务，例如：
 
   ```powershell

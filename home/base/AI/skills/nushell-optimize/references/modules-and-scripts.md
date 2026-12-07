@@ -4,13 +4,13 @@
 
 ### File-form (simple modules)
 
-```
+```text
 my-command.nu          # Single-file module, module name = filename
 ```
 
 ### Directory-form (larger modules)
 
-```
+```text
 my-module/
 ├── mod.nu             # Module entry point (required)
 ├── utils.nu           # Submodule
@@ -196,7 +196,7 @@ source $path    # Error: not a parse-time constant
 
 ### Nupm package tests
 
-```
+```text
 my-package/
 ├── nupm.nuon
 ├── mod.nu

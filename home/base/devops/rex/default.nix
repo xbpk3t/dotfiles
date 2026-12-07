@@ -60,7 +60,7 @@ in
 
     configFile = lib.mkOption {
       type = lib.types.path;
-      default = ../../../files/rex/init.lua;
+      default = ./init.lua;
       description = ''
         programs.rex.config 的来源，内容会被写到 ~/.config/rex/init.lua。
 

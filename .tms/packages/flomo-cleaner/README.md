@@ -25,6 +25,7 @@ task -t .tms/Taskfile.yml setup:flomo-profile
 ```
 
 这个命令会执行三件事：
+
 1. 构建 `dist/flomo-cleaner.user.js`。
 2. 向 Tampermonkey 安装或更新脚本内容。
 3. 复用共享的持久化 Chrome profile 做 flomo 验证。
@@ -65,13 +66,16 @@ task -t .tms/Taskfile.yml e2e:flomo:run
 ## 常见故障排查
 
 `userscript hook missing: window.__flomoCleaner`
+
 - 重新执行 `task -t .tms/Taskfile.yml setup:flomo-profile`。
 - 确认 Tampermonkey 脚本已启用，且 match 包含 `https://v.flomoapp.com/mine*`。
 
 Playwright 打开的是登录页而不是 `/mine`
+
 - 持久化 profile 的登录态过期。
 - 重新执行 `setup:flomo-profile`，完成登录后再跑 E2E。
 
 `run` 在选择/删除步骤失败
+
 - flomo 页面 DOM 或菜单文案可能已变化。
 - 回查 `src/flomo.ts` 中的 selector 和菜单文本匹配逻辑。

@@ -17,25 +17,25 @@ platform package/daemon management into Nix.
 
 ## Known exceptions (B design)
 
-* **herdr-core package/wrappers** are installed by the `first-contact.yml`
+- **herdr-core package/wrappers** are installed by the `first-contact.yml`
   Ansible play (B: agt proxy). HM owns only `~/.config/herdr-core/config.toml`;
   if HM installed the package, `~/.nix-profile/bin/hc` would shadow the
   socket-aware wrappers in `~/.local/bin`.
-* **user manager/linger** is a system-level prerequisite for sops/mihomo/atuin/
+- **user manager/linger** is a system-level prerequisite for sops/mihomo/atuin/
   nezha user services. `loginctl` can be broken on Ubuntu 22.04/systemd 249
   (no `systemd-userdbd`); the role writes the linger marker directly and starts
   `user@<uid>` instead of failing.
-* **tailscale** is agent-installed, not platform-provided. `hm_tailscale`
+- **tailscale** is agent-installed, not platform-provided. `hm_tailscale`
   installs the package (Debian/Ubuntu) and joins with a local
   `hm_ts_authkey_src`; an already-joined PA is untouched.
-* **age key** is uploaded from `hm_age_key_src` on the control node; it is
+- **age key** is uploaded from `hm_age_key_src` on the control node; it is
   never stored in the repo.
-* **nezha** is a HM user unit (`home/hm/nezha.nix`); there is no system-unit
+- **nezha** is a HM user unit (`home/hm/nezha.nix`); there is no system-unit
   fallback. sops/mihomo/atuin already require the user manager, so a system
   unit would not add a usable path.
-* **root-only for now**: the playbook targets Linux + systemd + persistent home
-  + root. Non-root/sudo is not implemented; do not assume it works.
-* **fleet master age key** lives under the platform user's home and can decrypt
+- **root-only for now**: the playbook targets Linux + systemd + persistent home
+  - root. Non-root/sudo is not implemented; do not assume it works.
+- **fleet master age key** lives under the platform user's home and can decrypt
   all fleet secrets. If the PA is decommissioned or untrusted, remove it and
   rotate the fleet key (separate security issue, not this scaffolding).
 

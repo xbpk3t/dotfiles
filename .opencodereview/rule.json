@@ -7,7 +7,7 @@
   ],
   "rules": [
     {
-      "path": "files/rex/*.lua",
+      "path": "home/base/devops/rex/*.lua",
       "merge_system_rule": true,
       "rule": "Rex 的 Lua 配置：server 方法参数形状以官方参考为准；拿不到参考时不要断言参数错误。只报会静默失效或状态泄漏（如只增不减的表）的问题。"
     },

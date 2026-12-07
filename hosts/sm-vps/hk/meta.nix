@@ -13,7 +13,7 @@
   comments = {
     lifecycle = "retired";
     online = false;
-    owner = "luck";
+    owner = "lucas";
     hosting = {
       form = "vm";
       provider = "tencent";

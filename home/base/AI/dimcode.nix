@@ -121,6 +121,13 @@ in
           url = "https://mcp.tavily.com/mcp/";
           headers.Authorization = "Bearer \${TAVILY_API_KEY}";
         };
+        # linear 不在 mcp.nix 的 hostedServers 里（那里只给 Claude Code 单独
+        # 覆盖），dim 这份必须自己写，否则 dim 完全看不到 linear。
+        linear = {
+          type = "http";
+          url = "https://mcp.linear.app/mcp";
+          headers.Authorization = "Bearer \${LINEAR_API_KEY}";
+        };
       };
       description = ''
         dim 的 MCP 条目（标准 mcpServers 文档）。这里是声明式来源，实际落地由

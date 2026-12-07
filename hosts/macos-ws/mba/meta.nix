@@ -7,7 +7,7 @@
   comments = {
     lifecycle = "active";
     online = true;
-    owner = "luck";
+    owner = "lucas";
     hosting = {
       form = "physical";
     };

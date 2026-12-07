@@ -2,11 +2,13 @@
 
 非 NixOS 真机的 day-0 引导，替代原 `hosts/sm-vps/bootstrap/` 下的 shell 脚本。
 目标：已有 SSH 的裸 Debian/Ubuntu（或 RHEL 系）→ luck 用户 + Determinate Nix
-+ 基础配置（sshd/sops age key）+ 可选的 tailscale。HM/system-manager 收敛走 deploy-rs。
+
+- 基础配置（sshd/sops age key）+ 可选的 tailscale。HM/system-manager 收敛走 deploy-rs。
 
 ## 为什么用 Ansible（vs shell）
 
 原 phase8-real.sh 是 bash 顺序脚本。Ansible 带来：
+
 - **分 play 表达「自锁保护」**：P0 建 luck → P1 验证 luck+key → P4 才锁 sshd，
   比 `set -e` + 顺序更显式，P1 连不上整场中止
 - **幂等模块**：user/group/copy/package/authorized_key 自带状态检查
@@ -15,7 +17,8 @@
 ## 架构分工（重要）
 
 **bootstrap 只做「系统基础」**（用户、Nix、配置、可选 tailscale）：
-```
+
+```text
 bootstrap（Ansible）→ 装 Nix + 建用户 + sshd/sops 配置
      ↓
 deploy-rs → HM/system-manager 收敛（remote_build，不需目标机 flake 源码）

@@ -7,17 +7,20 @@
 ## 功能特性
 
 ### 🔊 智能音频控制
+
 - **白名单机制**：只有在受信任的 WiFi 网络中才保持正常音量
 - **自动静音**：连接到不受信任网络时自动静音
 - **耳机检测**：连接耳机时自动禁用音频控制
 - **原生音量显示**：音量调整时显示 macOS 原生音量指示器
 
 ### 🎧 耳机优先策略
+
 - 检测到耳机连接时，不受 WiFi 网络状态影响
 - 耳机断开时，自动恢复基于 WiFi 的音频控制
 - 支持多种耳机类型检测（有线、无线、AirPods 等）
 
 ### 📡 网络状态监控
+
 - 实时监控 WiFi 网络变化
 - 智能状态跟踪，避免重复操作
 - 网络切换时显示状态提示
@@ -45,6 +48,7 @@ wifiAudio.enableHeadphoneDetection = true  -- 启用耳机检测
 ### 自定义配置
 
 1. **添加受信任网络**：
+
    ```lua
    wifiAudio.trustedSSIDs = {
      "Your-Home-WiFi",
@@ -54,12 +58,14 @@ wifiAudio.enableHeadphoneDetection = true  -- 启用耳机检测
    ```
 
 2. **调整音量设置**：
+
    ```lua
    wifiAudio.trustedVolume = 50    -- 提高受信任网络音量
    wifiAudio.untrustedVolume = 5   -- 不完全静音，保留低音量
    ```
 
 3. **禁用耳机检测**：
+
    ```lua
    wifiAudio.enableHeadphoneDetection = false
    ```
@@ -68,7 +74,7 @@ wifiAudio.enableHeadphoneDetection = true  -- 启用耳机检测
 
 ### 决策逻辑
 
-```
+```text
 是否连接耳机？
 ├── 是 → 不控制音量（耳机优先）
 └── 否 → 检查 WiFi 网络
@@ -90,24 +96,29 @@ wifiAudio.enableHeadphoneDetection = true  -- 启用耳机检测
 ### 耳机检测
 
 模块通过检测音频输出设备名称来判断是否连接耳机，支持的关键词包括：
+
 - 英文：headphone, headset, earphone, earbud, airpods, beats
 - 中文：耳机, 耳麦, 头戴, 入耳
 
 ## 使用场景
 
 ### 🏠 家庭环境
+
 - 在家中受信任网络，正常播放音频
 - 连接耳机时不受网络影响
 
 ### 🏢 办公环境
+
 - 办公室网络设为受信任，可正常使用
 - 访客网络自动静音保护隐私
 
 ### ☕ 公共场所
+
 - 咖啡厅、图书馆等公共 WiFi 自动静音
 - 连接耳机后可正常使用
 
 ### ✈️ 出行场景
+
 - 酒店、机场等不受信任网络自动静音
 - 保护个人隐私，避免意外播放
 
@@ -139,6 +150,7 @@ wifiAudio.enableHeadphoneDetection = true  -- 启用耳机检测
 ### 调试方法
 
 1. **查看当前状态**：
+
    ```lua
    -- 在 Hammerspoon 控制台执行
    print("Current SSID:", hs.wifi.currentNetwork())
@@ -146,6 +158,7 @@ wifiAudio.enableHeadphoneDetection = true  -- 启用耳机检测
    ```
 
 2. **手动测试**：
+
    ```lua
    -- 手动触发检测
    handleAudioControl()
@@ -154,18 +167,21 @@ wifiAudio.enableHeadphoneDetection = true  -- 启用耳机检测
 ## 更新日志
 
 ### v2.1.0
+
 - 🐛 修复耳机断开后音量控制逻辑错误
 - ✨ 新增 macOS 原生音量显示功能
 - ✨ 优化耳机状态变化处理逻辑
 - ✨ 改进状态跟踪的准确性
 
 ### v2.0.0
+
 - ✨ 新增耳机检测功能
 - ✨ 优化状态跟踪逻辑
 - ✨ 改进用户提示信息
 - 🐛 修复重复操作问题
 
 ### v1.0.0
+
 - ✨ 基础 WiFi 音频控制
 - ✨ 白名单机制
 - ✨ 网络状态监控

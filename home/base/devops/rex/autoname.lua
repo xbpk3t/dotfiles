@@ -7,14 +7,15 @@
 -- 版本的 Rex **不会**从 init.lua 里跑 rex.on。上游的用法是把它当成一个
 -- watcher 单独起：
 --
---     rex do ~/Desktop/dotfiles/files/rex/autoname.lua --all
+--     rex do ~/Desktop/dotfiles/home/base/devops/rex/autoname.lua --all
 --
 -- 所以 programs.rex.config 只写 init.lua（actions/binds），本文件手动跑。
 -- 规则：手输的名字优先；改成空则回到自动名；重启后按「当前目录名」判断
 -- 某个名字是不是自动起的。
 --
 -- ⚠ 本文件不进 ~/.config/rex/：被写进 store 是只读路径，watcher 需要的是
--- 仓库里的可改副本（和 herdr-app 的 mods 同一个理由）。
+-- 仓库里的可改副本（和 herdr-app 的 mods 同一个理由）。本目录有自己的
+-- default.nix，所以 mylib.scanPaths 不会把它当成没有入口的裸目录。
 
 local terminal = "com.superlogical.terminal"
 
@@ -132,7 +133,9 @@ local function sync_names(session_id, changed_block_id, old_cwd)
     if name ~= nil and label == name then
       auto_label[window.window_id] = name
     elseif name ~= nil and is_automatic(window.window_id, label, window_cwds) then
-      if call("session.set_window_label", { session_id = session_id, window_id = window.window_id, label = name }) ~= nil then
+      if
+        call("session.set_window_label", { session_id = session_id, window_id = window.window_id, label = name }) ~= nil
+      then
         auto_label[window.window_id] = name
       end
     end

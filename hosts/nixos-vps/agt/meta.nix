@@ -8,7 +8,7 @@
   comments = {
     lifecycle = "active";
     online = true;
-    owner = "luck";
+    owner = "lucas";
     hosting = {
       form = "vm";
       provider = "tencent-cloud";

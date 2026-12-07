@@ -2,6 +2,7 @@
 description: Dotfiles project rules for NixOS/nix-darwin/home-manager fleet management
 applyTo: "**"
 ---
+
 # Dotfiles Project Rules
 
 ## 项目概览
@@ -74,7 +75,7 @@ task tf:validate           # Terraform validate
 
 ### 分层结构
 
-```
+```text
 hosts/<family>/<machine>/  # 机器 identity：meta.nix (跨机事实) + default.nix (系统) + home.nix (用户)
 hosts/<family>/            # 家族命名空间：只放 machine 子目录；节点永远在 leaf，名字 = <family>-<machine>
 hosts/_base/<name>/        # 共享层（类型层/家族层）：default.nix + home.nix + 默认 disko/hardware，不进 hostname
@@ -137,7 +138,7 @@ dots adr --check                     # 校验 map 与 L1 覆盖
 
 ### Nix 格式化
 
-统一使用  nixfmt 格式化。保持一致性，不要在同一文件中混用风格。
+统一使用 nixfmt 格式化。保持一致性，不要在同一文件中混用风格。
 
 ### 模块设计原则
 
@@ -193,12 +194,16 @@ dots adr --check                     # 校验 map 与 L1 覆盖
 
 - **OCR（open-code-review）的项目配置在 `.opencodereview/`**：
   - `rule.json` 是按文件路径生效的评审规则（`ocr rules check <path>` 可验证），把本仓常见的误判模式（上游 option 是否存在、Nix 属性书写顺序、den 语义、HM 合并语义）写成了硬约束。**改仓库约定时同步改这里。**
+
   - `background.md` 是 review 的默认上下文（≤2000 字符最佳，硬上限 8000），描述仓库结构、三轨部署和判断约定。
+
   - OCR **不读** `AGENTS.md` / `CLAUDE.md`，只认 `--background-file`、`.opencodereview/rule.json` 和 `--rule`。跑法：
+
     ```bash
     ocr review --from main --to <branch> -B .opencodereview/background.md \
       --effort medium --timeout 30 --concurrency 4
     ```
+
   - OCR 的 `file_read` 读不到 `/nix/store` 和上游输入（range 模式只读 git blob），所以「option 不存在」类结论必须以 `flake.lock` 锁定的源码为准，不要直接采信。
 - **SOPS 安全**：`secrets/` 包含加密密钥，永远不要尝试解密后明文提交。检查 diff 时确认只有密文变更
 - **Impure 评估**：部署和部分 eval 命令需要 `--impure`，因为仓库中存在未 track 的源码目录会阻断 pure flake evaluation。这是有意为之，不要尝试"修复"

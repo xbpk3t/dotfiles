@@ -47,5 +47,6 @@ m := make(map[string]int, expectedSize) // 减少 rehash 次数
 ## 检测模式
 
 代码中出现以下模式时检查：
+
 1. 循环中 `delete(m, k)` → 检查是否有重建逻辑
 2. map 作为长期存储（全局变量、struct 字段）+ 频繁增删 → 警告

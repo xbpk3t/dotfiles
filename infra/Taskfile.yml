@@ -106,7 +106,7 @@ tasks:
             terranix --with-nulls "$src" | jq -S . | diff -u "$out" -
           done
         '
-      - actionlint .github/workflows/infra.yml
+      - actionlint -config-file .github/linters/actionlint.yaml .github/workflows/infra.yml
       - |
         set -euo pipefail
         for d in $(terramate list --tags layer-infra); do

@@ -9,7 +9,7 @@
   comments = {
     lifecycle = "staging";
     online = false;
-    owner = "luck";
+    owner = "lucas";
     hosting = {
       form = "vm";
       provider = "volcengine";
