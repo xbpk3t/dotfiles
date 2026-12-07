@@ -112,15 +112,20 @@ in
               pkgs.jq
             ];
             text = ''
+              # writeShellApplication 会注入 errexit；审计脚本绝不能因为
+              # find 读到不可读目录（退出码非 0）就让 home-manager switch 失败。
+              # 显式关掉 errexit，并让末尾的汇总分支兜住所有失败。
+              set +o errexit
               set -uo pipefail
 
               home="''${HOME:?}"
               out="${stateFile}"
-              mkdir -p "$(dirname "$out")"
+              mkdir -p "$(dirname "$out")" || exit 0
 
-              # knownBins 以 JSON 传进来，避免在 shell 里手拼引号。
-              known='${builtins.toJSON cfg.knownBins}'
-              ignore='${builtins.toJSON cfg.ignoreGlobs}'
+              # knownBins / ignoreGlobs 用 JSON 传进来。用 escapeShellArg 包一层，
+              # 避免 bin 名或 glob 里出现单引号时提前闭合 shell 字符串。
+              known=${lib.escapeShellArg (builtins.toJSON cfg.knownBins)}
+              ignore=${lib.escapeShellArg (builtins.toJSON cfg.ignoreGlobs)}
 
               # 每条记录：{dir, name, kind, target, ignored}
               # kind: symlink | file | broken
@@ -173,6 +178,8 @@ in
               else
                 echo "stray-bins: $active new, $((total - active)) ignored; see $out"
               fi
+              # 审计是 best-effort：任何路径都不要让 activation 失败。
+              exit 0
             '';
           }
         )

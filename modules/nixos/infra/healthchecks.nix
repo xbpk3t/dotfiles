@@ -27,7 +27,10 @@ let
         fi
       ''}
       ${lib.optionalString cfg.rebootPending.enable ''
-        current_kernel="$(${pkgs.findutils}/bin/find /run/current-system/kernel-modules/lib/modules -mindepth 1 -maxdepth 1 -printf '%f\\n' | ${pkgs.coreutils}/bin/head -n 1)"
+        # writeShellApplication 开了 pipefail：find | head 在模块目录多于一个时
+        # 会让 find 吃 SIGPIPE（141），整条管道非 0，errexit 直接终止脚本。
+        # 用 -quit 取第一个目录，避免管道和 SIGPIPE。
+        current_kernel="$(${pkgs.findutils}/bin/find /run/current-system/kernel-modules/lib/modules -mindepth 1 -maxdepth 1 -printf '%f\n' -quit)"
         if [ "$(${pkgs.coreutils}/bin/uname -r)" != "$current_kernel" ]; then
           exec ${pkgs.curl}/bin/curl -fsS --retry 3 --max-time 10 "$url/fail"
         fi
