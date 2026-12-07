@@ -74,9 +74,10 @@ in
 
     # ── 2. nix-daemon OOM 保护 ────────────────────────────────────────────
     # 让 OOM killer 优先挑别的进程，而不是正在做 GC/构建的 nix-daemon。
-    # 350 是 systemd 的常用档位（sshd 之类用 -1000 级别，这里只需要「稍微
-    # 不容易被杀」）。
-    systemd.services.nix-daemon.serviceConfig.OOMScoreAdjust = lib.mkDefault 350;
+    # systemd 的 OOMScoreAdjust 是「越大越容易被杀」：正值（0~1000）提高
+    # 被杀概率，负值（-1000~0）降低。这里必须用负值；-350 与原来的 350
+    # 档位对应，但方向相反。
+    systemd.services.nix-daemon.serviceConfig.OOMScoreAdjust = lib.mkDefault (-350);
 
     # ── 3. systemd shell 严格检查 ─────────────────────────────────────────
     systemd.enableStrictShellChecks = lib.mkDefault cfg.strictShellChecks;

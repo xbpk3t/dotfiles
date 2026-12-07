@@ -78,6 +78,11 @@
     os = {
       # 桌面内存压力比 VPS 更容易被浏览器/构建/容器同时打满；
       # earlyoom 兜全局耗尽，systemd-oomd 兜单个 cgroup 假死。
+      #
+      # ⚠ prefer/avoid 是 list option：这里的普通赋值会整体替换
+      # modules/nixos/os/earlyoom.nix 的 default，而不是追加。所以下面的
+      # 列表必须包含该模块默认值里仍需要保留的项（MainThread /
+      # [.]claude-wrapped / herdr-core / Xvfb / x11vnc / openbox）。
       earlyoom = {
         enable = true;
         prefer = [
@@ -89,6 +94,9 @@
           "rustc"
           "java"
           "claude"
+          # 来自 earlyoom.nix 默认值：claude 的包装进程和 JVM/Electron 主线程。
+          "MainThread"
+          "[.]claude-wrapped"
         ];
         avoid = [
           "systemd"
@@ -97,6 +105,11 @@
           "gnome-session"
           "Xwayland"
           "dbus-daemon"
+          # 来自 earlyoom.nix 默认值：herdr-core 是会话控制面，杀掉只能 reboot。
+          "herdr-core"
+          "Xvfb"
+          "x11vnc"
+          "openbox"
         ];
       };
       fhs.enable = true;
