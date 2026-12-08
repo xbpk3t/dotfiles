@@ -23,7 +23,9 @@
   deploy = {
     remoteBuild = true;
     # 工作站参与无人值守（显式 opt-in；activation 不打断会话）。
-    auto = true;
+    #
+    # NOTE: [2026-12-08] 每次cron部署时，MBA都几乎不在线，所以还是手动rebuild了。如果有什么好方案之后再试（但感觉很难了，因为这种 自愈和补发 本身就是 pull-mode 相较于 push-mode 优势，而我用的是 push-mode，so...）
+    auto = false;
     # 本机 localhost 激活成功后 deploy-rs 的 confirmation waiter 偶发超时，
     # 会误判失败并回滚；本机部署关闭 magic rollback。
     magicRollback = false;

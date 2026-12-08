@@ -73,6 +73,7 @@ in
     };
   };
 
+  # NOTE: [2026-12-08] 应rename为 rex-server (跟 herdr-server 对应)。另外现在 llm-agents 还没相应 nixpkgs，所以暂无必要优化这部分nix配置（并且还没决定要用 rex 作为我的ADE）。另，configFile 这个配置没必要做开关。如要用rex，到时再去gh上参考下别人的配置。
   config = lib.mkIf cfg.enable {
     programs.rex = {
       enable = true;

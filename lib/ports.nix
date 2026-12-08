@@ -1,5 +1,8 @@
 # 端口注册表：一个 appId 对应一组端口，避免手写散落在 compose / Caddyfile。
 #
+# 可以理解为各种服务的 port 的 SSOT
+#
+#
 # 灵感来自 badele/nix-homelab 的 portRegistry（homelab/default.nix:708），
 # 但按本仓库的实际散点收窄了范围（CHANGES-TODO T25，Q8）：
 #

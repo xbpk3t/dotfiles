@@ -67,6 +67,7 @@
     bash = {
       enable = true;
     };
+
     # A cat(1) clone with syntax highlighting and Git integration
     bat = {
       enable = true;
@@ -82,7 +83,17 @@
         batdiff
         # batman
       ];
+
+      config = {
+        # map-syntax = [
+        #   "*.jenkinsfile:Groovy"
+        #   "*.props:Java Properties"
+        # ];
+        pager = "less -FR";
+        theme = "TwoDark";
+      };
     };
+
     # Better ls and lsd
     eza = {
       enable = true;
