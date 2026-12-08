@@ -72,13 +72,15 @@ in
       # 由于 system daemon 本身以 root 运行，脚本即等价于手动
       # `sudo nix-env ... +3 && sudo nix-collect-garbage --delete-older-than 7d`。
       nix-prune-generations = {
+        # 用 daemon 级 `command` 让 nix-darwin 自动包 /bin/wait4path /nix/store，
+        # 避免 3:10 恰好开机、/nix 尚未挂载时 exec 失败且 launchd 不再重试。
+        command = "${pruneScript}/bin/nix-prune-generations";
         serviceConfig = {
           Label = "local.nix.prune.generations";
           # 注意：nix-env / nix-collect-garbage 不在 /run/current-system/sw/bin/
           # （system profile），而在 /nix/var/nix/profiles/default/bin/
           # （nix-daemon default profile）。用 nix-profile 路径而非 store 路径，
           # 避免 GC 后二进制消失。
-          ProgramArguments = [ "${pruneScript}/bin/nix-prune-generations" ];
           StartCalendarInterval = [
             {
               Hour = 3;

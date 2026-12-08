@@ -65,13 +65,13 @@ in
     sops.templates."mihomo-self-provider.yaml".content = client.selfProviderContent;
 
     # config 已在构建时转为 YAML，sops 渲染后由 launcher 直接 exec mihomo
+    # 用 daemon 级的 `command`（而非 serviceConfig.ProgramArguments）以复用
+    # nix-darwin 的 /bin/wait4path /nix/store 包装：开机时 launchd 可能先于
+    # /nix 卷挂载就启动 daemon，直接 exec /nix/store 会 EX_CONFIG(78) 且不再重试。
     launchd.daemons.mihomo-tun = {
+      command = "${mihomoLauncher}/bin/mihomo-tun-launcher ${escapeShellArg configPath}";
       serviceConfig = {
         Label = "local.mihomo.tun";
-        ProgramArguments = [
-          "${mihomoLauncher}/bin/mihomo-tun-launcher"
-          configPath
-        ];
         RunAtLoad = true;
         KeepAlive = {
           SuccessfulExit = false;

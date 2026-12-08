@@ -109,6 +109,11 @@ in
           # helix本身有内置theme，比stylix提供的要好很多
           helix.enable = false;
 
+          # bat 手选了内置 TwoDark（home/core/shell/default.nix），
+          # stylix 的 bat target 会写 base16-stylix，二者定义冲突；
+          # 以手选主题为准，关掉这个 target。
+          bat.enable = false;
+
           # autoEnable=true 时 stylix 会给「所有已实现 target」写主题文件，
           # 不检查本机是否安装对应 app。结果是 HOME 出现从未用过的路径，例如：
           #   blender → ~/.config/blender/{3.0–4.5}/…/Stylix.xml

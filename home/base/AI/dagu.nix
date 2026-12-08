@@ -53,7 +53,14 @@ let
       ];
       text = ''
         export PATH=${schedulerPath}
+        # hm-session-vars.sh 是给交互式登录 shell 生成的，会无条件展开
+        # $TERMINFO_DIRS / $TERM 等变量；launchd agent 只给 HOME，而
+        # writeShellApplication 注入的 `set -u` 会让 source 直接以
+        # "unbound variable" 退出（scheduler 于是被 launchd 反复重启）。
+        # 只在 source 这段关掉 nounset。
+        set +u
         source ${config.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh
+        set -u
         exec ${daguBin} ${command} "$@"
       '';
     };

@@ -103,18 +103,27 @@ in
         tls = false;
       };
 
-      launchd.daemons.nezha-agent.serviceConfig = {
-        Label = "local.nezha.agent";
-        ProgramArguments = [ "${launcher}/bin/nezha-agent-launcher" ];
-        RunAtLoad = true;
-        KeepAlive = true;
-        ThrottleInterval = 10;
-        ProcessType = "Background";
-        StandardOutPath = "/var/log/nezha-agent.log";
-        StandardErrorPath = "/var/log/nezha-agent.log";
-        EnvironmentVariables = {
-          HOME = "/var/root";
-          PATH = "/run/current-system/sw/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+      # 用 daemon 级的 `command`，不要直接写 serviceConfig.ProgramArguments：
+      # nix-darwin 只对 command/script 生成
+      #   /bin/sh -c "/bin/wait4path /nix/store && exec <command>"
+      # 包装。开机时 launchd 可能先于 /nix APFS 卷挂载就启动本 daemon
+      # （实测差约 1 秒），直接 exec /nix/store 里的 launcher 会以
+      # EX_CONFIG(78) 失败，且 launchd 不会重试——表现为开机后 nezha 一直离线，
+      # 必须手动 bootout + bootstrap + kickstart。
+      launchd.daemons.nezha-agent = {
+        command = "${launcher}/bin/nezha-agent-launcher";
+        serviceConfig = {
+          Label = "local.nezha.agent";
+          RunAtLoad = true;
+          KeepAlive = true;
+          ThrottleInterval = 10;
+          ProcessType = "Background";
+          StandardOutPath = "/var/log/nezha-agent.log";
+          StandardErrorPath = "/var/log/nezha-agent.log";
+          EnvironmentVariables = {
+            HOME = "/var/root";
+            PATH = "/run/current-system/sw/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+          };
         };
       };
     })
