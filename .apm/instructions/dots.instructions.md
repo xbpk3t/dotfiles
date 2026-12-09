@@ -24,7 +24,7 @@ task nix:rollback          # 回滚当前机器到上一代配置
 task nix:flake:update      # 更新所有 flake inputs (nix flake update)
 task nix:flake:rm          # 移除 flake 包后的清理流程（lock → check → metadata）
 task nix:test              # 验证当前 host 配置 (targeted nix eval)
-task nix:test:nu-lint      # 用 nu-lint 检查仓库内所有 Nushell 脚本
+task -g pc:hook -- nu-lint # 用 nu-lint 检查仓库内所有 Nushell 脚本（暂存区为空时自动全仓）
 
 # SOPS 密钥
 task nix:sk:edit           # 编辑加密的 secrets 文件
@@ -65,7 +65,7 @@ task tf:validate           # Terraform validate
 
 ## ADR（架构决策）
 
-架构级改动（flake / lib / hosts / modules/sm / infra / .github/workflows）前，按 `.github/workspace/adr-map.yml` 找到对应 topic，再读取 docs repo 的 record：
+架构级改动（flake / lib / hosts / modules/sm / infra / .github/workflows）前，按 `.github/workspace/adr-map.yml` 找到对应 topic，再读取已发布 gh.yml 中的 record：
 
 ```bash
 dots adr --from-path <path>          # 单个文件/目录，按 map 解析 L1 topic

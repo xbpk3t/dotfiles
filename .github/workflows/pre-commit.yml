@@ -7,6 +7,9 @@ on:
       - main
   # workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   # 避免同一分支上的旧任务继续占用 runner。
   group: pre-commit-${{ github.workflow }}-${{ github.ref }}

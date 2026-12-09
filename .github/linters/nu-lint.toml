@@ -12,3 +12,21 @@ default_empty_masks_missing = "off"
 check_typed_flag_before_use = "off"
 list_param_to_variadic = "off"
 max_positional_params = "off"
+
+# 让这个 hook 真的有牙齿：`nu-lint check` 只在 error 级违规时返回非 0，
+# warning / hint 一律 exit 0，而 nu-lint 没有 --max-warnings 之类的阈值开关。
+# 也就是说 pre-commit 的 nu-lint hook 能不能拦住提交，完全取决于这里有多少条 error。
+#
+# 下面一组是 catch-runtime-failures 里当前全仓零命中的规则：提成 error 不会让
+# 现有脚本变红，但能把新引入的运行时炸点变成提交阻断。其余规则保持默认的
+# warning / hint，继续只打印、不阻断 —— 要收紧就往这里继续加。
+fragile_last_exit_code = "error"
+check_complete_exit_code = "error"
+serialize_data_for_external = "error"
+exit_only_in_main = "error"
+dynamic_script_import = "error"
+require_main_with_stdin = "error"
+unchecked_cell_path_index = "error"
+unchecked_get_index = "error"
+spread_list_to_external = "error"
+glob_may_drop_quotes = "error"

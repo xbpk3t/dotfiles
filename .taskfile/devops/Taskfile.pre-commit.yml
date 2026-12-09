@@ -24,6 +24,7 @@ vars:
     - deadnix
     - mermaid-lint
     - plantuml-check
+    - nu-lint
 
 
 # [2026-03-31] 精简 hook task
@@ -73,6 +74,10 @@ tasks:
       task -g pc:hook -- check-json
 
       未传参数时从 HOOKS 白名单中交互选择一个 hook；传入参数时直接执行 `prek run <hook>`。
+
+      暂存区为空时会自动退化成 `prek run <hook> --all-files`：prek 默认只看 staged
+      文件，没有 staged 文件就只会输出 `(no files to check) Skipped`，看起来像
+      「hook 压根没跑」。需要显式全仓时也可以写 `tg pc:hook -- nu-lint --all-files`。
     interactive: true
     dir: '{{.USER_WORKING_DIR}}'
     cmd: |
@@ -80,7 +85,17 @@ tasks:
       if [ -z "$selected" ]; then
         selected="$(gum choose {{.HOOKS | join " "}})"
       fi
-      prek run "$selected"
+
+      # `--all-files` / `-a` 由 CLI_ARGS 显式给出时交给 prek 自己处理；否则
+      # 暂存区为空就补一个 `--all-files`，避免「选中了 hook 却什么都没检查」。
+      # `--` 保证 case 模式不会被当成选项。
+      case " $selected " in
+        *" --all-files "* | *" -a "*) all_files='' ;;
+        *) if git diff --cached --quiet; then all_files='--all-files'; else all_files=''; fi ;;
+      esac
+
+      # shellcheck disable=SC2086 # 故意分词：CLI_ARGS 可能带 prek 自己的参数
+      prek run $selected $all_files
 
   # 维护任务：clean + gc + 重装已存在的 hook wrapper + 重装工具环境
   #
