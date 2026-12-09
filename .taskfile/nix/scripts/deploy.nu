@@ -1,5 +1,22 @@
 #!/usr/bin/env nu
 
+use ../../.nu/mod.nu [
+    assert-under
+    fail
+    find-repo-root
+    load-deploy-routes
+    nix-eval-raw
+    print-command
+    require-command
+    run-checked
+    run-capture
+    shquote
+    split-csv
+    split-space
+    ssh-capture
+    ssh-opts
+]
+
 # Fleet deploy entrypoint for the three platform tracks.
 #
 #   nu deploy.nu routes --track <nixos-darwin|sm|hm>   # node names for Taskfile/gum
@@ -12,29 +29,12 @@
 
 const RELOAD_SCRIPT = 'set -e; sudo -n systemctl reload ssh 2>/dev/null || sudo -n systemctl reload sshd 2>/dev/null || true; sudo -n systemctl restart systemd-journald; sudo -n systemctl restart systemd-logind; echo "drop-ins reloaded"'
 
-# Resolve the dots repo root from this script's directory:
-# .taskfile/nix/scripts -> ../../..
-def repo-root []: nothing -> path {
-    $env.FILE_PWD | path join ../../.. | path expand
-}
-
-# Evaluate .#deployRoutes in the repo flake.
-def load-routes [repo_root: path]: nothing -> record {
-    try {
-        cd $repo_root
-    } catch {|err|
-        error make {msg: $'failed to enter repo root ($repo_root): ($err.msg)'}
-    }
-
-    let result = (^nix eval --impure --json .#deployRoutes | complete)
-    if $result.exit_code != 0 {
-        error make {msg: $'failed to evaluate .#deployRoutes: ($result.stderr | str trim)'}
-    }
-
-    try {
-        $result.stdout | from json
-    } catch {|err|
-        error make {msg: $'invalid .#deployRoutes JSON: ($err.msg)'}
+# Resolve repo root and fleet deploy routes once for CLI entrypoints.
+def get-deploy-context []: nothing -> record {
+    let repo_root = (find-repo-root)
+    {
+        repo_root: $repo_root
+        routes: (load-deploy-routes $repo_root)
     }
 }
 
@@ -56,7 +56,7 @@ def route-names [routes: record, track: string]: nothing -> list<string> {
             | transpose name route
             | where {|row| $row.route.driver == 'ansible-hm'}
         )
-        _ => (error make {msg: $'unknown deploy track: ($track)'})
+        _ => (fail $'unknown deploy track: ($track)')
     }
 
     $nodes | get name | sort
@@ -66,17 +66,14 @@ def route-names [routes: record, track: string]: nothing -> list<string> {
 def route-for [routes: record, node: string]: nothing -> record {
     let route = ($routes | get --optional $node)
     if $route == null {
-        error make {msg: $'no deploy route for node: ($node)'}
+        fail $'no deploy route for node: ($node)'
     }
     $route
 }
 
 # Split a comma-separated node list. Used by Taskfile NODES=... overrides.
 def split-nodes [raw: string]: nothing -> list<string> {
-    $raw
-    | split row ','
-    | each {|node| $node | str trim }
-    | where {|node| $node | is-not-empty}
+    split-csv $raw
 }
 
 # Interactive multi-select via gum. `available` must be a non-empty list.
@@ -97,11 +94,13 @@ def shell-path [user: string]: nothing -> string {
     $'($home_dir)/.nix-profile/bin/zsh'
 }
 
-# Build the remote shell script without interpolating shell `$` syntax.
+# Build the remote shell script with shell-quoted placeholders.
 def build-switch-script [user: string, shell_path: string]: nothing -> string {
-    r#'current=$(getent passwd __USER__ | cut -d: -f7); if [ "$current" != "__SHELL_PATH__" ]; then sudo -n usermod -s "__SHELL_PATH__" __USER__; echo "shell -> zsh"; else echo "shell already zsh"; fi'#
-    | str replace --all __USER__ $user
-    | str replace --all __SHELL_PATH__ $shell_path
+    let quoted_user = (shquote $user)
+    let quoted_shell = (shquote $shell_path)
+    r#'current=$(getent passwd __USER__ | cut -d: -f7); if [ "$current" != __SHELL_PATH__ ]; then sudo -n usermod -s __SHELL_PATH__ __USER__; echo "shell -> zsh"; else echo "shell already zsh"; fi'#
+    | str replace --all __USER__ $quoted_user
+    | str replace --all __SHELL_PATH__ $quoted_shell
 }
 
 def sm-deploy-args [node: string]: nothing -> list<string> {
@@ -142,49 +141,43 @@ def remove-temp [generated: bool, path: path]: nothing -> nothing {
 }
 
 # Auto-deploy revision: CI provides GITHUB_SHA; local falls back to git HEAD.
-def desired-revision []: nothing -> string {
+def desired-revision [--cwd: path]: nothing -> string {
     let env_rev = ($env | get --optional GITHUB_SHA | default '')
     if ($env_rev | is-not-empty) {
         $env_rev
     } else {
-        ^git rev-parse HEAD | str trim
+        (run-checked ['git' 'rev-parse' 'HEAD'] --cwd $cwd).stdout | str trim
     }
 }
 
-def git-clean []: nothing -> bool {
-    ^git status --porcelain | str trim | is-empty
+def git-clean [--cwd: path]: nothing -> bool {
+    (run-checked ['git' 'status' '--porcelain'] --cwd $cwd).stdout | str trim | is-empty
 }
 
 # SSH args shared by pre-check and sm post-processing, matching deploy-rs.
 # Keepalive 防止 TCP 半开/远端卡住时 ConnectTimeout 之后仍然永久挂起。
 def ssh-route-args [route: record]: nothing -> list<string> {
-    let opts = ($route | get --optional sshOpts | default null)
-    let route_opts = (
-        if $opts != null {
-            $opts
-        } else {
-            let port = ($route | get --optional port | default null)
-            if $port == null { [] } else { ['-p' ($port | into string)] }
-        }
-    )
-    ['-o' 'ServerAliveInterval=15' '-o' 'ServerAliveCountMax=3'] ++ $route_opts
+    ['-o' 'ServerAliveInterval=15' '-o' 'ServerAliveCountMax=3'] ++ (ssh-opts $route)
 }
 
 # sm track invariant: deploy-rs 之后必须修登录 shell + reload drop-in，并写下
 # marker 让下一次 auto 只在“部署 + 后处理都成功”时跳过。
 # main sm 和 deploy-one 共用这一份实现，避免两条路径漂移。
 def sm-postprocess [route: record, host: string, user: string]: nothing -> record {
-    let target = $'($user)@($host)'
+    let checked_host = (validate-ssh-host $host)
+    let checked_user = (validate-ssh-user $user)
+    let target = $'($checked_user)@($checked_host)'
     let route_args = (ssh-route-args $route)
 
-    let switch_script = (build-switch-script $user (shell-path $user))
-    let shell_result = (^ssh -o BatchMode=yes -o ConnectTimeout=15 ...$route_args $target $switch_script | complete)
+    let switch_script = (build-switch-script $checked_user (shell-path $checked_user))
+    let ssh_opts = (['-o' 'ConnectTimeout=15'] ++ $route_args)
+    let shell_result = (ssh-capture $target $switch_script --opts $ssh_opts)
     if $shell_result.exit_code != 0 {
         let output = if ($shell_result.stderr | is-empty) { $shell_result.stdout } else { $shell_result.stderr }
         return {ok: false, stage: 'shell', exit_code: $shell_result.exit_code, tail: ($output | lines | last 20 | str join (char newline))}
     }
 
-    let reload_result = (^ssh -o BatchMode=yes -o ConnectTimeout=15 ...$route_args $target $RELOAD_SCRIPT | complete)
+    let reload_result = (ssh-capture $target $RELOAD_SCRIPT --opts $ssh_opts)
     if $reload_result.exit_code != 0 {
         let output = if ($reload_result.stderr | is-empty) { $reload_result.stdout } else { $reload_result.stderr }
         return {ok: false, stage: 'reload', exit_code: $reload_result.exit_code, tail: ($output | lines | last 20 | str join (char newline))}
@@ -192,7 +185,7 @@ def sm-postprocess [route: record, host: string, user: string]: nothing -> recor
 
     # Marker == 远端实际激活的 system closure；下次 auto 用它判断后处理是否完成。
     let marker_script = 'sys=$(readlink -f /nix/var/nix/profiles/system 2>/dev/null || true); mkdir -p ~/.local/state/deploy && printf "%s" "$sys" > ~/.local/state/deploy/sm-postprocessed'
-    let marker_result = (^ssh -o BatchMode=yes -o ConnectTimeout=15 ...$route_args $target $marker_script | complete)
+    let marker_result = (ssh-capture $target $marker_script --opts $ssh_opts)
     if $marker_result.exit_code != 0 {
         let output = if ($marker_result.stderr | is-empty) { $marker_result.stdout } else { $marker_result.stderr }
         return {ok: false, stage: 'marker', exit_code: $marker_result.exit_code, tail: ($output | lines | last 20 | str join (char newline))}
@@ -202,22 +195,18 @@ def sm-postprocess [route: record, host: string, user: string]: nothing -> recor
 }
 
 # Evaluate a store path from the local flake (no build).
-def eval-store-path [expr: string]: nothing -> string {
-    let result = (^nix eval --impure --raw $expr | complete)
-    if $result.exit_code != 0 {
-        error make {msg: $'failed to evaluate ($expr): ($result.stderr | str trim)'}
-    }
-    $result.stdout | str trim
+def eval-store-path [expr: string, --cwd: path]: nothing -> string {
+    nix-eval-raw $expr --cwd $cwd
 }
 
 # Desired profile paths for a node. These are exactly what deploy-rs sets via
 # `nix-env --set` (the activatable wrapper), not the raw system toplevel.
 # Closure path is a stronger identity than commit SHA: docs-only commits
 # produce the same profile and should skip.
-def desired-closure [name: string, kind: string]: nothing -> record {
-    let system = eval-store-path $'.#deploy.nodes.($name).profiles.system.path.outPath'
+def desired-closure [name: string, kind: string, --cwd: path]: nothing -> record {
+    let system = (eval-store-path $'.#deploy.nodes.($name).profiles.system.path.outPath' --cwd $cwd)
     let home = if $kind == 'sm' {
-        eval-store-path $'.#deploy.nodes.($name).profiles.home.path.outPath'
+        eval-store-path $'.#deploy.nodes.($name).profiles.home.path.outPath' --cwd $cwd
     } else {
         $system
     }
@@ -229,7 +218,9 @@ def desired-closure [name: string, kind: string]: nothing -> record {
 # NixOS: /nix/var/nix/profiles/system.
 # sm: system profile + standalone HM profile (profile name is `home`).
 def target-closure [route: record]: nothing -> record {
-    let target = $'($route.sshUser)@($route.host)'
+    let checked_user = (validate-ssh-user $route.sshUser)
+    let checked_host = (validate-ssh-host $route.host)
+    let target = $'($checked_user)@($checked_host)'
     let command = match $route.kind {
         'nixos' => 'readlink -f /nix/var/nix/profiles/system 2>/dev/null || true'
         'sm' => 'user=$(id -un); probe() { p="$1"; if [ -e "$p" ] || [ -L "$p" ]; then readlink -f "$p" 2>/dev/null && return 0; fi; return 1; }; home=$(probe "/nix/var/nix/profiles/per-user/$user/home" || probe "/nix/var/nix/profiles/per-user/$user/home-manager" || probe "$HOME/.local/state/nix/profiles/home" || probe "$HOME/.local/state/nix/profiles/home-manager" || true); sys=$(readlink -f /nix/var/nix/profiles/system 2>/dev/null || true); marker=$(cat ~/.local/state/deploy/sm-postprocessed 2>/dev/null || true); printf "%s\n---\n%s\n---\n%s\n" "$sys" "$home" "$marker"'
@@ -241,7 +232,7 @@ def target-closure [route: record]: nothing -> record {
     }
 
     let route_args = (ssh-route-args $route)
-    let result = (^ssh -o BatchMode=yes -o ConnectTimeout=15 ...$route_args $target $command | complete)
+    let result = (ssh-capture $target $command --opts (['-o' 'ConnectTimeout=15'] ++ $route_args))
     if $result.exit_code != 0 {
         # 不可达时返回 unknown：让调用方尝试部署，并让 deploy-rs 报真实错误。
         return {system: 'unknown', home: 'unknown', postprocess: 'unknown'}
@@ -271,18 +262,8 @@ def already-at [route: record, current: record, desired: record]: nothing -> boo
     }
 }
 
-def deploy-one [node: string, route: record, log_dir: path]: nothing -> record {
-    let log_file = ($log_dir | path join $'($node).log')
-    let base = {
-        node: $node
-        kind: $route.kind
-        host: $route.host
-        log: ($log_file | into string)
-    }
-    # 不要给 deploy-rs 传 --log-dir：该参数会原样拼进远端 activate-rs 命令，
-    # 本地绝对路径会在目标机上创建同名目录，artifact 也收不到远端日志。
-    # 这里捕获本地 deploy-rs 的完整输出，写进 workspace 下的日志文件。
-    let args = [
+def deploy-rs-args [node: string]: nothing -> list<string> {
+    [
         'run'
         '--impure'
         '.#deploy-rs'
@@ -293,8 +274,22 @@ def deploy-one [node: string, route: record, log_dir: path]: nothing -> record {
         '--'
         '--impure'
     ]
-    let result = (^nix ...$args | complete)
-    let output = ($'($result.stdout)\n($result.stderr)' | str trim)
+}
+
+def deploy-one [node: string, route: record, log_dir: path, repo_root: path]: nothing -> record {
+    let log_file = ($log_dir | path join $'($node).log')
+    let base = {
+        node: $node
+        kind: $route.kind
+        host: $route.host
+        log: ($log_file | into string)
+    }
+    # 不要给 deploy-rs 传 --log-dir：该参数会原样拼进远端 activate-rs 命令，
+    # 本地绝对路径会在目标机上创建同名目录，artifact 也收不到远端日志。
+    # 这里捕获本地 deploy-rs 的完整输出，写进 workspace 下的日志文件。
+    let args = (deploy-rs-args $node)
+    let result = (run-capture (['nix'] ++ $args) --cwd $repo_root)
+    let output = (($result.stdout + (char newline) + $result.stderr) | str trim)
     try {
         $output | save --force $log_file
     } catch {|err|
@@ -380,6 +375,29 @@ def render-summary [summary: record]: nothing -> string {
     $header | append $host_lines | append $skipped_lines | append $failure_lines | str join (char newline)
 }
 
+def resolve-repo-output [root: path, value: path]: nothing -> path {
+    let candidate = if ($value | str starts-with '/') or ($value | str starts-with '~') {
+        $value | path expand
+    } else {
+        $root | path join $value | path expand
+    }
+    assert-under $root $candidate
+}
+
+def validate-ssh-user [user: string]: nothing -> string {
+    if not ($user =~ '^[a-z_][a-z0-9_-]*$') {
+        fail $'invalid ssh user: ($user)'
+    }
+    $user
+}
+
+def validate-ssh-host [host: string]: nothing -> string {
+    if not ($host =~ '^[A-Za-z0-9._:@\[\]-]+$') {
+        fail $'invalid ssh host: ($host)'
+    }
+    $host
+}
+
 # Deploy every deploy.auto=true node in parallel; skip hosts already at the desired profile.
 def "main auto" [
     --desired-revision: string = ''
@@ -390,32 +408,32 @@ def "main auto" [
     --allow-dirty
     --dry-run
 ]: nothing -> nothing {
-    let repo_root = (repo-root)
-    try {
-        cd $repo_root
-    } catch {|err|
-        error make {msg: $'failed to enter repo root ($repo_root): ($err.msg)'}
-    }
+    let ctx = (get-deploy-context)
+    let repo_root = $ctx.repo_root
 
     let revision = (
         if ($desired_revision | is-not-empty) {
             $desired_revision
         } else {
-            desired-revision
+            desired-revision --cwd $repo_root
         }
     )
-    let dirty = (not (git-clean))
+    let head = ((run-checked ['git' 'rev-parse' 'HEAD'] --cwd $repo_root).stdout | str trim)
+    let dirty = (not (git-clean --cwd $repo_root))
     if (not $allow_dirty) and $dirty {
-        error make {msg: 'auto deploy requires a clean working tree; commit first or use --allow-dirty for a local dry run'}
+        fail 'auto deploy requires a clean working tree; commit first or use --allow-dirty for a local dry run'
     }
     if $dirty and (not $dry_run) {
         print -e 'warning: deploying from a dirty working tree; summary records dirty=true'
     }
-    if ($desired_revision | is-not-empty) and ($revision != (^git rev-parse HEAD | str trim)) {
-        error make {msg: $'--desired-revision ($revision) does not match HEAD; refusing to record a misleading revision'}
+    if ($desired_revision | is-not-empty) and ($revision != $head) {
+        fail $'--desired-revision ($revision) does not match HEAD; refusing to record a misleading revision'
     }
 
-    let routes = (load-routes $repo_root)
+    let routes = $ctx.routes
+    let summary_json_path = (resolve-repo-output $repo_root $summary_json)
+    let summary_md_path = (resolve-repo-output $repo_root $summary_md)
+    let log_dir_path = (resolve-repo-output $repo_root $log_dir)
     # 只接受 deploy-rs 节点；driver 过滤是 Nix 侧 test-deploy-auto-deploy-rs 之外的运行时兜底。
     let auto_rows = (
         $routes
@@ -433,25 +451,28 @@ def "main auto" [
             skipped: []
             results: []
         }
-        try {
-            $summary | to json --indent 2 | save --force $summary_json
-        } catch {|err|
-            error make {msg: $'failed to write summary JSON ($summary_json): ($err.msg)'}
+        if $dry_run {
+            print $'==> dry-run: would write summaries to ($summary_json_path) and ($summary_md_path)'
+            return
         }
         try {
-            render-summary $summary | save --force $summary_md
+            $summary | to json --indent 2 | save --force $summary_json_path
         } catch {|err|
-            error make {msg: $'failed to write summary Markdown ($summary_md): ($err.msg)'}
+            fail $'failed to write summary JSON ($summary_json_path): ($err.msg)'
+        }
+        try {
+            render-summary $summary | save --force $summary_md_path
+        } catch {|err|
+            fail $'failed to write summary Markdown ($summary_md_path): ($err.msg)'
         }
         return
     }
 
-    let log_dir = ($repo_root | path join $log_dir | path expand)
-    if not ($log_dir | path exists) {
+    if not ($log_dir_path | path exists) {
         try {
-            mkdir $log_dir
+            mkdir $log_dir_path
         } catch {|err|
-            error make {msg: $'failed to create log dir ($log_dir): ($err.msg)'}
+            fail $'failed to create log dir ($log_dir_path): ($err.msg)'
         }
     }
 
@@ -462,7 +483,7 @@ def "main auto" [
         let current = (target-closure $row.route)
         let desired = (
             try {
-                desired-closure $row.name $row.route.kind
+                desired-closure $row.name $row.route.kind --cwd $repo_root
             } catch {|err|
                 {system: '', home: '', error: ($err.msg | str trim)}
             }
@@ -494,6 +515,17 @@ def "main auto" [
 
     let results = (
         if $dry_run {
+            for row in $selected {
+                if ($row.desired_error | is-empty) {
+                    print-command (['nix'] ++ (deploy-rs-args $row.name))
+                    if $row.route.kind == 'sm' {
+                        let target = $'($row.route.sshUser)@($row.route.host)'
+                        print $'  would run: ssh ($target) <switch-shell-script>'
+                        print $'  would run: ssh ($target) <reload-dropins-script>'
+                        print $'  would run: ssh ($target) <write-sm-marker>'
+                    }
+                }
+            }
             $selected | each {|row|
                 if ($row.desired_error | is-not-empty) {
                     {
@@ -539,7 +571,7 @@ def "main auto" [
                         tail: $row.desired_error
                     }
                 } else {
-                    deploy-one $row.name $row.route $log_dir | merge {
+                    deploy-one $row.name $row.route $log_dir_path $repo_root | merge {
                         before_system: $row.current.system
                         desired_system: $row.desired.system
                     }
@@ -566,17 +598,21 @@ def "main auto" [
         results: $results
     }
 
-    try {
-        $summary | to json --indent 2 | save --force $summary_json
-    } catch {|err|
-        error make {msg: $'failed to write summary JSON ($summary_json): ($err.msg)'}
+    if $dry_run {
+        print $'==> dry-run: would write summaries to ($summary_json_path) and ($summary_md_path)'
+    } else {
+        try {
+            $summary | to json --indent 2 | save --force $summary_json_path
+        } catch {|err|
+            fail $'failed to write summary JSON ($summary_json_path): ($err.msg)'
+        }
+        try {
+            render-summary $summary | save --force $summary_md_path
+        } catch {|err|
+            fail $'failed to write summary Markdown ($summary_md_path): ($err.msg)'
+        }
+        print $'==> summary: ($summary_json_path)'
     }
-    try {
-        render-summary $summary | save --force $summary_md
-    } catch {|err|
-        error make {msg: $'failed to write summary Markdown ($summary_md): ($err.msg)'}
-    }
-    print $'==> summary: ($summary_json)'
 
     if not ($failed | is-empty) {
         print -e $'deploy failed on: ($failed | get node | str join ", ")'
@@ -586,8 +622,8 @@ def "main auto" [
 
 # Print node names, one per line, for gum / Taskfile vars.
 def "main routes" [--track: string = 'nixos-darwin']: nothing -> string {
-    let routes = (load-routes (repo-root))
-    route-names $routes $track | str join (char newline)
+    let ctx = (get-deploy-context)
+    route-names $ctx.routes $track | str join (char newline)
 }
 
 # Deploy one or more sm nodes, including the sm post-processing.
@@ -599,16 +635,12 @@ def "main sm" [
     --dry-run
 ]: nothing -> nothing {
     if ($node | is-not-empty) and ($nodes | is-not-empty) {
-        error make {msg: 'use either --node or --nodes, not both'}
+        fail 'use either --node or --nodes, not both'
     }
 
-    let repo_root = (repo-root)
-    try {
-        cd $repo_root
-    } catch {|err|
-        error make {msg: $'failed to enter repo root ($repo_root): ($err.msg)'}
-    }
-    let routes = (load-routes $repo_root)
+    let ctx = (get-deploy-context)
+    let repo_root = $ctx.repo_root
+    let routes = $ctx.routes
     let explicit = (
         if ($node | is-not-empty) {
             [$node]
@@ -627,17 +659,17 @@ def "main sm" [
     )
 
     if ($selected | is-empty) {
-        error make {msg: 'no sm node selected'}
+        fail 'no sm node selected'
     }
     if (($node_host | is-not-empty) or ($node_user | is-not-empty)) and (($selected | length) != 1) {
-        error make {msg: '--node-host/--node-user require exactly one sm node'}
+        fail '--node-host/--node-user require exactly one sm node'
     }
 
     # Validate every selected node before running any deploy-rs command.
     for node in $selected {
         let route = (route-for $routes $node)
         if $route.kind != sm {
-            error make {msg: $'($node) is not an sm node, kind=($route.kind); use task nix:deploy instead'}
+            fail $'($node) is not an sm node, kind=($route.kind); use task nix:deploy instead'
         }
     }
 
@@ -646,8 +678,8 @@ def "main sm" [
             let route = (route-for $routes $node)
             {
                 node: $node
-                host: (if ($node_host | is-not-empty) { $node_host } else { $route.host })
-                user: (if ($node_user | is-not-empty) { $node_user } else { $route.sshUser })
+                host: (validate-ssh-host (if ($node_host | is-not-empty) { $node_host } else { $route.host }))
+                user: (validate-ssh-user (if ($node_user | is-not-empty) { $node_user } else { $route.sshUser }))
                 route: $route
             }
         }
@@ -669,14 +701,14 @@ def "main sm" [
         }
 
         try {
-            ^nix ...$args
+            run-checked (['nix'] ++ $args) --cwd $repo_root | ignore
         } catch {|err|
-            error make {msg: $'deploy-rs failed for ($target.node): ($err.msg)'}
+            fail $'deploy-rs failed for ($target.node): ($err.msg)'
         }
 
         let post = (sm-postprocess $target.route $target.host $target.user)
         if not $post.ok {
-            error make {msg: $'sm ($post.stage) failed for ($target.node): ($post.tail)'}
+            fail $'sm ($post.stage) failed for ($target.node): ($post.tail)'
         }
     }
 }
@@ -692,11 +724,12 @@ def "main hm" [
     --dry-run
 ]: nothing -> nothing {
     if (which ansible-playbook | is-empty) {
-        error make {msg: 'ansible-playbook is required (enable home/base/devops/tf.nix ansible)'}
+        require-command 'ansible-playbook' --hint 'enable home/base/devops/tf.nix ansible' | ignore
     }
 
-    let repo_root = (repo-root)
-    let routes = (load-routes $repo_root)
+    let ctx = (get-deploy-context)
+    let repo_root = $ctx.repo_root
+    let routes = $ctx.routes
     let hm_nodes = (route-names $routes hm)
     let explicit = (split-nodes $nodes)
     let selected = (
@@ -710,12 +743,12 @@ def "main hm" [
     )
 
     if $interactive and ($explicit | is-empty) and ($selected | is-empty) {
-        error make {msg: 'no hm node selected'}
+        fail 'no hm node selected'
     }
 
     let missing = ($selected | where {|node| $node not-in $hm_nodes})
     if ($missing | is-not-empty) {
-        error make {msg: $'not ansible-hm nodes: ($missing | str join ", ")'}
+        fail $'not ansible-hm nodes: ($missing | str join ", ")'
     }
 
     let generated = ($inventory | is-empty)
@@ -725,14 +758,14 @@ def "main hm" [
         try {
             $content | save --force --raw $path
         } catch {|err|
-            error make {msg: $'failed to write inventory ($path): ($err.msg)'}
+            fail $'failed to write inventory ($path): ($err.msg)'
         }
         print '==> generated inventory:'
         print $content
         $path
     } else {
         if not ($inventory | path exists) {
-            error make {msg: $'inventory not found: ($inventory)'}
+            fail $'inventory not found: ($inventory)'
         }
         $inventory
     }
@@ -742,16 +775,10 @@ def "main hm" [
     } else {
         $playbook
     }
-    let playbook_path = ($repo_root | path join $playbook_rel)
+    let playbook_path = (resolve-repo-output $repo_root $playbook_rel)
     let limit_args = if ($selected | is-empty) { [] } else { ['--limit' ($selected | str join ',')] }
     let tag_args = if ($tags | is-empty) { [] } else { ['--tags' $tags] }
-    let extra_args = (
-        if ($extra_args | is-empty) {
-            []
-        } else {
-            $extra_args | split row ' ' | where {|arg| $arg | is-not-empty}
-        }
-    )
+    let extra_args = (split-space $extra_args)
     let args = [
         '-i'
         $inv
@@ -762,16 +789,16 @@ def "main hm" [
     ]
 
     if $dry_run {
-        print $'  would run: ansible-playbook ($args | str join " ")'
+        print-command (['ansible-playbook'] ++ $args)
         remove-temp $generated $inv
         return
     }
 
     try {
-        ^ansible-playbook ...$args
+        run-checked (['ansible-playbook'] ++ $args) --cwd $repo_root | ignore
     } catch {|err|
         remove-temp $generated $inv
-        error make {msg: $'ansible-playbook failed: ($err.msg)'}
+        fail $'ansible-playbook failed: ($err.msg)'
     }
 
     remove-temp $generated $inv

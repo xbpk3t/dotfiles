@@ -1,130 +1,102 @@
 #!/usr/bin/env nu
 
-const default_webp_quality = 85
+use ../../.nu/mod.nu [assert-dir fail glob-files print-plan run-checked shjoin]
 
-# 校验并标准化 root 目录。
-# 重要：后续所有 glob 与输出路径都基于 absolute path，避免 cwd 漂移导致误操作。
+const DEFAULT_WEBP_QUALITY = 85
+
+# 校验 root 目录，并拒绝直接操作根目录。
 def normalize-root [root: string]: nothing -> string {
-    let root_abs = ($root | path expand)
+    let root_abs = (assert-dir $root --label '--root')
 
-    if not ($root_abs | path exists) {
-        error make {
-            msg: $'Directory does not exist: ($root_abs)'
-        }
-    }
-
-    if (($root_abs | path type) != 'dir') {
-        error make {
-            msg: $'Path is not a directory: ($root_abs)'
-        }
+    if $root_abs == '/' {
+        fail 'refusing to operate on /; pass a narrower --root'
     }
 
     $root_abs
 }
 
 # 校验 WebP quality。
-# 重要：这里继续在 script 层兜底，避免调用方绕过 Taskfile 后传入非法值。
 def validate-quality [quality: int]: nothing -> int {
     if $quality < 0 or $quality > 100 {
-        error make {
-            msg: $'Quality must be between 0 and 100, got ($quality)'
-        }
+        fail $'quality must be between 0 and 100, got ($quality)'
     }
-
     $quality
 }
 
 # 收集文件列表。
-# 重要：patterns 显式区分大小写，避免把平台大小写行为隐式交给底层 filesystem。
-def collect-files [root_abs: string, ...patterns: string]: nothing -> list<string> {
-    $patterns
-    | each {|pattern|
-        glob $'($root_abs)/**/($pattern)' --no-dir
-    }
-    | flatten
-    | uniq
-    | sort
+def collect-files [root_abs: path, ...patterns: string]: nothing -> list<string> {
+    glob-files $root_abs ...$patterns
 }
 
 def build-output-path [file_path: string, target_ext: string]: nothing -> string {
     let parsed = ($file_path | path parse)
-    # 重要：输出文件名只基于 stem；如果同目录同时存在 sample.jpg 与 sample.png，
-    # 二者都会竞争 sample.webp，这里保持“已存在则 skip”的稳定策略，不偷偷改名。
+    # 输出文件名只基于 stem；同目录同名不同扩展名会竞争同一个输出，保持“已存在则 skip”。
     $parsed.parent | path join $'($parsed.stem).($target_ext)'
 }
 
-def run-command [cmd: string, ...args: string]: nothing -> nothing {
-    let result = (run-external $cmd ...$args | complete)
-
-    if $result.exit_code != 0 {
-        let detail = (
-            [($result.stderr | str trim) ($result.stdout | str trim)]
-            | where {|text| $text | is-not-empty}
-            | str join (char newline)
-        )
-        let message = if ($detail | is-empty) {
-            $'Command failed: ($cmd) ($args | str join " ")'
-        } else {
-            $'Command failed: ($cmd) ($args | str join " ")\n($detail)'
-        }
-        error make {msg: $message}
-    }
-}
-
-# 仅在目标文件存在时删除 source，避免 external command 成功返回但未产出文件时误删原文件。
+# 仅在目标文件存在时删除 source，避免命令成功但未产出文件时误删原文件。
 def remove-source-if-needed [source_path: path, output_path: path, --keep-source]: nothing -> nothing {
     if (not $keep_source) and ($output_path | path exists) {
         try {
             rm $source_path
         } catch {|err|
-            error make {msg: $'failed to remove source ($source_path): ($err.msg)'}
+            fail $'failed to remove source ($source_path): ($err.msg)'
         }
     }
 }
 
-def convert-jpg-to-png-file [file_path: string, keep_source: bool]: nothing -> nothing {
+def convert-jpg-to-png-file [file_path: string, keep_source: bool, dry_run: bool]: nothing -> nothing {
     let output_path = (build-output-path $file_path 'png')
 
     if ($output_path | path exists) {
         print $'skip: ($output_path)'
     } else {
-        run-command 'magick' $file_path $output_path
-        remove-source-if-needed $file_path $output_path --keep-source=$keep_source
-        print $'ok: ($file_path) -> ($output_path)'
+        let cleanup = if $keep_source { [] } else { [ (shjoin ['rm' $file_path]) ] }
+        if $dry_run {
+            print-plan 'convert-jpg-to-png' {
+                source: $file_path
+                output: $output_path
+            } --commands [(shjoin ['magick' $file_path $output_path])] --cleanup $cleanup
+        } else {
+            run-checked ['magick' $file_path $output_path]
+            remove-source-if-needed $file_path $output_path --keep-source=$keep_source
+            print $'ok: ($file_path) -> ($output_path)'
+        }
     }
 }
 
 def convert-to-webp-file [
     file_path: string
-    --quality (-q): int = $default_webp_quality
-    --keep-source (-k)
+    keep_source: bool
+    dry_run: bool
+    --quality (-q): int = $DEFAULT_WEBP_QUALITY
 ]: nothing -> nothing {
     let output_path = (build-output-path $file_path 'webp')
 
     if ($output_path | path exists) {
         print $'skip: ($output_path)'
     } else {
-        # 重要：png / jpg(jpeg) 统一走 lossy quality 模式。
-        # JPG 原是有损格式，PNG 转 lossy webp 也能获得极大压缩比且肉眼几乎无差。
-        # 如需 lossless 转换，调用 cwebp -lossless 自行处理。
-        let cwebp_args = [
-            '-q'
-            ($quality | into string)
-            $file_path
-            '-o'
-            $output_path
-        ]
-
-        run-command 'cwebp' ...$cwebp_args
-        remove-source-if-needed $file_path $output_path --keep-source=$keep_source
-        print $'ok: ($file_path) -> ($output_path)'
+        let command = ['cwebp' '-q' ($quality | into string) $file_path '-o' $output_path]
+        let cleanup = if $keep_source { [] } else { [ (shjoin ['rm' $file_path]) ] }
+        if $dry_run {
+            print-plan 'convert-to-webp' {
+                source: $file_path
+                output: $output_path
+                quality: $quality
+            } --commands [(shjoin $command)] --cleanup $cleanup
+        } else {
+            run-checked $command
+            remove-source-if-needed $file_path $output_path --keep-source=$keep_source
+            print $'ok: ($file_path) -> ($output_path)'
+        }
     }
 }
 
-# 把当前目录树下的 jpg/jpeg 统一转成 png。
+# 把目录树下的 jpg/jpeg 统一转成 png。
 def "main jpg2png" [
     --root (-r): string = '.'
     --keep-source (-k)
+    --dry-run
 ]: nothing -> nothing {
     let root_abs = (normalize-root $root)
     let files = (collect-files $root_abs '*.jpg' '*.JPG' '*.jpeg' '*.JPEG')
@@ -133,17 +105,17 @@ def "main jpg2png" [
         print $'No jpg/jpeg files found under ($root_abs)'
     } else {
         $files | each {|file_path|
-            convert-jpg-to-png-file $file_path $keep_source
+            convert-jpg-to-png-file $file_path $keep_source $dry_run
         } | ignore
     }
 }
 
-# 把当前目录树下的 jpg/jpeg/png 统一转成 webp。
-# 重要：png/jpg/jpeg 统一走 lossy quality 模式，由 --quality 控制（默认 85）。
+# 把目录树下的 jpg/jpeg/png 统一转成 webp。
 def "main webp" [
     --root (-r): string = '.'
-    --quality (-q): int = $default_webp_quality
+    --quality (-q): int = $DEFAULT_WEBP_QUALITY
     --keep-source (-k)
+    --dry-run
 ]: nothing -> nothing {
     let root_abs = (normalize-root $root)
     let checked_quality = (validate-quality $quality)
@@ -155,11 +127,11 @@ def "main webp" [
         print $'No jpg/jpeg/png files found under ($root_abs)'
     } else {
         $files | each {|file_path|
-            convert-to-webp-file $file_path --quality=$checked_quality --keep-source=$keep_source
+            convert-to-webp-file $file_path $keep_source $dry_run --quality=$checked_quality
         } | ignore
     }
 }
 
 def main []: nothing -> nothing {
-    print 'Usage: img.nu <jpg2png|webp> [flags]'
+    print 'Usage: img.nu <jpg2png|webp> [--root <dir>] [--quality <0-100>] [--keep-source] [--dry-run]'
 }

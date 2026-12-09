@@ -52,6 +52,11 @@ tasks:
     interactive: true
     cmd: task --list
 
+  nu:test:
+    desc: "运行 Nushell 库测试"
+    summary: "task -g nu:test"
+    cmd: nu "{{.TASKFILE_DIR}}/.nu/test.nu"
+
   count:
     desc: "task count per domain"
     silent: true

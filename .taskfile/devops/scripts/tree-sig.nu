@@ -1,38 +1,15 @@
 #!/usr/bin/env nu
 
+use ../../.nu/mod.nu [assert-dir assert-under fail print-plan split-csv]
+
 const default_exclude_dirs = '.git,.idea,.cache'
 
-# 校验并标准化 folder 路径。
-# 重要：后续所有 path 计算都基于 absolute path，避免 cwd 变化引入歧义。
-def normalize-folder [folder: string]: nothing -> string {
-    let folder_abs = ($folder | path expand)
-
-    if not ($folder_abs | path exists) {
-        error make {
-            msg: $"Directory ($folder_abs) does not exist"
-        }
-    }
-
-    if (($folder_abs | path type) != 'dir') {
-        error make {
-            msg: $"Path ($folder_abs) is not a directory"
-        }
-    }
-
-    $folder_abs
-}
-
-# 解析 exclude 目录列表。
-# 约定使用逗号分隔，避免在 Taskfile 里继续传 shell expression。
+# 解析 exclude 目录列表。约定使用逗号分隔。
 def parse-exclude-dirs [exclude_dirs_csv: string]: nothing -> list<string> {
-    $exclude_dirs_csv
-    | split row ','
-    | each {|dir| $dir | str trim }
-    | where {|dir| $dir != '' }
+    split-csv $exclude_dirs_csv
 }
 
-# 构造 glob exclude patterns。
-# 同时排除目录本身与其子树，避免 walker 继续深入被忽略的目录。
+# 构造 glob exclude patterns。同时排除目录本身与其子树。
 def build-exclude-patterns [...exclude_dirs: string]: nothing -> list<string> {
     $exclude_dirs
     | each {|dir|
@@ -44,9 +21,8 @@ def build-exclude-patterns [...exclude_dirs: string]: nothing -> list<string> {
     | flatten
 }
 
-# 列出参与签名的文件。
-# 重要：统一返回 absolute path，后续再转换为 relative path 做聚合。
-def list-tree-files [folder_abs: string, exclude_dirs_csv: string]: nothing -> list<string> {
+# 列出参与签名的文件。统一返回 absolute path。
+def list-tree-files [folder_abs: path, exclude_dirs_csv: string]: nothing -> list<string> {
     let exclude_dirs = (parse-exclude-dirs $exclude_dirs_csv)
     let exclude_patterns = (build-exclude-patterns ...$exclude_dirs)
 
@@ -55,9 +31,13 @@ def list-tree-files [folder_abs: string, exclude_dirs_csv: string]: nothing -> l
 }
 
 # 解析 stamp 的最终落盘路径。
-# 重要：如果传入的是纯文件名，就统一落到 folder 的父目录下 `.task/`，调用侧不再需要传完整路径。
-def resolve-stamp-path [folder: string, stamp: string]: nothing -> string {
-    let folder_abs = (normalize-folder $folder)
+# 纯文件名落到 folder 父目录的 .task/；显式路径默认必须留在 folder 父目录内，
+# 需要写到别处时显式加 --allow-outside。
+def resolve-stamp-path [
+    folder_abs: path
+    stamp: path
+    --allow-outside
+]: nothing -> string {
     let looks_like_path = (
         ($stamp | str starts-with '/')
         or ($stamp | str starts-with '~')
@@ -65,26 +45,27 @@ def resolve-stamp-path [folder: string, stamp: string]: nothing -> string {
     )
 
     if $looks_like_path {
-        $stamp | path expand
-    } else {
-        let stamp_name = ($stamp | path basename)
-
-        if $stamp_name != $stamp {
-            error make {
-                msg: $"Stamp name ($stamp) must be a plain file name or an explicit path"
+        let resolved = ($stamp | path expand)
+        if not $allow_outside {
+            let base = ($folder_abs | path dirname)
+            let relative = (try {
+                $resolved | path relative-to $base
+            } catch {
+                null
+            })
+            if $relative == null {
+                fail $'stamp path escapes folder parent: ($resolved); use --allow-outside to permit it'
             }
         }
-
+        $resolved
+    } else {
         let stamp_dir = (($folder_abs | path dirname) | path join '.task')
-        $stamp_dir | path join $stamp_name
+        $stamp_dir | path join $stamp
     }
 }
 
-# 计算目录树 signature。
-# 重要：聚合内容同时包含 file content hash 与 relative path，确保 rename / delete / add 都能反映到结果里。
-def compute-tree-signature [folder: string, exclude_dirs_csv: string]: nothing -> string {
-    let folder_abs = (normalize-folder $folder)
-
+# 计算目录树 signature。聚合内容包含 file content hash 与 relative path。
+def compute-tree-signature [folder_abs: path, exclude_dirs_csv: string]: nothing -> string {
     let sig_lines = (
         list-tree-files $folder_abs $exclude_dirs_csv
         | each {|file_path|
@@ -93,7 +74,7 @@ def compute-tree-signature [folder: string, exclude_dirs_csv: string]: nothing -
                 try {
                     open --raw $file_path | hash sha256
                 } catch {|err|
-                    error make {msg: $'failed to read ($file_path): ($err.msg)'}
+                    fail $'failed to read ($file_path): ($err.msg)'
                 }
             )
             $'($content_hash)  ($relative_path)'
@@ -110,22 +91,24 @@ def check-tree-signature [
     --folder (-f): string = ''
     --stamp (-s): string = ''
     --exclude-dirs (-e): string = $default_exclude_dirs
+    --allow-outside
 ]: nothing -> bool {
     if ($folder | is-empty) or ($stamp | is-empty) {
-        error make {msg: '--folder and --stamp are required'}
+        fail '--folder and --stamp are required'
     }
 
-    let stamp_abs = (resolve-stamp-path $folder $stamp)
+    let folder_abs = (assert-dir $folder --label '--folder')
+    let stamp_abs = (resolve-stamp-path $folder_abs $stamp --allow-outside=$allow_outside)
     if not ($stamp_abs | path exists) {
         return false
     }
 
-    let current_signature = (compute-tree-signature $folder $exclude_dirs)
+    let current_signature = (compute-tree-signature $folder_abs $exclude_dirs)
     let expected_signature = (
         try {
             open --raw $stamp_abs | str trim
         } catch {|err|
-            error make {msg: $'failed to read stamp ($stamp_abs): ($err.msg)'}
+            fail $'failed to read stamp ($stamp_abs): ($err.msg)'
         }
     )
 
@@ -136,20 +119,32 @@ def write-tree-signature [
     --folder (-f): string = ''
     --stamp (-s): string = ''
     --exclude-dirs (-e): string = $default_exclude_dirs
+    --dry-run
+    --allow-outside
 ]: nothing -> nothing {
     if ($folder | is-empty) or ($stamp | is-empty) {
-        error make {msg: '--folder and --stamp are required'}
+        fail '--folder and --stamp are required'
     }
 
-    let stamp_abs = (resolve-stamp-path $folder $stamp)
+    let folder_abs = (assert-dir $folder --label '--folder')
+    let stamp_abs = (resolve-stamp-path $folder_abs $stamp --allow-outside=$allow_outside)
     let stamp_dir = ($stamp_abs | path dirname)
-    let current_signature = (compute-tree-signature $folder $exclude_dirs)
+    let current_signature = (compute-tree-signature $folder_abs $exclude_dirs)
+
+    if $dry_run {
+        print-plan 'write-tree-signature' {
+            stamp: ($stamp_abs | into string)
+            signature: $current_signature
+            write: ($stamp_abs | into string)
+        } --commands [$'mkdir -p ($stamp_dir)']
+        return
+    }
 
     try {
         mkdir $stamp_dir
         $current_signature | save --force --raw $stamp_abs
     } catch {|err|
-        error make {msg: $'failed to write stamp ($stamp_abs): ($err.msg)'}
+        fail $'failed to write stamp ($stamp_abs): ($err.msg)'
     }
 }
 
@@ -157,8 +152,9 @@ def "main check" [
     --folder (-f): string = ''
     --stamp (-s): string = ''
     --exclude-dirs (-e): string = $default_exclude_dirs
+    --allow-outside
 ]: nothing -> nothing {
-    if not (check-tree-signature --folder $folder --stamp $stamp --exclude-dirs $exclude_dirs) {
+    if not (check-tree-signature --folder $folder --stamp $stamp --exclude-dirs $exclude_dirs --allow-outside=$allow_outside) {
         exit 1
     }
 }
@@ -167,8 +163,10 @@ def "main write" [
     --folder (-f): string = ''
     --stamp (-s): string = ''
     --exclude-dirs (-e): string = $default_exclude_dirs
+    --dry-run
+    --allow-outside
 ]: nothing -> nothing {
-    write-tree-signature --folder $folder --stamp $stamp --exclude-dirs $exclude_dirs
+    write-tree-signature --folder $folder --stamp $stamp --exclude-dirs $exclude_dirs --dry-run=$dry_run --allow-outside=$allow_outside
 }
 
 def main []: nothing -> nothing {

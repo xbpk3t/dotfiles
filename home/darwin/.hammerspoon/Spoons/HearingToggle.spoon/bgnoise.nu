@@ -9,43 +9,72 @@
 # PID-file bookkeeping here; that duplicated the loader-owned state machine and
 # was pruned.
 
-const ROOT = "/System/Library/AssetsV2/com_apple_MobileAsset_ComfortSoundsAssets"
+const ROOT = '/System/Library/AssetsV2/com_apple_MobileAsset_ComfortSoundsAssets'
 
-# Asset IDs are machine-specific — extract from:
-# /System/Library/AssetsV2/com_apple_MobileAsset_ComfortSoundsAssets/*.asset/Info.plist
-const SOUNDS = [  { name: "rain",   id: "84f9ff9b144a40671c1e273848b1ffc7600e4674" },
-  { name: "stream", id: "28819384cfd85e329b9eb7c9f99fe3c9fa3fa244" },
-  { name: "ocean",  id: "b03f75835edaddae9d6f56056b9cf557e9516905" },
-  { name: "white",  id: "af97f24c09d60474730c5270c0f627e662ee6f85" },
-  { name: "pink",   id: "6f04cf5385dd10f30d8cc4dbe8ecd25b0f102ade" },
-  { name: "brown",  id: "9f784c5cc6ab6eaacd3c6411df95889c52b1ad6d" },
-]
+# `formats` plugin: read MobileAssetProperties.SoundName instead of hardcoding
+# machine-specific asset IDs.
+def sound-assets []: nothing -> list<record> {
+  glob $'($ROOT)/*.asset/Info.plist'
+  | each {|info|
+      let props = (
+          try {
+              open --raw $info
+              | from plist # nu-lint-ignore: nu_parse_error
+              | get -o MobileAssetProperties # nu-lint-ignore: nu_parse_error
+              | default {}
+            } catch {|err|
+              error make {
+                  msg: $"failed to read ($info): ($err.msg)"
+                  label: {text: 'invalid ComfortSounds Info.plist', span: (metadata $info).span}
+              }
+          }
+      )
+      let name = ($props | get -o SoundName | default '' | into string)
+      if ($name | is-empty) {
+        null
+      } else {
+        {
+          name: (normalize-sound $name)
+          dir: (($info | path dirname) | path join 'AssetData')
+        }
+      }
+    }
+  | compact
+}
 
 def normalize-sound [s: string]: nothing -> string {
-  match ($s | str lowercase) {
-    "bright" => "white"
-    "balanced" => "pink"
-    "dark" => "brown"
-    "water" => "stream"
-    _ => ($s | str lowercase)
+  let key = ($s | str lowercase | str replace --all ' ' '')
+  match $key {
+    'bright' => 'white'
+    'balanced' => 'pink'
+    'dark' => 'brown'
+    'water' => 'stream'
+    'whitenoise' => 'white'
+    'pinknoise' => 'pink'
+    'brownnoise' => 'brown'
+    _ => $key
   }
 }
 
 def asset-files [s: string]: nothing -> list<string> {
   let name = (normalize-sound $s)
-  let found = ($SOUNDS | where name == $name)
+  let found = (sound-assets | where name == $name)
   if (($found | length) == 0) {
-    error make { msg: $"unknown sound: ($s). use: rain, stream, ocean, white, pink, brown" }
+    let available = (sound-assets | get name | sort | uniq | str join ', ')
+    error make { msg: $"unknown sound: ($s). use: ($available)" }
   }
-  let rec = ($found | first)
-  let dir = [$ROOT $"($rec.id).asset" "AssetData"] | path join
+  let dir = (($found | first).dir)
   glob $"($dir)/*" | sort
 }
 
 def loop-noise [s: string]: nothing -> nothing {
   let sound = (normalize-sound $s)
-  let volume = ($env.BGNOISE_VOLUME? | default "0.45")
+  let volume = ($env.BGNOISE_VOLUME? | default '0.45')
   let files = (asset-files $sound)
+
+  if (which afplay | is-empty) {
+    error make { msg: 'afplay not found in PATH' }
+  }
 
   if ($files | length) == 0 {
     error make { msg: $"no audio files found for ($sound). preview the sound in System Settings first." }
@@ -63,13 +92,13 @@ def loop-noise [s: string]: nothing -> nothing {
   }
 }
 
-def "main loop" [sound: string = "rain"]: nothing -> nothing {
+def "main loop" [sound: string = 'rain']: nothing -> nothing {
   loop-noise $sound
 }
 
 def main []: nothing -> nothing {
-  print -e "usage: bgnoise.nu loop <sound>"
-  print -e "  HearingToggle.spoon/init.lua drives start/stop/cycling; this script"
-  print -e "  only implements the persistent 'loop' worker."
+  print -e 'usage: bgnoise.nu loop <sound>'
+  print -e '  HearingToggle.spoon/init.lua drives start/stop/cycling; this script'
+  print -e '  only implements the persistent "loop" worker.'
   exit 2
 }

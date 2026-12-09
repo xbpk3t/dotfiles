@@ -10,9 +10,21 @@
 # The mihomo stop/restore uses try/finally. Ctrl-C (SIGINT) does enter finally;
 # SIGTERM/SIGHUP do not, so a hard kill may require manual `systemctl start mihomo`.
 
-const script_version = '0.4.0'
+use ../../.nu/mod.nu [
+    fail
+    log-line
+    missing-commands
+    print-plan
+    require-command
+    run-capture
+    run-checked
+    shjoin
+    warn
+]
 
-const core_cmds = [
+const SCRIPT_VERSION = '0.4.0'
+
+const CORE_CMDS = [
     curl
     unzip
     ip
@@ -25,9 +37,9 @@ const core_cmds = [
     tee
 ]
 
-const optional_cmds = [dmidecode sysbench fio]
+const OPTIONAL_CMDS = [dmidecode sysbench fio]
 
-const proxy_env_names = [
+const PROXY_ENV_NAMES = [
     http_proxy
     https_proxy
     all_proxy
@@ -37,20 +49,6 @@ const proxy_env_names = [
 ]
 
 # ── logging ────────────────────────────────────────────────────────────────
-
-def log [msg: string]: nothing -> nothing {
-    let ts = date now | format date '%Y-%m-%d %H:%M:%S'
-    print $'[($ts)] ($msg)'
-}
-
-def warn [msg: string]: nothing -> nothing {
-    let ts = date now | format date '%Y-%m-%d %H:%M:%S'
-    print -e $'[($ts)] WARN: ($msg)'
-}
-
-def fail [msg: string]: nothing -> error {
-    error make {msg: $msg}
-}
 
 def iso-now []: nothing -> string {
     date now | format date '%Y-%m-%dT%H:%M:%S%z'
@@ -62,13 +60,9 @@ def have [cmd: string]: nothing -> bool {
     (which $cmd | is-not-empty)
 }
 
-def missing [cmds: list<string>]: nothing -> list<string> {
-    $cmds | where {|cmd| not (have $cmd) }
-}
-
-def init-report-dir [out: path]: nothing -> string {
+def resolve-report-dir [out: path]: nothing -> path {
     let base = if ($out | is-empty) {
-        if (^test -w /root | complete).exit_code == 0 {
+        if (run-capture ['test' '-w' '/root']).exit_code == 0 {
             '/root/vps-check'
         } else {
             (pwd | path join 'vps-check')
@@ -77,13 +71,14 @@ def init-report-dir [out: path]: nothing -> string {
         $out | path expand
     }
     let stamp = date now | format date '%Y%m%d-%H%M%S'
-    let dir = $base | path join $stamp
-    let mk = (
-        ^mkdir -p ($dir | path join 'artifacts') ($dir | path join 'logs')
-        | complete
-    )
-    if $mk.exit_code != 0 {
-        fail $"Failed to create report dir ($dir): ($mk.stderr | str trim)"
+    $base | path join $stamp
+}
+
+def init-report-dir-at [dir: path]: nothing -> path {
+    try {
+        mkdir ($dir | path join 'artifacts') ($dir | path join 'logs')
+    } catch {|err|
+        fail $"Failed to create report dir ($dir): ($err.msg)"
     }
     $dir
 }
@@ -91,14 +86,14 @@ def init-report-dir [out: path]: nothing -> string {
 # ── proxy / TUN ────────────────────────────────────────────────────────────
 
 def detect-proxy-env []: nothing -> list<string> {
-    $proxy_env_names | each {|name|
+    $PROXY_ENV_NAMES | each {|name|
         let val = $env | get --optional $name
         if $val == null { null } else { $"($name)=($val)" }
     } | compact
 }
 
 def hide-proxy-env []: nothing -> nothing {
-    hide-env --ignore-errors ...$proxy_env_names
+    hide-env --ignore-errors ...$PROXY_ENV_NAMES
 }
 
 def mihomo-active [service: string]: nothing -> bool {
@@ -106,7 +101,7 @@ def mihomo-active [service: string]: nothing -> bool {
 }
 
 def egress-dev []: nothing -> string {
-    let r = (^ip route get 1.1.1.1 | complete)
+    let r = (run-capture ['ip' 'route' 'get' '1.1.1.1'])
     if $r.exit_code != 0 { return '' }
     let parts = $r.stdout | split row ' '
     let idx = (
@@ -115,15 +110,16 @@ def egress-dev []: nothing -> string {
         | where {|e| $e.item == 'dev' }
         | get --optional index
         | get --optional 0
+        | default (-1)
     )
-    if $idx == null { return '' }
-    let dev = $parts | get --optional ($idx + 1)
-    if $dev == null { '' } else { $dev }
+    if $idx < 0 { return '' }
+    let dev = ($parts | get --optional ($idx + 1))
+    $dev | default ''
 }
 
 def tun-present [iface: string]: nothing -> bool {
     if ($iface | is-empty) { return false }
-    if (^ip link show $iface | complete).exit_code == 0 { return true }
+    if (run-capture ['ip' 'link' 'show' $iface]).exit_code == 0 { return true }
     let dev = (egress-dev)
     if ($dev | is-empty) { return false }
     ($dev == $iface) or ($dev | str starts-with 'tun')
@@ -135,7 +131,7 @@ def stop-proxy-stack [cfg: record]: nothing -> nothing {
     let marker = $cfg.marker
 
     if (mihomo-active $service) {
-        log $"Stopping ($service); will restore on exit..."
+        log-line $"Stopping ($service); will restore on exit..."
         # Write the marker before stopping: finally restores even if stop crashes.
         try {
             'stopped' | save --force $marker
@@ -162,7 +158,7 @@ def stop-proxy-stack [cfg: record]: nothing -> nothing {
             fail $"Default route still goes through '($dev)' after stopping ($service)."
         }
         let dev_display = if ($dev | is-empty) { 'unknown' } else { $dev }
-        log $"Direct egress device: ($dev_display)"
+        log-line $"Direct egress device: ($dev_display)"
         return
     }
 
@@ -226,7 +222,7 @@ def hints-managed [script_path: string]: nothing -> nothing {
     for line in $lines { print -e $line }
 }
 
-def install-core-deps []: nothing -> nothing {
+def get-package-manager []: nothing -> record {
     let pm = if (have 'apt-get') {
         {
             kind: 'apt'
@@ -325,8 +321,13 @@ def install-core-deps []: nothing -> nothing {
         hints-fresh
         fail 'No supported package manager found.'
     }
+    $pm
+}
 
-    log $"Installing core dependencies: ($pm.pkgs | str join ' ')"
+def install-core-deps []: nothing -> nothing {
+    let pm = (get-package-manager)
+
+    log-line $"Installing core dependencies: ($pm.pkgs | str join ' ')"
     if $pm.kind == 'apt' {
         let upd = (
             with-env $pm.env { ^apt-get update -y | complete }
@@ -352,7 +353,7 @@ def install-core-deps []: nothing -> nothing {
         fail $"Core dependency installation failed: ($result.stderr | str trim)"
     }
 
-    log 'Installing optional hardware tools (best effort): dmidecode sysbench fio'
+    log-line 'Installing optional hardware tools (best effort): dmidecode sysbench fio'
     let opt = match $pm.kind {
         'apt' => (
             with-env $pm.env { ^apt-get install -y dmidecode sysbench fio | complete }
@@ -370,10 +371,10 @@ def install-core-deps []: nothing -> nothing {
 }
 
 def ensure-deps [cfg: record]: nothing -> nothing {
-    mut req = (missing $core_cmds)
+    mut req = (missing-commands $CORE_CMDS)
     if $cfg.profile == 'fresh' and (not ($req | is-empty)) and (not $cfg.no_install) {
         install-core-deps
-        $req = (missing $core_cmds)
+        $req = (missing-commands $CORE_CMDS)
     }
     if not ($req | is-empty) {
         if $cfg.profile == 'fresh' {
@@ -384,7 +385,7 @@ def ensure-deps [cfg: record]: nothing -> nothing {
         fail $"Missing required dependencies: ($req | str join ' ')"
     }
 
-    let opt = (missing $optional_cmds)
+    let opt = (missing-commands $OPTIONAL_CMDS)
     if not ($opt | is-empty) {
         warn $"Optional hardware tools missing: ($opt | str join ' ')"
         warn 'ecs will still run, but CPU/memory/disk sections may be thinner.'
@@ -395,10 +396,7 @@ def ensure-deps [cfg: record]: nothing -> nothing {
 
 def direct-ip []: nothing -> string {
     for url in [https://api.ipify.org https://ifconfig.me/ip https://ipv4.icanhazip.com] {
-        let r = (
-            ^curl -fsS --noproxy '*' --connect-timeout 10 --max-time 30 $url
-            | complete
-        )
+        let r = (run-capture ['curl' '-fsS' '--noproxy' '*' '--connect-timeout' '10' '--max-time' '30' $url])
         if $r.exit_code == 0 {
             let ip = $r.stdout | str trim
             if not ($ip | is-empty) { return $ip }
@@ -407,16 +405,22 @@ def direct-ip []: nothing -> string {
     ''
 }
 
-def download [url: string, dest: path]: nothing -> nothing {
-    let r = (
-        ^curl -fsSL --noproxy '*' --connect-timeout 10 --max-time 60 $url -o $dest
-        | complete
-    )
+def download [url: string, dest: path, --sha256: string = '']: nothing -> nothing {
+    let r = (run-capture ['curl' '-fsSL' '--noproxy' '*' '--connect-timeout' '10' '--max-time' '60' $url '-o' $dest])
     if $r.exit_code != 0 {
         fail $"Failed to download ($url): ($r.stderr | str trim)"
     }
     if not ($dest | path exists) {
         fail $"Download did not create ($dest)"
+    }
+    let actual = (try { open --raw $dest | hash sha256 } catch {|err| fail $"Cannot hash ($dest): ($err.msg)" })
+    if not ($sha256 | is-empty) and ($actual != $sha256) {
+        fail $"checksum mismatch for ($url): expected ($sha256), got ($actual)"
+    }
+    if ($sha256 | is-empty) {
+        warn $"no --goecs-sha256 provided for ($url); downloaded sha256=($actual)"
+    } else {
+        log-line $"downloaded ($url) sha256=($actual) (verified)"
     }
 }
 
@@ -434,7 +438,7 @@ def run-ecs [cfg: record]: nothing -> record {
     let out_txt = $report_dir | path join 'ecs.txt'
     let out_log = $report_dir | path join 'logs/ecs.log'
     let workdir = $report_dir | path join 'artifacts/ecs'
-    let mk = (^mkdir -p $workdir | complete)
+    let mk = (run-capture ['mkdir' '-p' $workdir])
     if $mk.exit_code != 0 {
         fail $"Failed to create ($workdir): ($mk.stderr | str trim)"
     }
@@ -444,30 +448,23 @@ def run-ecs [cfg: record]: nothing -> record {
 
     if not ($cfg.goecs_bin | is-empty) {
         $goecs = ($cfg.goecs_bin | path expand)
-        let x = (^test -x $goecs | complete)
+        let x = (run-capture ['test' '-x' $goecs])
         if $x.exit_code != 0 {
             fail $"goecs binary is not executable: ($goecs)"
         }
         $source = 'provided'
-        log $"==> [ecs] using provided binary: ($goecs)"
+        log-line $"==> [ecs] using provided binary: ($goecs)"
     } else {
         let installer = $workdir | path join 'goecs.sh'
-        log $"==> [ecs] downloading installer ($cfg.flavor)"
-        download (ecs-install-url $cfg.flavor) $installer
-        let chmod = (^chmod +x $installer | complete)
+        log-line $"==> [ecs] downloading installer ($cfg.flavor)"
+        download (ecs-install-url $cfg.flavor) $installer --sha256=$cfg.sha256
+        let chmod = (run-capture ['chmod' '+x' $installer])
         if $chmod.exit_code != 0 {
             fail $"Cannot chmod ($installer): ($chmod.stderr | str trim)"
         }
 
-        log '==> [ecs] installing goecs'
-        let inst = (do {
-            try {
-                cd $workdir
-            } catch {|err|
-                fail $"Cannot cd to ($workdir): ($err.msg)"
-            }
-            with-env { noninteractive: 'true' } { ^bash ./goecs.sh install | complete }
-        })
+        log-line '==> [ecs] installing goecs'
+        let inst = (run-capture ['bash' './goecs.sh' 'install'] --cwd $workdir --extra-env {noninteractive: 'true'})
         try {
             $inst.stdout | save --append $out_log
         } catch {|err|
@@ -508,7 +505,7 @@ def run-ecs [cfg: record]: nothing -> record {
     } else {
         'unknown'
     }
-    log $"goecs: ($version)"
+    log-line $"goecs: ($version)"
 
     let args = [
         '-menu=false'
@@ -525,16 +522,14 @@ def run-ecs [cfg: record]: nothing -> record {
         '-nt3=true'
     ] ++ $cfg.extra_args
 
-    log $"==> [ecs] running; output=($out_txt)"
-    do {
-        try {
-            cd $workdir
-        } catch {|err|
-            fail $"Cannot cd to ($workdir): ($err.msg)"
-        }
-        with-env { noninteractive: 'true' } {
-            ^timeout --preserve-status $cfg.timeout $goecs_cmd ...$args
-        }
+    log-line $"==> [ecs] running; output=($out_txt)"
+    try {
+        cd $workdir
+    } catch {|err|
+        fail $"Cannot cd to ($workdir): ($err.msg)"
+    }
+    with-env { noninteractive: 'true' } {
+        ^timeout --preserve-status $cfg.timeout $goecs_cmd ...$args
     } o+e>| ^tee $out_txt | ^tee --append $out_log | print
 
     let content = if ($out_txt | path exists) {
@@ -557,7 +552,7 @@ def run-ecs [cfg: record]: nothing -> record {
         | get --optional url
         | get --optional 0
     )
-    let link_str = if $link == null { '' } else { $link }
+    let link_str = ($link | default '')
     if $cfg.upload and ($link_str | is-empty) {
         warn 'ecs upload was requested but no paste link was captured.'
     }
@@ -603,7 +598,7 @@ def write-summary [cfg: record]: nothing -> nothing {
         | get --optional url
         | get --optional 0
     )
-    let link_str = if $link == null { '' } else { $link }
+    let link_str = ($link | default '')
 
     let proxy_line = if $cfg.outcome.proxy_stopped? == true {
         $"  proxy: ($env.PROXY_SERVICE? | default 'mihomo') stopped during run; restored on exit"
@@ -616,7 +611,7 @@ def write-summary [cfg: record]: nothing -> nothing {
     let egress_display = if ($cfg.outcome.egress_ip? | is-empty) { 'unknown' } else { $cfg.outcome.egress_ip? }
     let lines = [
         'vps-check summary (ecs-only)'
-        $"  script_version: ($script_version)"
+        $"  script_version: ($SCRIPT_VERSION)"
         $"  profile: ($cfg.profile)"
         $"  host: (^hostname | str trim)"
         $"  report_dir: ($report_dir)"
@@ -651,6 +646,85 @@ def write-summary [cfg: record]: nothing -> nothing {
 
 # ── CLI ────────────────────────────────────────────────────────────────────
 
+def plan-deps-commands [profile: string, no_install: bool]: nothing -> list<string> {
+    if ($profile != 'fresh') or $no_install {
+        return []
+    }
+    let missing = (missing-commands $CORE_CMDS)
+    if ($missing | is-empty) {
+        return []
+    }
+
+    let pm = (get-package-manager)
+    let update = if $pm.kind == 'apt' {
+        ['DEBIAN_FRONTEND=noninteractive apt-get update -y']
+    } else {
+        []
+    }
+    let core = match $pm.kind {
+        'apt' => (['apt-get' 'install' '-y'] ++ $pm.pkgs)
+        'dnf' => (['dnf' 'install' '-y'] ++ $pm.pkgs)
+        'yum' => (['yum' 'install' '-y'] ++ $pm.pkgs)
+        'pacman' => (['pacman' '-Sy' '--needed' '--noconfirm'] ++ $pm.pkgs)
+        'apk' => (['apk' 'add'] ++ $pm.pkgs)
+        'zypper' => (['zypper' 'install' '-y'] ++ $pm.pkgs)
+        _ => (fail 'Unsupported package manager.')
+    }
+    let optional = match $pm.kind {
+        'apt' => (['apt-get' 'install' '-y'] ++ $OPTIONAL_CMDS)
+        'dnf' => (['dnf' 'install' '-y'] ++ $OPTIONAL_CMDS)
+        'yum' => (['yum' 'install' '-y'] ++ $OPTIONAL_CMDS)
+        'pacman' => (['pacman' '-Sy' '--needed' '--noconfirm'] ++ $OPTIONAL_CMDS)
+        'apk' => (['apk' 'add'] ++ $OPTIONAL_CMDS)
+        'zypper' => (['zypper' 'install' '-y'] ++ $OPTIONAL_CMDS)
+        _ => (fail 'Unsupported package manager.')
+    }
+
+    $update | append (shjoin $core) | append (shjoin $optional)
+}
+
+def plan-ecs-commands [cfg: record]: nothing -> list<string> {
+    let report_dir = $cfg.report_dir
+    let out_txt = $report_dir | path join 'ecs.txt'
+    let out_log = $report_dir | path join 'logs/ecs.log'
+    let workdir = $report_dir | path join 'artifacts/ecs'
+    let installer = $workdir | path join 'goecs.sh'
+
+    mut commands = [
+        (shjoin ['mkdir' '-p' $workdir])
+    ]
+
+    let goecs = if ($cfg.goecs_bin | is-empty) {
+        let url = (ecs-install-url $cfg.flavor)
+        $commands ++= [(shjoin ['curl' '-fsSL' '--noproxy' '*' '--connect-timeout' '10' '--max-time' '60' $url '-o' $installer])]
+        $commands ++= [(shjoin ['chmod' '+x' $installer])]
+        $commands ++= [$'cd ($workdir) && bash ./goecs.sh install']
+        '<goecs>'
+    } else {
+        $cfg.goecs_bin | path expand
+    }
+
+    let args = [
+        '-menu=false'
+        $'-upload=($cfg.upload)'
+        '-l'
+        $cfg.lang
+        '-ping=true'
+        '-web=true'
+        '-tgdc=true'
+        '-backtrace=true'
+        '-security=true'
+        '-email=true'
+        '-speed=true'
+        '-nt3=true'
+    ] ++ $cfg.extra_args
+
+    $commands ++= [(shjoin (['timeout' '--preserve-status' ($cfg.timeout | into string) $goecs] ++ $args))]
+    $commands ++= [$'... | tee ($out_txt) | tee --append ($out_log)']
+    $commands ++= [(shjoin ['write' ($report_dir | path join 'summary.txt')])]
+    $commands
+}
+
 def main [
     --profile: string = 'auto'      # auto | fresh | managed
     --fresh                         # shortcut for --profile fresh
@@ -666,10 +740,12 @@ def main [
     --goecs-bin: path = ''          # use a pre-downloaded goecs binary
     --ecs-install: string = 'short' # short | raw | cdn | cnb
     --ecs-args: string = ''         # extra args passed to goecs
+    --goecs-sha256: string = ''     # optional sha256 for the downloaded installer
+    --dry-run                       # print planned commands without executing
     --version (-V)                  # print version
 ]: nothing -> nothing {
     if $version {
-        print $"vps-check.nu ($script_version)"
+        print $"vps-check.nu ($SCRIPT_VERSION)"
         return
     }
 
@@ -680,11 +756,6 @@ def main [
     if $lang not-in ['zh' 'en'] { fail '--lang must be zh or en.' }
     if $ecs_install not-in ['short' 'raw' 'cdn' 'cnb'] {
         fail '--ecs-install must be short|raw|cdn|cnb.'
-    }
-
-    let uid = (^id -u | str trim | into int)
-    if $uid != 0 {
-        fail 'vps-check must run as root (sudo nu vps-check.nu ...).'
     }
 
     let selected_profile = if $fresh {
@@ -712,18 +783,73 @@ def main [
     } else {
         let p = $goecs_bin | path expand
         if not ($p | path exists) { fail $"goecs binary not found: ($p)" }
-        let x = (^test -x $p | complete)
+        let x = (run-capture ['test' '-x' $p])
         if $x.exit_code != 0 { fail $"goecs binary is not executable: ($p)" }
         $p
     }
+    if not ($goecs_sha256 | is-empty) and not ($goecs_sha256 =~ '^[0-9a-fA-F]{64}$') {
+        fail '--goecs-sha256 must be a 64-character hex digest.'
+    }
 
-    log $"Profile: ($selected_profile)"
-    let report_dir = (init-report-dir $out)
-    log $"Report dir: ($report_dir)"
-
+    let report_dir = (resolve-report-dir $out)
     let proxy_service = $env.PROXY_SERVICE? | default 'mihomo'
     let proxy_iface = $env.PROXY_TUN_IFACE? | default 'Meta'
     let proxy_marker = $report_dir | path join '.proxy-stopped'
+
+    if $dry_run {
+        let proxy_commands = if $stop_proxy {
+            [
+                (shjoin ['systemctl' 'stop' $proxy_service])
+                (shjoin ['systemctl' 'start' $proxy_service])
+                (shjoin ['rm' '--force' $proxy_marker])
+            ]
+        } else {
+            []
+        }
+        let proxy_note = if $allow_proxy {
+            '--allow-proxy (checks skipped)'
+        } else if $stop_proxy {
+            $'stop ($proxy_service), restore on exit'
+        } else {
+            'direct'
+        }
+        let ecs_cfg = {
+            report_dir: $report_dir
+            upload: $upload
+            lang: $lang
+            timeout: $timeout
+            goecs_bin: $selected_goecs
+            flavor: $ecs_install
+            extra_args: $extra_args
+            sha256: $goecs_sha256
+        }
+        let commands = (
+            (plan-deps-commands $selected_profile $no_install)
+            ++ $proxy_commands
+            ++ (plan-ecs-commands $ecs_cfg)
+        )
+        print-plan 'vps-check' {
+            profile: $selected_profile
+            report_dir: $report_dir
+            proxy: $proxy_note
+            upload: $upload
+            lang: $lang
+            timeout: $timeout
+            goecs_bin: $selected_goecs
+            goecs_sha256: $goecs_sha256
+        } --commands $commands
+        return
+    }
+
+    let uid = (run-capture ['id' '-u']).stdout | str trim | into int
+    if $uid != 0 {
+        fail 'vps-check must run as root (sudo nu vps-check.nu ...).'
+    }
+
+    log-line $"Profile: ($selected_profile)"
+    let report_dir = (init-report-dir-at $report_dir)
+    log-line $"Report dir: ($report_dir)"
+
     let started = (iso-now)
     let start = (date now)
 
@@ -747,7 +873,7 @@ def main [
         } else {
             let dev = (egress-dev)
             let dev_display = if ($dev | is-empty) { 'unknown' } else { $dev }
-            log $"Egress IP: ($egress_ip); device=($dev_display)"
+            log-line $"Egress IP: ($egress_ip); device=($dev_display)"
         }
 
         let ecs_result = (run-ecs {
@@ -758,6 +884,7 @@ def main [
             goecs_bin: $selected_goecs
             flavor: $ecs_install
             extra_args: $extra_args
+            sha256: $goecs_sha256
         })
         {
             ok: $ecs_result.ok
@@ -781,7 +908,7 @@ def main [
         }
     } finally {
         if ($proxy_marker | path exists) {
-            log $"Restoring ($proxy_service)..."
+            log-line $"Restoring ($proxy_service)..."
             let r = (^systemctl start $proxy_service | complete)
             if $r.exit_code != 0 {
                 warn $"Failed to restore ($proxy_service); start it manually."
@@ -801,8 +928,8 @@ def main [
     }
 
     print ''
-    log $"Done in ($elapsed)s. Report dir: ($report_dir)"
-    log $"Summary: ($report_dir | path join summary.txt)"
+    log-line $"Done in ($elapsed)s. Report dir: ($report_dir)"
+    log-line $"Summary: ($report_dir | path join summary.txt)"
     if not $outcome.ok {
         warn $"ecs failed. Check ($report_dir | path join logs/ecs.log)"
         exit 1

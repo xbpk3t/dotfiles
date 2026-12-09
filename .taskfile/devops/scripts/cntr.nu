@@ -1,5 +1,16 @@
 #!/usr/bin/env nu
 
+use ../../.nu/mod.nu [
+    docker-compose-args
+    docker-compose-run
+    env-bool
+    fail
+    print-plan
+    run-capture
+    run-checked
+    shjoin
+]
+
 # .cntr compose control-plane helper.
 #
 # Docker Compose remains the single lifecycle owner. This script only:
@@ -11,13 +22,6 @@
 
 const DEV_STACKS = ['golang']
 const EDGE_NETWORK = 'edge'
-
-# Treat common "on" values as a boolean flag. Used for env-var fallbacks so
-# the Taskfile can stay a thin wrapper without shadowing CLI overrides.
-def env-flag [name: string]: nothing -> bool {
-    let value = ($env | get -o $name | default '' | into string | str lowercase)
-    $value in ['1' 'true' 'yes' 'on']
-}
 
 # Resolve the directory that holds one subdirectory per compose stack.
 def resolve-cntr-dir [cntr_dir: string]: nothing -> string {
@@ -31,22 +35,21 @@ def resolve-cntr-dir [cntr_dir: string]: nothing -> string {
     }
 
     if not ($dir | path exists) {
-        error make { msg: $'cntr dir not found: ($dir)' }
+        fail $'cntr dir not found: ($dir)'
     }
 
     $dir | path expand
 }
 
 # Resolve the sops-rendered env file. An explicitly passed path must exist;
-# the default path is optional so the script stays backward compatible with
-# shell-provided secrets.
+# the default path is optional so the script stays backward compatible.
 def resolve-env-file [env_file: string]: nothing -> string {
     let from_env = ($env | get -o 'CNTR_ENV_FILE' | default '')
     let candidate = if not ($env_file | is-empty) { $env_file } else { $from_env }
 
     if not ($candidate | is-empty) {
         if not ($candidate | path exists) {
-            error make { msg: $'env file not found: ($candidate)' }
+            fail $'env file not found: ($candidate)'
         }
         $candidate | path expand
     } else {
@@ -74,36 +77,26 @@ def discover-stacks [root: string, --include-dev]: nothing -> list<record> {
     }
 }
 
-# Build the common `docker compose` argument prefix.
-def compose-args [stack: record, env_file: string]: nothing -> list<string> {
-    let env_args = if ($env_file | is-empty) { [] } else { ['--env-file' $env_file] }
-    ['compose'] | append $env_args | append ['--project-directory' $stack.dir '-f' $stack.file]
-}
-
-# Run a compose subcommand and capture exit code + output.
-def run-compose [stack: record, env_file: string, args: list<string>]: nothing -> record {
-    let base = (compose-args $stack $env_file)
-    let result = (^docker ...$base ...$args | complete)
-
+# Aggregate root, stacks and env file for all subcommands.
+def get-cntr-config [
+    cntr_dir: string
+    env_file: string
+    include_dev: bool
+]: nothing -> record {
+    let root = (resolve-cntr-dir $cntr_dir)
     {
-        stack: $stack.name
-        ok: ($result.exit_code == 0)
-        exit_code: $result.exit_code
-        stdout: ($result.stdout | str trim)
-        stderr: ($result.stderr | str trim)
+        root: $root
+        stacks: (discover-stacks $root --include-dev=$include_dev)
+        env_file: (resolve-env-file $env_file)
     }
 }
 
 # The shared ingress network is external to every stack and has no compose
 # owner. Create it idempotently before any `up`.
 def ensure-edge-network []: nothing -> nothing {
-    let inspect = (^docker network inspect $EDGE_NETWORK | complete)
+    let inspect = (run-capture ['docker' 'network' 'inspect' $EDGE_NETWORK])
     if $inspect.exit_code == 0 { return }
-
-    let created = (^docker network create $EDGE_NETWORK | complete)
-    if $created.exit_code != 0 {
-        error make { msg: $'failed to create ($EDGE_NETWORK) network: ($created.stderr | str trim)' }
-    }
+    run-checked ['docker' 'network' 'create' $EDGE_NETWORK] | ignore
 }
 
 # `docker compose ps --format json` is NDJSON in Compose v2 and a JSON array
@@ -116,7 +109,7 @@ def parse-json-lines [raw: string]: nothing -> list<record> {
         try {
             $text | from json
         } catch {|err|
-            error make {msg: $'invalid docker compose JSON: ($err.msg)'}
+            fail $'invalid docker compose JSON: ($err.msg)'
         }
     } else {
         $text
@@ -126,7 +119,7 @@ def parse-json-lines [raw: string]: nothing -> list<record> {
             try {
                 $line | from json
             } catch {|err|
-                error make {msg: $'invalid docker compose JSON line: ($err.msg)'}
+                fail $'invalid docker compose JSON line: ($err.msg)'
             }
         }
     }
@@ -134,17 +127,17 @@ def parse-json-lines [raw: string]: nothing -> list<record> {
 
 def ps-rows [stack: record, env_file: string, --all]: nothing -> list<record> {
     let all_args = if $all { ['-a'] } else { [] }
-    let result = (run-compose $stack $env_file (['ps'] | append $all_args | append ['--format' 'json']))
-    if not $result.ok {
-        error make { msg: $'docker compose ps failed for ($stack.name): ($result.stderr)' }
+    let result = (docker-compose-run $stack $env_file (['ps'] | append $all_args | append ['--format' 'json']))
+    if $result.exit_code != 0 {
+        fail $'docker compose ps failed for ($stack.name): ($result.stderr | str trim)'
     }
     parse-json-lines $result.stdout
 }
 
 def desired-services [stack: record, env_file: string]: nothing -> list<string> {
-    let result = (run-compose $stack $env_file ['config' '--services'])
-    if not $result.ok {
-        error make { msg: $'docker compose config failed for ($stack.name): ($result.stderr)' }
+    let result = (docker-compose-run $stack $env_file ['config' '--services'])
+    if $result.exit_code != 0 {
+        fail $'docker compose config failed for ($stack.name): ($result.stderr | str trim)'
     }
     $result.stdout | lines | each {|line| $line | str trim } | where {|line| $line != '' }
 }
@@ -192,8 +185,8 @@ def status-rows [stack: record, env_file: string]: nothing -> list<record> {
 
 # `docker compose config --hash '*'` prints one `service hash` line per service.
 def desired-hashes [stack: record, env_file: string]: nothing -> record {
-    let result = (run-compose $stack $env_file ['config' '--hash' '*'])
-    if not $result.ok {
+    let result = (docker-compose-run $stack $env_file ['config' '--hash' '*'])
+    if $result.exit_code != 0 {
         {}
     } else {
         $result.stdout | lines | where {|line| ($line | str trim) != '' } | reduce --fold {} {|line, acc|
@@ -218,23 +211,38 @@ def "main reconcile" [
     --include-dev
     --dry-run
 ]: nothing -> nothing {
-    let include_dev_flag = ($include_dev or (env-flag 'CNTR_INCLUDE_DEV'))
-    let dry_run_flag = ($dry_run or (env-flag 'CNTR_DRY_RUN'))
-    let root = (resolve-cntr-dir $cntr_dir)
-    let stacks = (discover-stacks $root --include-dev=$include_dev_flag)
-    let env_file = (resolve-env-file $env_file)
+    let include_dev_flag = ($include_dev or (env-bool 'CNTR_INCLUDE_DEV'))
+    let dry_run_flag = ($dry_run or (env-bool 'CNTR_DRY_RUN'))
+    let cfg = (get-cntr-config $cntr_dir $env_file $include_dev_flag)
 
     if $dry_run_flag {
-        for stack in $stacks {
-            print $'would run: docker compose --project-directory ($stack.dir) -f ($stack.file) up -d --remove-orphans'
-        }
+        let compose_commands = (
+            $cfg.stacks | each {|stack|
+                shjoin (['docker'] | append (docker-compose-args $stack $cfg.env_file) | append ['up' '-d' '--remove-orphans'])
+            }
+        )
+        print-plan 'reconcile' {
+            root: $cfg.root
+            env_file: $cfg.env_file
+            stacks: ($cfg.stacks | get name | str join ', ')
+        } --commands ([
+            'docker network inspect edge'
+            'docker network create edge (if missing)'
+        ] ++ $compose_commands)
         return
     }
 
     ensure-edge-network
 
-    let results = ($stacks | each {|stack|
-        run-compose $stack $env_file ['up' '-d' '--remove-orphans']
+    let results = ($cfg.stacks | each {|stack|
+        let result = (docker-compose-run $stack $cfg.env_file ['up' '-d' '--remove-orphans'])
+        {
+            stack: $stack.name
+            ok: ($result.exit_code == 0)
+            exit_code: $result.exit_code
+            stdout: ($result.stdout | str trim)
+            stderr: ($result.stderr | str trim)
+        }
     })
 
     print ($results | select stack ok exit_code | table --expand)
@@ -255,12 +263,10 @@ def "main status" [
     --strict
     --quiet
 ]: nothing -> nothing {
-    let include_dev_flag = ($include_dev or (env-flag 'CNTR_INCLUDE_DEV'))
-    let strict_flag = ($strict or (env-flag 'CNTR_STRICT'))
-    let root = (resolve-cntr-dir $cntr_dir)
-    let stacks = (discover-stacks $root --include-dev=$include_dev_flag)
-    let env_file = (resolve-env-file $env_file)
-    let rows = ($stacks | each {|stack| status-rows $stack $env_file } | flatten)
+    let include_dev_flag = ($include_dev or (env-bool 'CNTR_INCLUDE_DEV'))
+    let strict_flag = ($strict or (env-bool 'CNTR_STRICT'))
+    let cfg = (get-cntr-config $cntr_dir $env_file $include_dev_flag)
+    let rows = ($cfg.stacks | each {|stack| status-rows $stack $cfg.env_file } | flatten)
 
     if not $quiet {
         print ($rows | table --expand)
@@ -279,15 +285,13 @@ def "main diff" [
     --strict
     --quiet
 ]: nothing -> nothing {
-    let include_dev_flag = ($include_dev or (env-flag 'CNTR_INCLUDE_DEV'))
-    let strict_flag = ($strict or (env-flag 'CNTR_STRICT'))
-    let root = (resolve-cntr-dir $cntr_dir)
-    let stacks = (discover-stacks $root --include-dev=$include_dev_flag)
-    let env_file = (resolve-env-file $env_file)
+    let include_dev_flag = ($include_dev or (env-bool 'CNTR_INCLUDE_DEV'))
+    let strict_flag = ($strict or (env-bool 'CNTR_STRICT'))
+    let cfg = (get-cntr-config $cntr_dir $env_file $include_dev_flag)
 
-    let rows = ($stacks | each {|stack|
-        let desired = (desired-hashes $stack $env_file)
-        let actual_rows = (ps-rows $stack $env_file --all)
+    let rows = ($cfg.stacks | each {|stack|
+        let desired = (desired-hashes $stack $cfg.env_file)
+        let actual_rows = (ps-rows $stack $cfg.env_file --all)
         let actual = ($actual_rows | where {|row| ($row.Service? | default '') != '' } | reduce --fold {} {|row, acc|
             let service = ($row.Service? | default '')
             let labels = ($row.Labels? | default {})

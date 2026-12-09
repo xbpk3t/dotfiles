@@ -23,6 +23,19 @@
 const INSTALL_CHECK_FAILED = '安装后检查未通过；请勿 reboot，先人工检查 /mnt/boot/initrd 与 /mnt/etc/fstab'
 const NONINTERACTIVE_MSG = '非交互环境请用 PHASES=kexec + PHASES=disko,install，或 STAGED_YES=true'
 
+use ../../.nu/mod.nu [
+    fail
+    find-repo-root
+    missing-commands
+    nix-eval-raw
+    require-command
+    run-capture
+    run-checked
+    shquote
+    ssh-capture
+    ssh-exec
+]
+
 def main [
     --flake: string = ''                # flake 引用（<flakeref>#<NODE>）
     --host: string = ''                 # 目标 SSH（root@ip）
@@ -143,7 +156,7 @@ def validate-phases [phases: list<string>]: nothing -> nothing {
     }
     let bad = $phases | where {|x| not ($x in $allowed) }
     if ($bad | is-not-empty) {
-        error make {msg: $'PHASES 含未知阶段: ($bad | str join ", ")'}
+        fail $'PHASES 含未知阶段: ($bad | str join ", ")'
     }
 }
 
@@ -151,22 +164,15 @@ def has-phase [phases: list<string>, phase: string]: nothing -> bool {
     $phase in $phases
 }
 
-# 打印给用户复制的命令需要 shell-safe quoting。
-# BSD/macOS 的 /usr/bin/printf 不支持 %q，统一走 bash 内建 printf。
-def shquote [value: string]: nothing -> string {
-    let res = (^bash -c 'printf %q "$1"' _ $value | complete)
-    if $res.exit_code != 0 {
-        error make {msg: $'shquote 失败: ($res.stderr | str trim)'}
-    }
-    # 只去掉可能的行尾换行；printf %q 会把行尾空格转义成 `\ `，不能 trim 掉。
-    $res.stdout | str replace -r '\r?\n$' ''
-}
-
 # installer 的 host key 在 kexec 后会变化；known_hosts 里的旧条目会让
 # StrictHostKeyChecking=accept-new 拒绝连接。与 nixos-anywhere 自身一致：
 # 对临时 installer 会话不校验 host key。
 def ssh-installer [host: string, script: string]: nothing -> record {
-    ^ssh -o BatchMode=yes -o ConnectTimeout=10 -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no $host $script | complete
+    ssh-capture $host $script --opts [
+        '-o' 'ConnectTimeout=10'
+        '-o' 'UserKnownHostsFile=/dev/null'
+        '-o' 'StrictHostKeyChecking=no'
+    ]
 }
 
 # installer 不可达时的统一策略：STAGED 或 key auth 正常 → 阻塞；否则降级为告警。
@@ -445,56 +451,43 @@ def check-local [
     execute: bool
 ]: nothing -> nothing {
     if ($flake | str trim | is-empty) {
-        error make {msg: '缺少 FLAKE（例：./dots#nixos-vps）'}
+        fail '缺少 FLAKE（例：./dots#nixos-vps）'
     }
     if not ('#' in $flake) {
-        error make {msg: 'FLAKE 必须包含 #（例：./dots#my-host）'}
+        fail 'FLAKE 必须包含 #（例：./dots#my-host）'
     }
     if ($host | str trim | is-empty) {
-        error make {msg: '缺少 HOST（例：root@1.2.3.4）'}
+        fail '缺少 HOST（例：root@1.2.3.4）'
     }
-    if (which ssh | length) == 0 {
-        error make {msg: '本地缺少 ssh'}
+    if not ($host =~ '^[A-Za-z0-9._@:\[\]-]+$') {
+        fail $'HOST 格式不合法: ($host)'
     }
-    if (which nix | length) == 0 {
-        error make {msg: '本地缺少 nix（用于回退: nix run）'}
-    }
+    require-command 'ssh' | ignore
+    require-command 'nix' --hint '用于回退: nix run' | ignore
     if ($na_args | str contains '--flake') or ($na_args | str contains '--target-host') {
-        error make {
-            msg: 'NA_ARGS 不能包含 --flake/--target-host；用 FLAKE/HOST 指定目标'
-        }
+        fail 'NA_ARGS 不能包含 --flake/--target-host；用 FLAKE/HOST 指定目标'
     }
     if ($na_args | str contains '--phases') {
-        error make {
-            msg: 'NA_ARGS 不能包含 --phases；用 PHASES=kexec|disko,install|... 指定阶段'
-        }
+        fail 'NA_ARGS 不能包含 --phases；用 PHASES=kexec|disko,install|... 指定阶段'
     }
     if $staged and ($na_args | str contains '--no-substitute-on-destination') {
-        error make {
-            msg: 'STAGED=true 已自动加 --no-substitute-on-destination；不要重复放在 NA_ARGS'
-        }
+        fail 'STAGED=true 已自动加 --no-substitute-on-destination；不要重复放在 NA_ARGS'
     }
     if ($age_key | str trim | is-not-empty) and ($na_args | str contains '--extra-files') {
-        error make {
-            msg: 'NA_ARGS 已包含 --extra-files；请把 age key 放进该目录，或去掉 --age-key'
-        }
+        fail 'NA_ARGS 已包含 --extra-files；请把 age key 放进该目录，或去掉 --age-key'
     }
     if not ($disk =~ '^/dev/[A-Za-z0-9/_.:-]+$') {
-        error make {msg: $'DISK 格式不合法: ($disk)'}
+        fail $'DISK 格式不合法: ($disk)'
     }
 
     validate-phases $phases
     # reboot 只能单独使用；install 后立刻 reboot 会跳过安装后检查。
     if (has-phase $phases 'reboot') and ($phases | length) > 1 {
-        error make {
-            msg: 'reboot 只能单独使用；install 后请先验证 initrd/fstab，再手动 reboot'
-        }
+        fail 'reboot 只能单独使用；install 后请先验证 initrd/fstab，再手动 reboot'
     }
     if (has-phase $phases 'install') and ($age_key | str trim | is-empty) {
         if $execute {
-            error make {
-                msg: 'install phase 必须指定 AGE_KEY；否则 ME_PASS_HASH 等 neededForUsers secrets 无法解密。若目标确实不需要 sops，请直接运行 nixos-anywhere'
-            }
+            fail 'install phase 必须指定 AGE_KEY；否则 ME_PASS_HASH 等 neededForUsers secrets 无法解密。若目标确实不需要 sops，请直接运行 nixos-anywhere'
         }
         print '  ⚠ install phase 未指定 AGE_KEY：sops secrets（ME_PASS_HASH 等）不会注入（dry-run 允许）'
     }
@@ -530,12 +523,12 @@ def check-flake-visibility [flake: string]: nothing -> nothing {
     }
     let flake_path = $flake | split row '#' | first
     let dir = if ($flake_path | is-empty) or ($flake_path == '.') { '.' } else { $flake_path }
-    let repo_res = (^git -C $dir rev-parse --show-toplevel | complete)
+    let repo_res = (run-capture ['git' '-C' $dir 'rev-parse' '--show-toplevel'])
     if $repo_res.exit_code != 0 {
         return
     }
     let repo = $repo_res.stdout | str trim
-    let dirty_res = (^git -C $repo status --porcelain | complete)
+    let dirty_res = (run-capture ['git' '-C' $repo 'status' '--porcelain'])
     if ($dirty_res.stdout | str trim | is-not-empty) {
         print '  ⚠ 工作区有未提交改动；untracked 文件对 nixos-anywhere 不可见'
         print '     → 最稳妥：先 commit；不要用 path: 绕过（会泄露 untracked/ignored/.git）'
@@ -553,10 +546,10 @@ def check-flake-attr [flake: string]: nothing -> nothing {
     let expr = (
         $flake_ref + '#nixosConfigurations.' + $attr + '.config.system.build.toplevel.drvPath'
     )
-    let res = (^nix eval --impure --raw $expr | complete)
-    if $res.exit_code != 0 {
-        print ($res.stderr | str trim)
-        error make {msg: $'无法 eval ($expr)；先修 flake/host 配置'}
+    try {
+        nix-eval-raw $expr | ignore
+    } catch {|err|
+        fail $'无法 eval ($expr): ($err.msg)'
     }
     print $'  ✓ flake attr: ($attr)'
 }
@@ -569,10 +562,10 @@ def check-age-key [age_key: string]: nothing -> nothing {
     }
     let key_path = $age_key | path expand
     if not ($key_path | path exists) {
-        error make {msg: $'age key 不存在: ($key_path)'}
+        fail $'age key 不存在: ($key_path)'
     }
     print $'  ✓ age key: ($key_path)'
-    if (which age-keygen | length) == 0 {
+    if ((missing-commands ['age-keygen']) | is-not-empty) {
         print '  · 未安装 age-keygen，跳过 recipient 校验'
         return
     }
@@ -580,13 +573,13 @@ def check-age-key [age_key: string]: nothing -> nothing {
     if not ($secrets_file | path exists) {
         return
     }
-    let pub_res = (^age-keygen -y $key_path | complete)
+    let pub_res = (run-capture ['age-keygen' '-y' $key_path])
     if $pub_res.exit_code != 0 {
         print '  ⚠ 无法从 age key 推导公钥；确认文件格式'
         return
     }
     let pubkey = $pub_res.stdout | str trim
-    let rec_res = (^grep -o 'age1[a-z0-9]*' $secrets_file | complete)
+    let rec_res = (run-capture ['grep' '-o' 'age1[a-z0-9]*' $secrets_file])
     if $rec_res.exit_code != 0 {
         print '  ⚠ secrets/secrets.yaml 中没找到 age recipient'
         return
@@ -613,16 +606,19 @@ def stage-age-key [age_key: string]: nothing -> record {
         }
     }
     let key_path = $age_key | path expand
+    if not ($key_path | path exists) {
+        fail $'age key 不存在: ($key_path)'
+    }
     let dir = (^mktemp -d '/tmp/nixos-anywhere-age.XXXXXX' | str trim)
     let age_dir = $dir | path join 'home' 'luck' '.config' 'sops' 'age'
     try {
         mkdir $age_dir
-        cp $key_path ($age_dir | path join 'keys.txt')
-        ^chmod 700 $age_dir
-        ^chmod 600 ($age_dir | path join 'keys.txt')
+        run-checked ['cp' $key_path ($age_dir | path join 'keys.txt')] | ignore
+        run-checked ['chmod' '700' $age_dir] | ignore
+        run-checked ['chmod' '600' ($age_dir | path join 'keys.txt')] | ignore
     } catch {|err|
         rm -rf $dir
-        error make {msg: $'age key staging 失败: ($err.msg)'}
+        fail $'age key staging 失败: ($err.msg)'
     }
     print $'◆ age key: ($key_path) → home/luck/.config/sops/age/keys.txt'
     print ''
@@ -690,16 +686,13 @@ echo "✓ 远端 preflight 全部通过"
 '
 
     try {
-        ^ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new $host $script
+        ssh-exec $host $script --opts ['-o' 'ConnectTimeout=5' '-o' 'StrictHostKeyChecking=accept-new']
     } catch {|err|
-        error make {msg: $'远端 preflight 失败，请检查目标机状态: ($err.msg)'}
+        fail $'远端 preflight 失败，请检查目标机状态: ($err.msg)'
     }
 
     # key auth 单独探测（BatchMode 不会弹密码）；失败只提示，不阻断
-    let auth = (
-        ^ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new $host 'true'
-        | complete
-    )
+    let auth = (ssh-capture $host 'true' --opts ['-o' 'ConnectTimeout=5' '-o' 'StrictHostKeyChecking=accept-new'])
     if $auth.exit_code != 0 {
         print '  ⚠ key auth 未配置（先 ssh-copy-id）；installer 检查将降级为告警'
         false

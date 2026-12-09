@@ -1,5 +1,7 @@
 #!/usr/bin/env nu
 
+use ../../.nu/mod.nu [fail print-command run-capture run-checked]
+
 def normalize-debloat-group [
     items: list<any>
     action_name: string
@@ -13,28 +15,19 @@ def normalize-debloat-group [
         ($items_type | str starts-with 'list<')
         or ($items_type | str starts-with 'table<')
     ) {
-        error make {
-            msg: $'Invalid debloat group in config: ($config_abs)'
-            help: $'Expected array under action key `($action_name)`, got: ($items_type)'
-        }
+        fail $'Invalid debloat group in config: ($config_abs)' --hint $'Expected array under action key `($action_name)`, got: ($items_type)'
     }
 
     $items | each {|item|
         let item_type = ($item | describe)
 
         if not ($item_type | str starts-with 'record') {
-            error make {
-                msg: $'Invalid debloat item in config: ($config_abs)'
-                help: $'Expected record in action key `($action_name)`, got: ($item_type)'
-            }
+            fail $'Invalid debloat item in config: ($config_abs)' --hint $'Expected record in action key `($action_name)`, got: ($item_type)'
         }
 
         let package_name = ($item.pkg? | default '' | str trim)
         if $package_name == '' {
-            error make {
-                msg: $'Missing pkg field in debloat config: ($config_abs)'
-                help: $'Action key `($action_name)` contains item without pkg: ($item | to nuon)'
-            }
+            fail $'Missing pkg field in debloat config: ($config_abs)' --hint $'Action key `($action_name)` contains item without pkg: ($item | to nuon)'
         }
 
         {
@@ -50,16 +43,14 @@ def load-debloat-config [config_path: string]: nothing -> list<record> {
     let config_abs = ($config_path | path expand)
 
     if not ($config_abs | path exists) {
-        error make {
-            msg: $'Config file not found: ($config_abs)'
-        }
+        fail $'Config file not found: ($config_abs)'
     }
 
     let config = (
         try {
             open $config_abs
         } catch {|err|
-            error make {msg: $'Failed to read debloat config ($config_abs): ($err.msg)'}
+            fail $'Failed to read debloat config ($config_abs): ($err.msg)'
         }
     )
     let config_type = ($config | describe)
@@ -83,48 +74,25 @@ def load-debloat-config [config_path: string]: nothing -> list<record> {
         ($config_type | str starts-with 'list<')
         or ($config_type | str starts-with 'table<')
     ) {
-        error make {
-            msg: $'Invalid debloat config: ($config_abs)'
-            help: $'Expected top-level grouped record or flat array, got: ($config_type)'
-        }
+        fail $'Invalid debloat config: ($config_abs)' --hint $'Expected top-level grouped record or flat array, got: ($config_type)'
     }
 
     $config
 }
 
 def normalize-user-id [user_id: string]: nothing -> string {
-    if ($user_id | str trim) == '' {
-        error make {
-            msg: 'user-id must not be empty'
-        }
+    let normalized = ($user_id | str trim)
+    if ($normalized | is-empty) {
+        fail 'user-id must not be empty'
     }
-
-    $user_id
+    if not ($normalized =~ '^\d+$') {
+        fail $'user-id must be a non-negative integer, got: ($user_id)'
+    }
+    $normalized
 }
 
 def run-adb [args: list<string>]: nothing -> record {
-    let result = (^adb ...$args | complete)
-
-    if $result.exit_code != 0 {
-        let stderr_text = ($result.stderr | str trim)
-        let stdout_text = ($result.stdout | str trim)
-        let help_text = if $stderr_text != '' {
-            $stderr_text
-        } else if $stdout_text != '' {
-            # 重要：Android `pm`/`cmd package` 失败时，常常只把 Failure 信息写到 stdout。
-            # 如果这里只看 stderr，报错就会丢失关键上下文。
-            $stdout_text
-        } else {
-            'adb command returned non-zero exit code without stdout/stderr'
-        }
-
-        error make {
-            msg: $'adb command failed: adb ($args | str join " ")'
-            help: $help_text
-        }
-    }
-
-    $result
+    run-checked (['adb'] | append $args)
 }
 
 # 当前实现只面向单设备；如果没有 device，这里直接失败。
@@ -133,9 +101,7 @@ def ensure-adb-device []: nothing -> nothing {
     let state = ($result.stdout | str trim)
 
     if $state != 'device' {
-        error make {
-            msg: $'adb device state is not ready: ($state)'
-        }
+        fail $'adb device state is not ready: ($state)'
     }
 }
 
@@ -143,7 +109,7 @@ def get-installed-packages [user_id: string]: nothing -> list<string> {
     run-adb ['shell' 'pm' 'list' 'packages' '--user' $user_id]
     | get stdout
     | lines
-    | each {|line| $line | str replace 'package:' '' }
+    | each {|line| $line | str trim | str replace 'package:' '' }
     | where {|line| $line != '' }
     | sort
 }
@@ -152,7 +118,7 @@ def get-disabled-packages [user_id: string]: nothing -> list<string> {
     run-adb ['shell' 'pm' 'list' 'packages' '-d' '--user' $user_id]
     | get stdout
     | lines
-    | each {|line| $line | str replace 'package:' '' }
+    | each {|line| $line | str trim | str replace 'package:' '' }
     | where {|line| $line != '' }
     | sort
 }
@@ -161,7 +127,7 @@ def ensure-package-field [item: record]: nothing -> string {
     let package_name = ($item.pkg? | default '')
 
     if ($package_name | str trim) == '' {
-        error make { msg: $'Missing pkg field in item: ($item | to nuon)' }
+        fail $'Missing pkg field in item: ($item | to nuon)'
     }
 
     $package_name
@@ -171,9 +137,7 @@ def ensure-debloat-action [item: record]: nothing -> string {
     let action_name = ($item.act? | default '')
 
     if ($action_name not-in ['disable-user' 'uninstall-user0']) {
-        error make {
-            msg: $'Unsupported debloat act: ($action_name)'
-        }
+        fail $'Unsupported debloat act: ($action_name)'
     }
 
     $action_name
@@ -257,7 +221,7 @@ def normalize-logcat-since [since: string]: nothing -> string {
     let raw_value = ($since | str trim)
 
     if $raw_value == '' {
-        error make { msg: 'since must not be empty' }
+        fail 'since must not be empty'
     }
 
     if (
@@ -271,10 +235,7 @@ def normalize-logcat-since [since: string]: nothing -> string {
     let relative_match = ($raw_value | parse --regex '^(?P<value>\d+)(?P<unit>[smhd])$')
 
     if ($relative_match | is-empty) {
-        error make {
-            msg: $'Unsupported since format: ($raw_value)'
-            help: 'Use values like 30m, 12h, 2d, or an explicit logcat timestamp.'
-        }
+        fail $'Unsupported since format: ($raw_value)' --hint 'Use values like 30m, 12h, 2d, or an explicit logcat timestamp.'
     }
 
     let relative = ($relative_match | first)
@@ -288,7 +249,7 @@ def normalize-logcat-since [since: string]: nothing -> string {
         'd' => $'($value) days ago'
     }
 
-    let gnu_result = (^date -d $gnu_expr '+%m-%d %H:%M:%S.000' | complete)
+    let gnu_result = (run-capture ['date' '-d' $gnu_expr '+%m-%d %H:%M:%S.000'])
     if $gnu_result.exit_code == 0 {
         return ($gnu_result.stdout | str trim)
     }
@@ -300,16 +261,13 @@ def normalize-logcat-since [since: string]: nothing -> string {
         'd' => $'-($value)d'
     }
 
-    let bsd_result = (^date -v $bsd_flag '+%m-%d %H:%M:%S.000' | complete)
+    let bsd_result = (run-capture ['date' '-v' $bsd_flag '+%m-%d %H:%M:%S.000'])
     if $bsd_result.exit_code == 0 {
         return ($bsd_result.stdout | str trim)
     }
 
-    error make {
-        msg: $'Failed to convert since value for logcat: ($raw_value)'
-        help: 'Neither GNU date nor BSD date conversion succeeded on this host.'
-    }
-    return ''
+    fail $'Failed to convert since value for logcat: ($raw_value)' --hint 'Neither GNU date nor BSD date conversion succeeded on this host.'
+    ''
 }
 
 def get-diag-log-filterspec []: nothing -> list<string> {
@@ -482,6 +440,7 @@ def "main debloat-check" [
 def "main debloat-apply" [
     --config (-c): string
     --user-id (-u): string = '0'
+    --dry-run
 ]: nothing -> nothing {
     let checked_user_id = (normalize-user-id $user_id)
     let packages = (load-debloat-config $config)
@@ -498,13 +457,19 @@ def "main debloat-apply" [
         if $action_name == 'disable-user' {
             if ($disabled_packages | any {|pkg| $pkg == $package_name }) {
                 print $'[skip] ($package_name) already disabled'
+            } else if $dry_run {
+                print-command ['adb' 'shell' 'pm' 'disable-user' '--user' $checked_user_id $package_name]
             } else {
                 print $'[apply] disable-user ($package_name)'
                 apply-disable-user $package_name $checked_user_id | ignore
             }
         } else if ($installed_packages | any {|pkg| $pkg == $package_name }) {
-            print $'[apply] uninstall-user0 ($package_name)'
-            apply-uninstall-user0 $package_name $checked_user_id | ignore
+            if $dry_run {
+                print-command ['adb' 'shell' 'pm' 'uninstall' '--user' $checked_user_id $package_name]
+            } else {
+                print $'[apply] uninstall-user0 ($package_name)'
+                apply-uninstall-user0 $package_name $checked_user_id | ignore
+            }
         } else {
             print $'[skip] ($package_name) already not installed for user ($checked_user_id)'
         }

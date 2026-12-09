@@ -1,5 +1,7 @@
 #!/usr/bin/env nu
 
+use ../../.nu/mod.nu [assert-dir fail find-repo-root print-plan require-command run-capture]
+
 # 新 host 骨架生成器（CHANGES-TODO T15）。
 #
 #   task nix:prov:new-host FAMILY=<family> MACHINE=<machine> [BASE=<_base 名称>] [DRY_RUN=true]
@@ -26,28 +28,27 @@
 
 const NAME_PATTERN = '^[a-z0-9]+(-[a-z0-9]+)*$'
 
-# 仓库根：脚本在 .taskfile/nix/scripts/ 下，往上三层（scripts -> nix -> .taskfile -> repo）。
-def repo-root []: nothing -> path {
-    $env.FILE_PWD | path join '..' '..' '..' | path expand
-}
-
 def validate-segment [label: string, value: string]: nothing -> nothing {
     if ($value | is-empty) {
-        error make { msg: $'($label) 不能为空' }
+        fail $'($label) 不能为空'
     }
     if not ($value =~ $NAME_PATTERN) {
-        error make {
-            msg: $'($label) 必须匹配 [a-z0-9]+(-[a-z0-9]+)*，实际是 "($value)"'
-        }
+        fail $'($label) 必须匹配 [a-z0-9]+(-[a-z0-9]+)*，实际是 "($value)"'
     }
 }
 
 def validate-base [root: path, base: string]: nothing -> path {
     let base_root = $root | path join 'hosts' '_base'
+    assert-dir $base_root --label 'hosts/_base' | ignore
     # 本脚本只生成 NixOS host（kind = "nixos"）：base 必须有 default.nix +
     # home.nix；sm-vps 是 systemManager，hm/nixos-wsl 缺模板文件，都不能选。
-    let available = (
+    let entries = (try {
         ls $base_root
+    } catch {|err|
+        fail $'failed to list hosts/_base: ($err.msg)'
+    })
+    let available = (
+        $entries
         | where type == dir
         | get name
         | each {|p| $p | path basename }
@@ -63,14 +64,10 @@ def validate-base [root: path, base: string]: nothing -> path {
     )
     let path = $base_root | path join $base
     if not ($path | path exists) {
-        error make {
-            msg: $'base 不存在: hosts/_base/($base)。可选: ($available | str join ", ")'
-        }
+        fail $'base 不存在: hosts/_base/($base)。可选: ($available | str join ", ")'
     }
     if not ($base in $available) {
-        error make {
-            msg: $'base 不可用: hosts/_base/($base)（需要 default.nix + home.nix，且不能是 systemManager）。可选: ($available | str join ", ")'
-        }
+        fail $'base 不可用: hosts/_base/($base)（需要 default.nix + home.nix，且不能是 systemManager）。可选: ($available | str join ", ")'
     }
     $path
 }
@@ -163,20 +160,22 @@ def create-target [root: path, base: string, target: path]: nothing -> nothing {
     for f in ['default.nix' 'home.nix'] {
         let src = $base_dir | path join $f
         if not ($src | path exists) {
-            error make { msg: $'base 缺少模板文件: ($src)' }
+            fail $'base 缺少模板文件: ($src)'
         }
     }
-    mkdir $target
+    try {
+        mkdir $target
+    } catch {|err|
+        fail $'failed to create target directory ($target): ($err.msg)'
+    }
     null
 }
 
 def eval-check [root: path, node: string]: nothing -> bool {
-    let result = (
-        do { cd $root; ^nix eval --impure --raw $'.#nixosConfigurations.($node).config.system.build.toplevel.drvPath' }
-        | complete
-    )
+    let expr = $'.#nixosConfigurations.($node).config.system.build.toplevel.drvPath'
+    let result = (run-capture ['nix' 'eval' '--impure' '--raw' $expr] --cwd $root)
     if $result.exit_code != 0 {
-        print --stderr $'✗ eval 失败，正在删除刚建的目录：'
+        print --stderr '✗ eval 失败，正在删除刚建的目录：'
         print --stderr ($result.stderr | str trim)
         return false
     }
@@ -187,13 +186,7 @@ def eval-check [root: path, node: string]: nothing -> bool {
 # git 是外部依赖。它不在 PATH 里时，脚本要给出清楚错误而不是半途炸开：
 # flake eval 只看得见 git 索引里的文件，没有 git 就无法验证新 host。
 def require-git []: nothing -> string {
-    let which = (which git | get -o path | default [])
-    if ($which | is-empty) {
-        error make {
-            msg: 'git 不在 PATH 里。这个脚本需要 git：flake eval 只看得见 git 索引里的文件。'
-        }
-    }
-    $which | first
+    require-command 'git'
 }
 
 def main [
@@ -208,13 +201,15 @@ def main [
     # 先查依赖，再动文件系统：缺 git 时不应该建出任何目录。
     let git = require-git
 
-    let root = repo-root
-    let base_dir = validate-base $root $base
+    let root = (find-repo-root)
+    let base_dir = (validate-base $root $base)
     let node = $'($family)-($machine)'
     let target = $root | path join 'hosts' $family $machine
+    # git 要相对仓库根的路径：绝对路径在 git rm 里行为不一致。
+    let rel = $'hosts/($family)/($machine)'
 
     if ($target | path exists) {
-        error make { msg: $'目录已存在: ($target)' }
+        fail $'目录已存在: ($target)'
     }
 
     let family_dir = $root | path join 'hosts' $family
@@ -222,7 +217,7 @@ def main [
     if ($family_dir | path exists) {
         # 家族目录必须同 kind；混 kind 会被 lib/fleet/nodes.nix 断言拦下。
         let existing = (
-            ls $family_dir
+            try { ls $family_dir } catch {|_| [] }
             | where type == dir
             | get name
             | where {|p| (($p | path join 'meta.nix') | path exists) }
@@ -239,13 +234,22 @@ def main [
     print $'  文件   : meta.nix default.nix home.nix'
 
     if $dry_run {
+        print-plan 'new-host' {
+            base: $'hosts/_base/($base)'
+            target: $target
+            node: $node
+            files: 'meta.nix default.nix home.nix'
+        } --commands [
+            $'git add -- ($rel)'
+            $'nix eval --impure --raw .#nixosConfigurations.($node).config.system.build.toplevel.drvPath'
+        ] --cleanup [
+            $'rm -rf ($target)'
+            $'git rm --cached -r --quiet --ignore-unmatch -- ($rel)'
+        ]
         print ''
         print '⚠ --dry-run：未落盘'
         return
     }
-
-    # git 要相对仓库根的路径：绝对路径在 git rm 里行为不一致。
-    let rel = $'hosts/($family)/($machine)'
 
     # 从这一刻起，任何失败都必须回滚（目录 + git 索引）。
     # 用 try/catch 包住，避免 git 缺失 / eval 报错时留下半成品目录。
@@ -257,13 +261,13 @@ def main [
         render-home $base | save --force ($target | path join 'home.nix')
 
         # flake eval 只看得见 git 索引里的文件；新目录必须先 add 才能被求值。
-        let add = (do { cd $root; ^$git add -- $rel } | complete)
+        let add = (run-capture [$git 'add' '--' $rel] --cwd $root)
         if $add.exit_code != 0 {
-            error make { msg: $'git add 失败：($add.stderr | str trim)' }
+            fail $'git add 失败：($add.stderr | str trim)'
         }
 
         if not (eval-check $root $node) {
-            error make { msg: 'eval 未通过' }
+            fail 'eval 未通过'
         }
     } catch {|err|
         # 先删工作区目录，再从索引里移除（顺序反了 git rm --cached 会抱怨文件不存在）。
@@ -273,11 +277,11 @@ def main [
         if (not $family_preexisting) and ($family_dir | path exists) and ((ls $family_dir | is-empty)) {
             rm --recursive $family_dir
         }
-        let undo = (do { cd $root; ^$git rm --cached -r --quiet --ignore-unmatch -- $rel } | complete)
+        let undo = (run-capture [$git 'rm' '--cached' '-r' '--quiet' '--ignore-unmatch' '--' $rel] --cwd $root)
         if $undo.exit_code != 0 {
             print --stderr $'⚠ 清理 git 索引失败，请手动执行：git rm --cached -r ($rel)'
         }
-        error make { msg: $'已回滚（目录与 git 索引都已清理）：($err.msg)' }
+        fail $'已回滚（目录与 git 索引都已清理）：($err.msg)'
     }
 
     print ''

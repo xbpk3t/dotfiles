@@ -12,59 +12,37 @@
 # 求值使用 flake-locked nixpkgs（flake.inputs.nixpkgs.lib），不依赖 NIX_PATH，
 # 避免 <nixpkgs> channel 与 flake.lock 漂移。
 
-def repo-root []: nothing -> path {
-    $env.FILE_PWD | path join ../../.. | path expand
-}
+use ../../.nu/mod.nu [fail find-repo-root load-fleet run-capture run-checked]
 
-def eval-fleet []: nothing -> record {
-    let root = (repo-root)
-    cd $root
-    let expr = '
-let
-  flake = builtins.getFlake (toString ./.);
-  lib = flake.inputs.nixpkgs.lib;
-  fleet = import ./lib/fleet { inherit lib; };
-in {
-  # 只挑可 JSON 序列化的视图；lib/fleet 还导出 deployRsNode 等函数。
-  # derperNodes / tailnetNodes 只是 nodes 的过滤，不在这里重复导出。
-  nodes = fleet.nodes;
-  deployRoutes = fleet.deployRoutes;
-  singboxServers = fleet.singboxServers;
-  nezha = fleet.nezha;
-  knownDevices = (import ./lib/globals.nix).tailnet.knownDevices;
-  checks = fleet.checks;
-}
-'
-    let result = (^nix eval --impure --json --expr $expr | complete)
+def sorted-json []: record -> string {
+    let raw = ($in | to json)
+    let result = (run-capture ['jq' '-S' '.'] --stdin $raw)
     if $result.exit_code != 0 {
-        error make { msg: $'failed to evaluate lib/fleet: ($result.stderr | str trim)' }
+        fail $'jq failed to sort JSON: ($result.stderr | str trim)'
     }
-    $result.stdout | from json
-}
-
-def sorted-json []: any -> string {
-    to json | ^jq -S .
+    $result.stdout | str trim
 }
 
 def main [] {
-    print "usage: nu hosts.nu <list|show <node>|json|md|check|peers>"
+    print 'usage: nu hosts.nu <list|show <node>|json|md|check|peers>'
 }
 
-def "main list" [] {
-    eval-fleet | get nodes | columns | sort | each {|n| print $n } | ignore
+def "main list" []: nothing -> nothing {
+    let fleet = (load-fleet (find-repo-root))
+    $fleet.nodes | columns | sort | each {|name| print $name } | ignore
 }
 
-def "main show" [node: string] {
-    let fleet = (eval-fleet)
+def "main show" [node: string]: nothing -> string {
+    let fleet = (load-fleet (find-repo-root))
     let names = ($fleet.nodes | columns)
     if not ($node in $names) {
-        error make { msg: $'unknown node: ($node) (known: ($names | sort | str join ", "))' }
+        fail $'unknown node: ($node) (known: ($names | sort | str join ", "))'
     }
-    $fleet.nodes | get $node | sorted-json
+    $fleet.nodes | get -o $node | sorted-json
 }
 
-def "main json" [] {
-    let fleet = (eval-fleet)
+def "main json" []: nothing -> string {
+    let fleet = (load-fleet (find-repo-root))
     {
         schemaVersion: 1
         nodes: $fleet.nodes
@@ -76,36 +54,36 @@ def "main json" [] {
     } | sorted-json
 }
 
-def "main md" [] {
-    let fleet = (eval-fleet)
+def "main md" []: nothing -> string {
+    let fleet = (load-fleet (find-repo-root))
     let rows = (
         $fleet.nodes
         | transpose name node
-        | each {|r|
-            let c = ($r.node | get -o comments | default {})
-            let h = ($c | get -o hosting | default {})
-            let b = ($c | get -o billing | default {})
-            let route = ($fleet.deployRoutes | get -o $r.name | default {})
+        | each {|row|
+            let comments = ($row.node | get -o comments | default {})
+            let hosting = ($comments | get -o hosting | default {})
+            let billing = ($comments | get -o billing | default {})
+            let route = ($fleet.deployRoutes | get -o $row.name | default {})
             {
-                Host: $r.name
-                Form: ($h | get -o form | default "-")
-                Lifecycle: ($c | get -o lifecycle | default "active")
-                Online: ($c | get -o online | default null)
-                Owner: ($c | get -o owner | default "-")
-                Provider: ($h | get -o provider | default "-")
-                Deploy: ($route | get -o driver | default "-")
-                "Billing end": ($b | get -o endDate | default "-")
+                Host: $row.name
+                Form: ($hosting | get -o form | default '-')
+                Lifecycle: ($comments | get -o lifecycle | default 'active')
+                Online: ($comments | get -o online | default null)
+                Owner: ($comments | get -o owner | default '-')
+                Provider: ($hosting | get -o provider | default '-')
+                Deploy: ($route | get -o driver | default '-')
+                "Billing end": ($billing | get -o endDate | default '-')
             }
         }
     )
     $rows | to md
 }
 
-def "main check" [] {
-    let fleet = (eval-fleet)
-    let bad = ($fleet.checks | transpose name ok | where {|r| $r.ok == false })
+def "main check" []: nothing -> nothing {
+    let fleet = (load-fleet (find-repo-root))
+    let bad = ($fleet.checks | transpose name ok | where {|row| not $row.ok })
     if ($bad | is-empty) {
-        print "all fleet checks passed"
+        print 'all fleet checks passed'
     } else {
         $bad | to md
         exit 1
@@ -118,39 +96,40 @@ def "main check" [] {
 # 而不是 fleet 节点名：hm-lightvela 的设备名是 hermes-wb，直接拿节点名
 # 比会误报 undeclared。globals.tailnet.knownDevices 里的设备（手机等）
 # 不算 undeclared。
-def "main peers" [] {
-    let fleet = (eval-fleet)
-    let declaredDevices = (
+def "main peers" []: nothing -> string {
+    let fleet = (load-fleet (find-repo-root))
+    let declared_devices = (
         $fleet.nodes
         | transpose name node
-        | each {|r| ($r.node | get -o tailscale | default {} | get -o hostname | default $r.name) }
+        | each {|row| ($row.node | get -o tailscale | default {} | get -o hostname | default $row.name) }
         | sort
     )
-    let known = ($fleet.knownDevices | each {|d| $d.name } | sort)
-    let result = (^tailscale status --json | complete)
-    if $result.exit_code != 0 {
-        error make { msg: $'tailscale status failed: ($result.stderr | str trim)' }
-    }
+    let known = ($fleet.knownDevices | each {|device| $device.name } | sort)
+    let result = (run-checked ['tailscale' 'status' '--json'])
+    let status_json = (try {
+        $result.stdout | from json
+    } catch {|err|
+        fail $'failed to parse tailscale status JSON: ($err.msg)'
+    })
     let peers = (
-        $result.stdout
-        | from json
+        $status_json
         | get -o Peer
         | default {}
         | values
-        | each {|p|
+        | each {|peer|
             {
-                device: ($p.DNSName | split row '.' | first)
-                online: ($p | get -o Online | default false)
-                lastSeen: ($p | get -o LastSeen | default null)
+                device: ($peer.DNSName | split row '.' | first)
+                online: ($peer | get -o Online | default false)
+                lastSeen: ($peer | get -o LastSeen | default null)
             }
         }
         | sort-by device
     )
     let undeclared = (
-        $peers | where {|p| not (($p.device in $declaredDevices) or ($p.device in $known)) }
+        $peers | where {|peer| not (($peer.device in $declared_devices) or ($peer.device in $known)) }
     )
     {
-        declared: $declaredDevices
+        declared: $declared_devices
         known: $known
         peers: $peers
         undeclared: $undeclared
