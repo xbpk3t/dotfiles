@@ -3,51 +3,52 @@ role: atom
 desc: 对比较项做 EQC（性能/质量/成本）归类：牺牲 1 个满足 2 个
 ---
 
-## What
+## task
 
-### Is
+### is
 
 对一个比较项做 EQC（性能 / 质量 / 成本）归类：任何方案只能牺牲 1 个维度、满足另外 2 个。
 
-### Is not
+### is not
 
 不是万能分类法；只用于「比较项归类」，不做选型推荐。
 
-## Gates
+### input
 
-### Gate 1
+- 一组可比较的 item（≥2 个）。
 
-**Q:** 用户是否给了一组可比较的 item（≥2 个）？
-   **Fail:** 先要 item 列表；只有一个 item 时说明 EQC 归类不适用。
+## rules
 
-## Constraints
-
-### Must
+### must
 
 1. 每个 item 必须归到 EQ / EC / QC 之一（性能+质量 / 性能+成本 / 质量+成本）。
 2. 必须写明牺牲的是哪一维、满足的是哪两维。
 3. 只归类，不给选型推荐；需要推荐走 choose。
 
-### Must not
+### must not
 
 1. 禁止把 item 同时归到两个类别。
 2. 禁止用「都重要」/「看场景」逃避归类。
 
-## Workflow
+## workflow
 
-### Split
+### split
+
+**gate:** 用户给了 ≥2 个可比较 item；只有一个时说明 EQC 归类不适用。
 
 1. 把 item 拆成性能 / 质量 / 成本三个轴。
 2. 找出它明显牺牲的 1 个轴。
 
-### Classify
+### classify
 
 1. 按牺牲轴归类：牺牲质量 → EC；牺牲成本 → EQ；牺牲性能 → QC。
 2. 用一句话写清「牺牲 X，满足 Y+Z」。
 
-## Output
+## output
 
-### Template
+**交付：** 一张 EQC 归类表。
+
+### template
 
 ```markdown
 | item | EQC | 牺牲 | 满足 |

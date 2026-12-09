@@ -17,24 +17,24 @@ description: >
 
 在以下场景触发检查：
 
-1. **浮点数比较** — 看到 `==` 或 `!=` 作用于 `float32`/`float64`
-2. **slice 切分后 append** — 看到 `s[:n]` 后跟 `append`
-3. **大 slice 切小子串** — 看到 `s[:n]` 且 `n << cap(s)`
-4. **大字符串切子串** — 看到 `s[:n]` 且 `s` 来自外部输入或大文件
-5. **map 频繁增删** — 看到 `delete(m, k)` 在循环中
-6. **switch/select 内 break** — 看到 `break` 在 `switch` 或 `select` 块内
-7. **返回具体指针类型作为 error** — 看到 `func() *MyError` 返回给 `error` 接口
-8. **Docker/K8S 部署** — 看到 `Dockerfile` 或 `GOMAXPROCS` 相关配置
-9. **time.After 在循环中** — 看到 `time.After` 在 `for` 或 `select` 块内
-10. **JSON 大整数/零值** — 看到 `int64` 字段反序列化 JSON，或 `omitempty` 用于零值有意义的字段
-11. **HTTP 默认 client** — 看到 `http.Get`/`http.Post` 直接调用，或 HTTP handler 中 `Write` 后无 `return`
-12. **字符串按 byte 操作** — 看到 `len(s)` 用于字符串、`s[i]` 索引、`s[:n]` 切片、`for i < len(s)` 遍历
-13. **defer + 命名返回值** — 看到 `defer` 函数修改命名返回值
-14. **sync.Cond** — 看到 goroutine 忙等轮询共享变量，或需要 Broadcast/Signal 通知的场景
-15. **fmt.Sprintf 触发 Stringer** — 看到 `%v`/`%s` 作用于可能有锁的类型
-16. **struct 内存布局** — 看到高频分配的 struct 有很多字段，或多 goroutine 写同一 struct 不同字段
-17. **测试用 sleep** — 看到 `time.Sleep` 在测试中等待异步结果
-18. **getter/setter 惯性** — 看到 Go 代码中为每个字段写 `GetXxx()`/`SetXxx()` 方法
+- **浮点数比较** — 看到 `==` 或 `!=` 作用于 `float32`/`float64`
+- **slice 切分后 append** — 看到 `s[:n]` 后跟 `append`
+- **大 slice 切小子串** — 看到 `s[:n]` 且 `n << cap(s)`
+- **大字符串切子串** — 看到 `s[:n]` 且 `s` 来自外部输入或大文件
+- **map 频繁增删** — 看到 `delete(m, k)` 在循环中
+- **switch/select 内 break** — 看到 `break` 在 `switch` 或 `select` 块内
+- **返回具体指针类型作为 error** — 看到 `func() *MyError` 返回给 `error` 接口
+- **Docker/K8S 部署** — 看到 `Dockerfile` 或 `GOMAXPROCS` 相关配置
+- **time.After 在循环中** — 看到 `time.After` 在 `for` 或 `select` 块内
+- **JSON 大整数/零值** — 看到 `int64` 字段反序列化 JSON，或 `omitempty` 用于零值有意义的字段
+- **HTTP 默认 client** — 看到 `http.Get`/`http.Post` 直接调用，或 HTTP handler 中 `Write` 后无 `return`
+- **字符串按 byte 操作** — 看到 `len(s)` 用于字符串、`s[i]` 索引、`s[:n]` 切片、`for i < len(s)` 遍历
+- **defer + 命名返回值** — 看到 `defer` 函数修改命名返回值
+- **sync.Cond** — 看到 goroutine 忙等轮询共享变量，或需要 Broadcast/Signal 通知的场景
+- **fmt.Sprintf 触发 Stringer** — 看到 `%v`/`%s` 作用于可能有锁的类型
+- **struct 内存布局** — 看到高频分配的 struct 有很多字段，或多 goroutine 写同一 struct 不同字段
+- **测试用 sleep** — 看到 `time.Sleep` 在测试中等待异步结果
+- **getter/setter 惯性** — 看到 Go 代码中为每个字段写 `GetXxx()`/`SetXxx()` 方法
 
 ## 核心规则
 
@@ -123,17 +123,14 @@ func doSomething() error { // 不是 *MyError
 
 详见 [references/nil-semantics.md](references/nil-semantics.md)
 
-### 7. 容器化环境必须设置 GOMAXPROCS/GOMEMLIMIT
+### 7. 容器化环境需要设置 GOMEMLIMIT（GOMAXPROCS 视 Go 版本）
 
-Go 不自动感知 cgroup 限制。Docker/K8S 中必须显式配置。
+Go 1.25+ 在 Linux 上默认按容器 cgroup 的 CPU 带宽限制设置 `GOMAXPROCS`，并会随限制变化更新；手动设置 `GOMAXPROCS` 会关闭这一行为。只有 Go <1.25 或需要固定并发度时，才显式设置 `GOMAXPROCS`（或使用 `automaxprocs`）。`GOMEMLIMIT` 仍不会被自动推导，必须显式设置（或使用 `automemlimit`）。
 
 ```dockerfile
-# ✅
-ENV GOMAXPROCS=4
+# ✅ Go 1.25+：GOMAXPROCS 自动跟随 cgroup CPU limit，只需设置内存上限
 ENV GOMEMLIMIT=1GiB
 ```
-
-或用 `automaxprocs` / `automemlimit`。
 
 详见 [references/container.md](references/container.md)
 
@@ -396,7 +393,7 @@ case <-time.After(5 * time.Second):
 
 详见 [references/time.md](references/time.md)
 
-### 18. 不用 pprof/trace 诊断性能
+### 18. 性能诊断用 pprof/trace
 
 benchmark 告诉你"慢了多少"，pprof 告诉你"慢在哪"，trace 告诉你"为什么慢"。
 

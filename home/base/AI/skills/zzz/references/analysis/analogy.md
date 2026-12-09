@@ -3,41 +3,36 @@ role: atom
 desc: 跨域生活隐喻助记；同一 case 贯穿细节（供 recall pipeline）
 ---
 
-## What
+## task
 
-### Is
+### is
 
 跨域、偏生活的隐喻，降低记忆成本。
 
-### Is not
+### is not
 
-异层同构（那是 `mapping`）、相关 topic 列表、竞品对比（那是 `vs`）。
+异层同构（那是 mapping）、相关 topic 列表、竞品对比（那是 vs）。
 
-## Gates
+## rules
 
-### Gate 1
+### must
 
-**Q:** 用户是否明确同意要类比、且有可挂的 gap？
-   **Fail:** status: skipped + 原因，不硬编
+1. 同一 case 贯穿：1–3 条类比挂在同一个具体故事/场景上展开细节对应。
+2. 针对 gap / 核心概念现写，不要倾倒素材库。
+3. 输出 1–3 条，土、好记、一句钉死对应。
 
-## Constraints
+### must not
 
-### Must
+1. 禁止以下三种假类比：
+   - 不同工具 mechanism 互相顶替（那是 mapping/vs 脏写法）；
+   - 只换说法重复定义、没有生活域；
+   - 品类全家桶（「凡 XX 都像 YY」）。
 
-1. ***同一 case 贯穿：1–3 条类比挂在同一个具体故事/场景上展开细节对应***
-2. 针对 gap / 核心概念现写，不要倾倒素材库
-3. 输出 1–3 条，土、好记、一句钉死对应
+## output
 
-### Must not
+**交付：** 1–3 条挂在同一 case 上的类比。
 
-1. ***禁止假类比***：不同工具 mechanism 互相顶替、只换说法重复定义、品类全家桶
-2. 用「不同工具的不同 mechanism」互相顶替类比（那是 mapping/vs 脏写法）
-3. 只换说法重复定义、没有生活域
-4. 品类全家桶（「凡 XX 都像 YY」）
-
-## Output
-
-### Template
+### template
 
 ```markdown
 ## artifact

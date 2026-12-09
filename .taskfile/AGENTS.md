@@ -65,6 +65,6 @@ reporting:
 
 ## 2) 通用规则与流程
 
-通用规则与流程已迁移到 skill：`taskfile-optimize`（路径：`home/base/AI/skills/taskfile-optimize/SKILL.md`）。
+通用规则与流程见 skill `taskfile-optimize`（路径：`home/base/AI/skills/taskfile-optimize/SKILL.md`）。
 
 本 AGENTS 仅保留本仓库的全局约束与接口稳定性要求。

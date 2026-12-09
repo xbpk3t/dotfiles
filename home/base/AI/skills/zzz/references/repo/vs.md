@@ -5,43 +5,51 @@ pipeline:
   - table2yml
 ---
 
-## What
+## task
 
-### Is
+### is
 
-给我画个 table 进行对比。慎重选择对比项，并告诉我为什么你做出这个判断。
+对同类竞品逐项 ✅/❌ 对比，并说明每个判断的依据。
 
-直接用 ✅、❌ 逐项对比并标记优劣。
+### is not
 
-## Constraints
+不是单个 repo 深入分析（repo）；不是工具形态裁决（tools-eval）。
 
-### Must
+### input
 
-1. 维度数量 4–8 个，每个维度说明「为何选这个维」
-2. 单元格必须是 ✅ 或 ❌ + 半句事实依据
-3. 结论 ≤3 条，若目标是 X 倾向 Y 要给出理由
+- 一组同类竞品/方案。
 
-### Must not
+## rules
+
+### must
+
+1. 维度数量 4–8 个，每个维度说明「为何选这个维」。
+2. 单元格必须是 ✅ 或 ❌ + 半句事实依据。
+3. 结论 ≤3 条；若目标是 X 倾向 Y 要给出理由。
+
+### must not
 
 1. 禁止无依据的主观形容词堆砌。
 
-## Workflow
+## workflow
 
-### Choose Dimensions
+### choose dimensions
 
 1. 列出维度表：维度 / 为何选这个维 / 不选哪些常见维（可选）。
 
-### Comparison Table
+### comparison table
 
 1. 行 = 方案，列 = 对比维度。
 
-### Output YAML
+### output yaml
 
-1. 对比表产出后，串行起 table2yml sub-agent 把表转成 YAML codeblock；并入位置见 Output。
+1. 对比表产出后，串行起 table2yml sub-agent 把表转成 YAML codeblock。
 
-## Output
+## output
 
-### Template
+**交付：** 对比表 + 结论 + table2yml 的 YAML。
+
+### template
 
 ```markdown
 | 维度 | 为何选这个维 | 不选哪些常见维（可选） |
@@ -52,6 +60,12 @@ pipeline:
 |------|-------|-------|-----|
 | 方案A | ✅/❌ + 依据 | ... | ... |
 
-## Conclusion
+## conclusion
 - 若目标是 X，倾向 Y，因为 …
+```
+
+```yaml
+- name: <方案A>
+  <维度1>: <值>
+  <维度2>: <值>
 ```

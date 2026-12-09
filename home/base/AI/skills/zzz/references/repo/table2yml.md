@@ -3,50 +3,52 @@ role: atom
 desc: 把 md 对比表格转扁平 YAML codeblock（用 miller，不用 AI 心算）
 ---
 
-## What
+## task
 
-### Is
+### is
 
 用 miller 把用户粘贴的 md 对比表格转成扁平 YAML list（`- name: <第一列值>`，其余列标题作 key）。
 
-### Is not
+### is not
 
-不是 AI 心算转换（会漂移/幻觉）
-不是 json/csv 转换
-不做多表拆分（一次一个表）
+不是 AI 心算转换（会漂移/幻觉）；不是 json/csv 转换；不做多表拆分（一次一个表）。
 
-## Constraints
+### input
 
-### Must
+- 用户消息里的一个 md 对比表格。
+
+## rules
+
+### must
 
 1. 值保持字符串，不手动加引号（miller 输出即合法 YAML）。
 2. 只在输出中标注 YAML codeblock（````yaml ````）。
 
-### Must not
+### must not
 
-1. 禁止 AI 手写 YAML（必须走 miller 命令）
-2. 禁止嵌套 key（key 仅一层）
+1. 禁止 AI 手写 YAML（必须走 miller 命令）。
+2. 禁止嵌套 key（key 仅一层）。
 
-## Workflow
+## workflow
 
-### Persist Table
+### persist table
 
-1. 把用户消息里的 md 表格原样写入临时文件 `/tmp/t2yml.md`（含表头行）
+1. `tmp=$(mktemp)`；把用户消息里的 md 表格原样写入 `$tmp`（含表头行）。
 
-### Miller Conversion
+### miller conversion
 
-1. 用 `nix run nixpkgs#miller -- --m2y rename <第一列>,name /tmp/t2yml.md` 生成 YAML。
+1. 用 `nix run nixpkgs#miller -- --m2y rename <第一列>,name "$tmp"` 生成 YAML。
 2. 列名含特殊字符直接按原文（rename 逗号分隔 `<列>,name`）。
 
-### No-Table Handling
+### no-table handling
 
-**Gate:** 用户消息中没有 md 表格
+**gate:** 用户消息中没有 md 表格 → 回复「请输入 Markdown 对比表格」并等待用户粘贴。
 
-1. 回复「请输入 Markdown 对比表格」并等待用户粘贴
+## output
 
-## Output
+**交付：** 一个扁平 YAML codeblock。
 
-### Template
+### template
 
 ```yaml
 - name: Rod

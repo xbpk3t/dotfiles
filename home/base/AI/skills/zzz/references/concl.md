@@ -1,39 +1,45 @@
 ---
 role: atom
-desc: 对话结构化总结（Metadata / Turn / 归并 / 决策）
+desc: 对话结构化总结（metadata / turn / 归并 / 决策）
 ---
 
-## What
+## task
 
-### Is
+### is
 
-按"一问一答"为一组，逐组处理 Metadata → Turn → 归并提炼 → 总结。
+按「一问一答」为一组，逐组处理 metadata → turn → 归并提炼 → 总结。
 
-## Constraints
+### input
 
-### Must
+- 对话历史 / 笔记 / 话题总结请求。
 
-1. 必须严格按照上述顺序输出，不可因内容多或话题统一而合并为散文
-2. 所有内容必须在 Turn 块中呈现，不可用话题标题作主结构
+## rules
 
-### Must not
+### must
+
+1. 按顺序输出，不可因内容多或话题统一而合并为散文。
+2. 所有内容在 turn 块中呈现，不可用话题标题作主结构。
+
+### must not
 
 1. 不得原样输出任何密码、token、私钥、cookie、连接串凭据；必须替换为 [REDACTED]。
 
-## Workflow
+## workflow
 
-### Topic Summary Input
+### summary input
 
-**Gate:** 输入为话题总结请求（如"总结与 X 相关的讨论"）
+**gate:** 输入为话题总结请求（如「总结与 X 相关的讨论」）。
 
-1. 先搜索对话历史/笔记/代码中与话题相关的显式问答对 → 逐对映射为一个 Turn 块
-2. 若无显式问答，将材料拆解为隐含问答对
+1. 搜索对话历史/笔记/代码中与话题相关的显式问答对 → 逐对映射为一个 Turn 块。
+2. 若无显式问答，将材料拆解为隐含问答对。
 3. 每组 Turn 按模板填写。
-4. Metadata 的 total_qas 按实际提取的 Q&A 对数量填写
+4. metadata 的 total_qas 按实际提取的 Q&A 对数量填写。
 
-## Output
+## output
 
-### Template
+**交付：** 一份结构化对话总结。
+
+### template
 
 ````markdown
 ## Metadata
