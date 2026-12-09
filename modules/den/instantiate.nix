@@ -177,7 +177,7 @@ in
       # den defaults a home's pkgs to `inputs.nixpkgs.legacyPackages.<system>`,
       # which has NO custom overlays. The legacy path uses mkPkgsForHost
       # (customPkgsOverlay + mcp-servers-nix + wowtype), and modules such as
-      # home/base/AI read `pkgs.voltagent-subagents` from it.
+      # home/base/AI rely on the packages those overlays add.
       pkgs = lib.mkDefault (specialArgsLib.mkPkgsForHost config.system (rawNode config));
 
       instantiate =

@@ -8,7 +8,6 @@
 }:
 let
   cfg = config.modules.AI.claude;
-  subagentSrc = "${pkgs.voltagent-subagents}";
 in
 {
   options.modules.AI.claude = with lib; {
@@ -53,14 +52,12 @@ in
           rules.instr = ./instr.md;
 
           agents = {
-            # 本地自定义 sub-agent
+            # 本地维护的 sub-agents（原 VoltAgent 社区版，正文已精简）
             debugger = ./agents/debugger.md;
-
-            # VoltAgent 社区 sub-agent（通过 nvfetcher 管理源码）
-            python-pro = "${subagentSrc}/categories/02-language-specialists/python-pro.md";
-            rust-engineer = "${subagentSrc}/categories/02-language-specialists/rust-engineer.md";
-            frontend-developer = "${subagentSrc}/categories/01-core-development/frontend-developer.md";
-            code-reviewer = "${subagentSrc}/categories/04-quality-security/code-reviewer.md";
+            python-pro = ./agents/python-pro.md;
+            rust-engineer = ./agents/rust-engineer.md;
+            frontend-developer = ./agents/frontend-developer.md;
+            code-reviewer = ./agents/code-reviewer.md;
           };
 
           # https://x.com/xiangxiang103/status/2043612207175602671 cc 稳定不降智的技巧：换稳定性：关掉超长上下文、adaptive thinking、auto memory，确实更像“固定档位”了。适合长任务复现，但一般会牺牲一点探索效率。

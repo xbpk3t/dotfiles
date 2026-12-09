@@ -235,7 +235,7 @@ assert lib.assertMsg (
         # - HM owns MCP via mcp-servers-nix + programs.claude-code.enableMcpIntegration;
         # - install would write imperative ~/.claude.json and fight Nix.
         # No hooks (SessionStart/PreCompact/UserPromptSubmit): index refresh is manual
-        #   `deja warmup` / `deja index`. Skill guidance is separate (Claude-only SKILL.md).
+        #   `deja warmup` / `deja index`. Tool guidance comes from the MCP server instructions.
         # Binary: Homebrew short-term. MCP spawn often lacks interactive PATH → abs path.
         # Follow-up: package deja-vu in flake and switch command to ${pkgs...}/bin/deja.
         deja = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {

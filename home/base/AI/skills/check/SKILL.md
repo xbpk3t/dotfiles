@@ -5,7 +5,7 @@ description: 验证链 — 角色对抗式技术文章交叉验证。写完IT文
 
 # Check
 
-> Vendored from gitee.com/qiyisoft001/verify-chain (pin a7506f2) with local path policy for LUC-284.
+> Vendored from gitee.com/qiyisoft001/verify-chain.
 
 ## 触发条件
 

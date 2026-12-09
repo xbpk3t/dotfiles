@@ -38,3 +38,7 @@ terraform.rc
 
 # Terramate cache
 .terramate-cache/
+
+# Local Cloudflare inventory snapshots (written by `task tf:inventory`);
+# infra/AGENTS.md and infra/README.md already assume this path is ignored.
+.inventory/
