@@ -26,6 +26,33 @@ in
     ./hardware.nix
   ];
 
+  # 启动契约：initrd 必须能认出 virtio 根盘（/dev/vda）；否则 reboot 后卡在
+  # by-partlabel/NIXOS_ROOT（2026-04-28 两台 VPS 同时失联的形态）。
+  #
+  # Why 写在 base 的 default.nix：
+  #   - 所有 VPS 共用这一份，不需要每台 meta.nix 重复声明；
+  #   - 和 hardware.nix 的模块列表分文件，删列表不会连同契约一起消失；
+  #   - 断言的是「生效值」（config.*），不是源码文本，所以 facter 接管、
+  #     列表被删、上游默认列表变化都会在 eval 期红。
+  assertions = [
+    {
+      assertion =
+        let
+          effective = config.boot.initrd.availableKernelModules ++ config.boot.initrd.kernelModules;
+        in
+        builtins.all (m: builtins.elem m effective) [
+          "virtio_pci"
+          "virtio_blk"
+          "virtio_scsi"
+          "virtio_net"
+        ];
+      message = ''
+        VPS initrd 缺少 virtio 驱动：reboot 后会卡在 by-partlabel/NIXOS_ROOT。
+        检查 hosts/_base/nixos-vps/hardware.nix 的 boot.initrd.*（见 2026-04-28 复盘）。
+      '';
+    }
+  ];
+
   # 引导器与 vpsLayout 是同一套假设：grub 装到 vda、ESP 挂 /boot/efi。
   # 若 host 同时 import desktop base 并关掉 vpsLayout，引导配置必须一起
   # 关掉，否则 grub 会往 /dev/vda 装、ESP 路径却指向 desktop 布局的 /boot。

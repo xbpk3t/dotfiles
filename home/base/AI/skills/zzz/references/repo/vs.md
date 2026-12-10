@@ -1,8 +1,6 @@
 ---
 role: composite
 desc: 同类竞品逐项 ✅❌ 对比；输出阶段串行调度 table2yml
-pipeline:
-  - table2yml
 ---
 
 ## task
@@ -15,10 +13,6 @@ pipeline:
 
 不是单个 repo 深入分析（repo）；不是工具形态裁决（tools-eval）。
 
-### input
-
-- 一组同类竞品/方案。
-
 ## rules
 
 ### must
@@ -27,27 +21,21 @@ pipeline:
 2. 单元格必须是 ✅ 或 ❌ + 半句事实依据。
 3. 结论 ≤3 条；若目标是 X 倾向 Y 要给出理由。
 
-### must not
-
-1. 禁止无依据的主观形容词堆砌。
-
 ## workflow
 
 ### choose dimensions
 
-1. 列出维度表：维度 / 为何选这个维 / 不选哪些常见维（可选）。
+列出维度表：维度 / 为何选这个维 / 不选哪些常见维（可选）。
 
 ### comparison table
 
-1. 行 = 方案，列 = 对比维度。
+行 = 方案，列 = 对比维度。
 
-### output yaml
+### conclusion
 
-1. 对比表产出后，串行起 table2yml sub-agent 把表转成 YAML codeblock。
+做出“场景化条件判断”
 
 ## output
-
-**交付：** 对比表 + 结论 + table2yml 的 YAML。
 
 ### template
 
@@ -62,10 +50,4 @@ pipeline:
 
 ## conclusion
 - 若目标是 X，倾向 Y，因为 …
-```
-
-```yaml
-- name: <方案A>
-  <维度1>: <值>
-  <维度2>: <值>
 ```

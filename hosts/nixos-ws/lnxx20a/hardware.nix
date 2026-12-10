@@ -3,9 +3,17 @@
 { lib, pkgs, ... }:
 {
   # TODO(lnxx20a): 到货后：
-  #   1. sudo nix run .#nixos-facter -- -o hosts/nixos-ws/lnxx20a/facter.json
-  #   2. hardware.facter.reportPath = ./facter.json;
-  #   3. 用实际 UUID/分区替换下面的占位。
+  # nixos-facter：到货后再接。report 只能在跑起来的机器上采，所以首次装机必须
+  # 不依赖它（先装、确认能开机，再接 facter）：
+  #   1. 用当前配置装机，确认能启动
+  #   2. sudo nix run nixpkgs#nixos-facter -- -o hosts/nixos-ws/lnxx20a/facter.json
+  #   3. 取消下面一行注释，并删掉本文件里的 cpu.updateMicrocode /
+  #      enableRedistributableFirmware 手写项（facter 也会 mkDefault 它们，
+  #      两处同优先级会 eval 冲突）
+  #
+  # 用字面路径：report 缺失即 eval 报错。不要用 pathExists → null 的 helper
+  # 包一层，那会把「facter 没生效」变回静默状态（2026-04-28 的根因）。
+  # hardware.facter.reportPath = ./facter.json;
 
   # 固件与 CPU 微码：笔记本必需。缺固件会导致 Wi-Fi/蓝牙/显卡异常，
   # 缺微码则拿不到已知 CPU 漏洞的缓解补丁。VPS 层显式 mkForce false，不受影响。
