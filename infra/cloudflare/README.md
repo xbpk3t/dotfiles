@@ -33,26 +33,26 @@ Cloudflare 先走 `inventory -> ownership -> import/adopt -> managed stacks` 的
 脚本运行时通过环境变量注入，不把 token 写入仓库：
 
 - `CF_API_TOKEN` 或 `CLOUDFLARE_API_TOKEN`
-- `CF_ACCOUNT_ID`
-- `CF_ZONE_ID`
+- `CLOUDFLARE_ACCOUNT_ID`
+- `CLOUDFLARE_ZONE_ID`
 
 Cloudflare stacks 的 remote state 则单独走 R2 backend：
 
-- `CF_R2_AK`
-- `CF_R2_SK`
+- `R2_ACCESS_KEY_ID`
+- `R2_SECRET_ACCESS_KEY`
 
 说明：
 
 - provider 读的是 `CLOUDFLARE_API_TOKEN`
 - inventory task 会把 `CLOUDFLARE_API_TOKEN` 透明映射给脚本需要的 `CF_API_TOKEN`
-- OpenTofu backend 底层仍然读 `AWS_*`，但 task 会把 `CF_R2_AK` / `CF_R2_SK` 透明映射过去
+- OpenTofu backend 底层仍然读 `AWS_*`，但 task 会把 `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` 透明映射过去
 
 ## 运行方式
 
 ```bash
 export CF_API_TOKEN="..."
-export CF_ACCOUNT_ID="..."
-export CF_ZONE_ID="..."
+export CLOUDFLARE_ACCOUNT_ID="..."
+export CLOUDFLARE_ZONE_ID="..."
 
 task tf:cf:inventory   # 或直接 nu infra/.taskfile/cloudflare-inventory.nu
 ```

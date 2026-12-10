@@ -57,10 +57,10 @@ tasks:
     preconditions:
       - sh: test -d "{{.USER_WORKING_DIR}}/{{.STACK}}"
         msg: "STACK 必须是相对仓库根目录的有效路径"
-      - sh: test -n "${CF_R2_AK:-}"
-        msg: "plan 需要 Cloudflare R2 backend 凭据，请提供 CF_R2_AK"
-      - sh: test -n "${CF_R2_SK:-}"
-        msg: "plan 需要 Cloudflare R2 backend 凭据，请提供 CF_R2_SK"
+      - sh: test -n "${R2_ACCESS_KEY_ID:-}"
+        msg: "plan 需要 Cloudflare R2 backend 凭据，请提供 R2_ACCESS_KEY_ID"
+      - sh: test -n "${R2_SECRET_ACCESS_KEY:-}"
+        msg: "plan 需要 Cloudflare R2 backend 凭据，请提供 R2_SECRET_ACCESS_KEY"
       - sh: |
           case "{{.STACK}}" in
             */cloudflare/*) test -n "${CLOUDFLARE_API_TOKEN:-}" ;;
@@ -69,8 +69,8 @@ tasks:
           esac
         msg: "plan 需要 stack 对应 provider token：CLOUDFLARE_API_TOKEN 或 TAILSCALE_API_KEY"
     env:
-      AWS_ACCESS_KEY_ID: "{{.CF_R2_AK}}"
-      AWS_SECRET_ACCESS_KEY: "{{.CF_R2_SK}}"
+      AWS_ACCESS_KEY_ID: "{{.R2_ACCESS_KEY_ID}}"
+      AWS_SECRET_ACCESS_KEY: "{{.R2_SECRET_ACCESS_KEY}}"
       CLOUDFLARE_API_TOKEN: "{{.CLOUDFLARE_API_TOKEN}}"
       TAILSCALE_API_KEY: "{{.TAILSCALE_API_KEY}}"
     cmds:
@@ -84,18 +84,18 @@ tasks:
         - TAG
     dir: "{{.USER_WORKING_DIR}}"
     preconditions:
-      - sh: test -n "${CF_R2_AK:-}"
-        msg: "plan 需要 Cloudflare R2 backend 凭据，请提供 CF_R2_AK"
-      - sh: test -n "${CF_R2_SK:-}"
-        msg: "plan 需要 Cloudflare R2 backend 凭据，请提供 CF_R2_SK"
+      - sh: test -n "${R2_ACCESS_KEY_ID:-}"
+        msg: "plan 需要 Cloudflare R2 backend 凭据，请提供 R2_ACCESS_KEY_ID"
+      - sh: test -n "${R2_SECRET_ACCESS_KEY:-}"
+        msg: "plan 需要 Cloudflare R2 backend 凭据，请提供 R2_SECRET_ACCESS_KEY"
       - sh: |
           stacks="$(terramate list --tags "{{.TAG}}")"
           case "$stacks" in */cloudflare/*) test -n "${CLOUDFLARE_API_TOKEN:-}" || exit 1 ;; esac
           case "$stacks" in */tailscale/*) test -n "${TAILSCALE_API_KEY:-}" || exit 1 ;; esac
         msg: "plan TAG 需要所选 stacks 对应 provider token：CLOUDFLARE_API_TOKEN 或 TAILSCALE_API_KEY"
     env:
-      AWS_ACCESS_KEY_ID: "{{.CF_R2_AK}}"
-      AWS_SECRET_ACCESS_KEY: "{{.CF_R2_SK}}"
+      AWS_ACCESS_KEY_ID: "{{.R2_ACCESS_KEY_ID}}"
+      AWS_SECRET_ACCESS_KEY: "{{.R2_SECRET_ACCESS_KEY}}"
       CLOUDFLARE_API_TOKEN: "{{.CLOUDFLARE_API_TOKEN}}"
       TAILSCALE_API_KEY: "{{.TAILSCALE_API_KEY}}"
     cmds:
@@ -113,10 +113,10 @@ tasks:
     preconditions:
       - sh: test -d "{{.USER_WORKING_DIR}}/{{.STACK}}"
         msg: "STACK 必须是相对仓库根目录的有效路径"
-      - sh: test -n "${CF_R2_AK:-}"
-        msg: "apply 需要 Cloudflare R2 backend 凭据，请提供 CF_R2_AK"
-      - sh: test -n "${CF_R2_SK:-}"
-        msg: "apply 需要 Cloudflare R2 backend 凭据，请提供 CF_R2_SK"
+      - sh: test -n "${R2_ACCESS_KEY_ID:-}"
+        msg: "apply 需要 Cloudflare R2 backend 凭据，请提供 R2_ACCESS_KEY_ID"
+      - sh: test -n "${R2_SECRET_ACCESS_KEY:-}"
+        msg: "apply 需要 Cloudflare R2 backend 凭据，请提供 R2_SECRET_ACCESS_KEY"
       - sh: |
           case "{{.STACK}}" in
             */cloudflare/*) test -n "${CLOUDFLARE_API_TOKEN:-}" ;;
@@ -125,8 +125,8 @@ tasks:
           esac
         msg: "apply 需要 stack 对应 provider token：CLOUDFLARE_API_TOKEN 或 TAILSCALE_API_KEY"
     env:
-      AWS_ACCESS_KEY_ID: "{{.CF_R2_AK}}"
-      AWS_SECRET_ACCESS_KEY: "{{.CF_R2_SK}}"
+      AWS_ACCESS_KEY_ID: "{{.R2_ACCESS_KEY_ID}}"
+      AWS_SECRET_ACCESS_KEY: "{{.R2_SECRET_ACCESS_KEY}}"
       CLOUDFLARE_API_TOKEN: "{{.CLOUDFLARE_API_TOKEN}}"
       TAILSCALE_API_KEY: "{{.TAILSCALE_API_KEY}}"
     cmds:
@@ -145,13 +145,13 @@ tasks:
     preconditions:
       - sh: test -d "{{.USER_WORKING_DIR}}/{{.STACK}}"
         msg: "STACK 必须是相对仓库根目录的有效路径"
-      - sh: test -n "${CF_R2_AK:-}"
-        msg: "state-rm 需要 Cloudflare R2 backend 凭据，请提供 CF_R2_AK"
-      - sh: test -n "${CF_R2_SK:-}"
-        msg: "state-rm 需要 Cloudflare R2 backend 凭据，请提供 CF_R2_SK"
+      - sh: test -n "${R2_ACCESS_KEY_ID:-}"
+        msg: "state-rm 需要 Cloudflare R2 backend 凭据，请提供 R2_ACCESS_KEY_ID"
+      - sh: test -n "${R2_SECRET_ACCESS_KEY:-}"
+        msg: "state-rm 需要 Cloudflare R2 backend 凭据，请提供 R2_SECRET_ACCESS_KEY"
     env:
-      AWS_ACCESS_KEY_ID: "{{.CF_R2_AK}}"
-      AWS_SECRET_ACCESS_KEY: "{{.CF_R2_SK}}"
+      AWS_ACCESS_KEY_ID: "{{.R2_ACCESS_KEY_ID}}"
+      AWS_SECRET_ACCESS_KEY: "{{.R2_SECRET_ACCESS_KEY}}"
     cmds:
       - tofu init -reconfigure -input=false
       - tofu state rm '{{.ADDRESS}}'

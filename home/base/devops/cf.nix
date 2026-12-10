@@ -1,23 +1,32 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.modules.devops.cf;
 in
 {
   options.modules.devops.cf.enable =
-    lib.mkEnableOption "Cloudflare env vars (CF_ACCOUNT / CF_ZONE / R2 / API token)";
+    lib.mkEnableOption "Cloudflare CLI + standard env (CLOUDFLARE_* / R2 S3 credentials)";
 
-  config.home.sessionVariables = lib.mkIf cfg.enable {
-    # 保留短名字，方便手工排查或临时脚本使用。
-    CF_ACCOUNT = "$(cat ${config.sops.secrets.CF_ACCOUNT.path})";
-    CF_ZONE = "$(cat ${config.sops.secrets.CF_ZONE.path})";
-    CF_R2_AK = "$(cat ${config.sops.secrets.CF_R2_AK.path})";
-    CF_R2_SK = "$(cat ${config.sops.secrets.CF_R2_SK.path})";
+  config = lib.mkIf cfg.enable {
+    home.packages = [ pkgs.cf ];
 
-    # docs-cli / wiki digest 使用的标准名字。
-    R2_AK = "$(cat ${config.sops.secrets.CF_R2_AK.path})";
-    R2_SK = "$(cat ${config.sops.secrets.CF_R2_SK.path})";
-    R2_ENDPOINT = "https://$(cat ${config.sops.secrets.CF_ACCOUNT.path}).r2.cloudflarestorage.com";
+    home.sessionVariables = {
+      # Cloudflare CLI / Terraform / provider 统一使用的标准变量名。
+      CLOUDFLARE_ACCOUNT_ID = "$(cat ${config.sops.secrets.CF_ACCOUNT.path})";
+      CLOUDFLARE_ZONE_ID = "$(cat ${config.sops.secrets.CF_ZONE.path})";
+      CLOUDFLARE_API_TOKEN = "$(cat ${config.sops.secrets.CLOUDFLARE_API_TOKEN.path})";
 
-    CLOUDFLARE_API_TOKEN = "$(cat ${config.sops.secrets.CLOUDFLARE_API_TOKEN.path})";
+      # R2 的 S3 兼容凭据；Taskfile 在调用 Terraform backend / rclone 时再映射到 AWS_*。
+      R2_ACCESS_KEY_ID = "$(cat ${config.sops.secrets.CF_R2_AK.path})";
+      R2_SECRET_ACCESS_KEY = "$(cat ${config.sops.secrets.CF_R2_SK.path})";
+      R2_ENDPOINT_URL = "https://$(cat ${config.sops.secrets.CF_ACCOUNT.path}).r2.cloudflarestorage.com";
+
+      # cf 的匿名遥测默认开启，与仓库其它工具保持一致关掉。
+      CF_SEND_TELEMETRY = "false";
+    };
   };
 }

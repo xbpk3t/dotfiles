@@ -132,7 +132,7 @@ task tf:check
 
 | Secret | 用途 |
 | --- | --- |
-| `CF_R2_AK` / `CF_R2_SK` | R2 S3-compatible backend 凭据 |
+| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | R2 S3-compatible backend 凭据 |
 | `CLOUDFLARE_API_TOKEN` | Cloudflare provider token |
 | `TAILSCALE_API_KEY` | Tailscale provider token |
 
@@ -143,7 +143,7 @@ locking（OpenTofu 1.13.9 实测可用），不再需要 DynamoDB 锁表。workf
 ### Token 权限
 
 - **plan / drift**：Cloudflare Email Routing / DNS / Workers 的 Read
-  权限即可；R2 state backend 需要 `CF_R2_AK` / `CF_R2_SK` 的读写。
+  权限即可；R2 state backend 需要 `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` 的读写。
 - **apply**：上述资源需要 Edit 权限；`CLOUDFLARE_API_TOKEN` 在 GitHub 里必须
   使用 write token。
 - 本地 / CI 的 `CLOUDFLARE_API_TOKEN` 来自 SOPS `cf/token/all`

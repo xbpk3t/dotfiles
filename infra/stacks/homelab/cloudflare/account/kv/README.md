@@ -23,8 +23,8 @@ task tf:terranix
 
 ```bash
 export CLOUDFLARE_API_TOKEN="..."
-export CF_R2_AK="..."
-export CF_R2_SK="..."
+export R2_ACCESS_KEY_ID="..."
+export R2_SECRET_ACCESS_KEY="..."
 tofu init -reconfigure -input=false
 tofu plan -input=false
 ```

@@ -13,9 +13,9 @@ use ../../.taskfile/.nu/mod.nu [
 ]
 
 def cf-token []: nothing -> string {
-    let token = ($env.CF_API_TOKEN? | default '')
+    let token = ($env.CLOUDFLARE_API_TOKEN? | default '')
     if ($token | is-empty) {
-        fail 'CF_API_TOKEN is required'
+        fail 'CLOUDFLARE_API_TOKEN is required'
     }
     $token
 }
@@ -100,14 +100,14 @@ def run-inventory [date_stamp: path, --dry-run]: nothing -> nothing {
     let raw_dir = ($out_dir | path join 'raw')
     assert-under $infra_dir $out_dir | ignore
 
-    let cf_account = ($env.CF_ACCOUNT_ID? | default '')
-    let cf_zone = ($env.CF_ZONE_ID? | default '')
+    let cf_account = ($env.CLOUDFLARE_ACCOUNT_ID? | default '')
+    let cf_zone = ($env.CLOUDFLARE_ZONE_ID? | default '')
 
     if ($cf_account | is-empty) {
-        fail 'CF_ACCOUNT_ID is required'
+        fail 'CLOUDFLARE_ACCOUNT_ID is required'
     }
     if ($cf_zone | is-empty) {
-        fail 'CF_ZONE_ID is required'
+        fail 'CLOUDFLARE_ZONE_ID is required'
     }
 
     let single_resources = [
@@ -128,7 +128,7 @@ def run-inventory [date_stamp: path, --dry-run]: nothing -> nothing {
     ]
 
     if $dry_run {
-        let token_state = if (($env.CF_API_TOKEN? | default '') | is-empty) { 'missing' } else { 'set' }
+        let token_state = if (($env.CLOUDFLARE_API_TOKEN? | default '') | is-empty) { 'missing' } else { 'set' }
         let requests = (
             ($single_resources | each {|resource| $'http get https://api.cloudflare.com/client/v4/($resource.path)' })
             ++ ($paginated_resources | each {|resource| $'paginated: http get https://api.cloudflare.com/client/v4/($resource.path)' })

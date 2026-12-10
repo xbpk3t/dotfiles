@@ -11,13 +11,9 @@ tasks:
     preconditions:
       - sh: test -n "${CLOUDFLARE_API_TOKEN:-}"
         msg: "必须先提供 CLOUDFLARE_API_TOKEN"
-      - sh: test -n "${CF_ACCOUNT_ID:-}"
-        msg: "必须先提供 CF_ACCOUNT_ID"
-      - sh: test -n "${CF_ZONE_ID:-}"
-        msg: "必须先提供 CF_ZONE_ID"
-    env:
-      CF_API_TOKEN: "{{.CLOUDFLARE_API_TOKEN}}"
-      CF_ACCOUNT_ID: "{{.CF_ACCOUNT_ID}}"
-      CF_ZONE_ID: "{{.CF_ZONE_ID}}"
+      - sh: test -n "${CLOUDFLARE_ACCOUNT_ID:-}"
+        msg: "必须先提供 CLOUDFLARE_ACCOUNT_ID"
+      - sh: test -n "${CLOUDFLARE_ZONE_ID:-}"
+        msg: "必须先提供 CLOUDFLARE_ZONE_ID"
     cmds:
       - nu .taskfile/cloudflare-inventory.nu {{.DATE}}
