@@ -1,6 +1,6 @@
 ---
-role: composite
-desc: 同类竞品逐项 ✅❌ 对比；输出阶段串行调度 table2yml
+role: atom
+desc: 同类竞品逐项 ✅❌ 对比；输出维度表 + 场景化结论
 ---
 
 ## task
@@ -36,6 +36,8 @@ desc: 同类竞品逐项 ✅❌ 对比；输出阶段串行调度 table2yml
 做出“场景化条件判断”
 
 ## output
+
+**交付：** 一张维度对比表 + 场景化结论。
 
 ### template
 
