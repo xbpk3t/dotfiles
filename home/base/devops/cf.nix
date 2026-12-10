@@ -12,7 +12,9 @@ in
     lib.mkEnableOption "Cloudflare CLI + standard env (CLOUDFLARE_* / R2 S3 credentials)";
 
   config = lib.mkIf cfg.enable {
-    home.packages = [ pkgs.cf ];
+    # zsh-completions also ships a Cloud Foundry `_cf`; hiPrio lets cf's own
+    # zsh completion win the buildEnv collision instead of dropping it.
+    home.packages = [ (lib.hiPrio pkgs.cf) ];
 
     home.sessionVariables = {
       # Cloudflare CLI / Terraform / provider 统一使用的标准变量名。
