@@ -17,10 +17,6 @@
       "to": "cloudflare_dns_record.records[\"docs\"]"
     },
     {
-      "id": "1c07a1b84d8273f4dfa6c3adce513f94/6bc3b7e5f9391562ac7df710c3578362",
-      "to": "cloudflare_dns_record.records[\"dp\"]"
-    },
-    {
       "id": "1c07a1b84d8273f4dfa6c3adce513f94/e16cff5af9f8ec1e705fff3020a654f5",
       "to": "cloudflare_dns_record.records[\"mx_route1\"]"
     },
@@ -145,16 +141,6 @@
             "content": "100::",
             "id": "056c4cc7e02dfac9d69c9ff02d522314",
             "name": "docs.lucc.dev",
-            "priority": null,
-            "proxied": true,
-            "ttl": 1,
-            "type": "AAAA"
-          },
-          "dp": {
-            "comment": null,
-            "content": "100::",
-            "id": "6bc3b7e5f9391562ac7df710c3578362",
-            "name": "dp.lucc.dev",
             "priority": null,
             "proxied": true,
             "ttl": 1,

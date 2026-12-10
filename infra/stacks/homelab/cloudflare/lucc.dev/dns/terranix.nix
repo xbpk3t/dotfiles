@@ -123,12 +123,6 @@ let
       content = "\"v=spf1 include:_spf.mx.cloudflare.net ~all\"";
       proxied = false;
     };
-    dp = mkRecord {
-      id = "6bc3b7e5f9391562ac7df710c3578362";
-      name = "dp.lucc.dev";
-      type = "AAAA";
-      content = "100::";
-    };
   };
 
   # Tailscale-only 服务别名：DNS A 直接指向 relay 的 tailnet IP（DNS-only），
