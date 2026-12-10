@@ -7,8 +7,11 @@
 # 三层各管各的，不重叠。所以这里**不**开 `nix` ecosystem：flake.lock 已经由
 # 现有 cron 统一刷新，两套机制同时改它只会互相打架。
 #
-# 第一版刻意不加 `cooldown`：该字段只对部分 ecosystem 生效，先观察一轮
-# PR 的噪声和节奏，需要时再加。
+# cooldown：延迟「刚发布」的版本进入 PR，给撤回/下架留窗口。
+# github-actions 生态只吃 `default-days`（semver-*-days 只对 semver 生态生效）。
+# GitHub 本身还有隐式 3 天默认值，这里显式写成 7 天。
+# 注意它是软控制：dependabot 对 actions 有忽略 cooldown 的已知 bug
+# （dependabot-core#14645），所以 `uses:` 的版本/SHA 固定仍然要靠 review 兜底。
 version: 2
 
 updates:
@@ -20,6 +23,8 @@ updates:
       day: "monday"
       time: "09:00"
       timezone: "Asia/Shanghai"
+    cooldown:
+      default-days: 7
     # 所有 action 的 bump 合成一个 PR，减少 review 面。
     groups:
       github-actions:
