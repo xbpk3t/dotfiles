@@ -65,21 +65,7 @@ in
     infra.nezha.agent.uuid = "5b8a9ab4-6ed8-4e5d-9c45-03425b6b4644";
   };
 
-  # hm 机器的首次 bootstrap / 手动兜底经 agt mihomo 代理拉 GitHub
-  # （playbook 本身已走 hm 自己的 mihomo TUN，不再默认用这条路径）。
-  # mihomo 已 allow-lan + bind "*"，但防火墙只信任 Meta/lo；不放行
-  # tailscale0 会让 hm → agt:7890 的 SYN 被丢弃。
-  #
-  # 7890 对 tailscale0 放行，源限制交给 tailnet ACL：
-  # tag:hm → agt:7890。这里不再按 per-PA IP 做第二层过滤，
-  # 因此新增 hm 机器不需要改 agt 配置。该代理无认证，ACL 配错会扩大暴露面。
   networking.firewall = {
-    extraCommands = lib.mkIf (config.networking.firewall.backend == "iptables") ''
-      iptables -w -A nixos-fw -i tailscale0 -p tcp --dport 7890 -j nixos-fw-accept
-    '';
-    extraInputRules = lib.mkIf (config.networking.firewall.backend == "nftables") ''
-      iifname "tailscale0" tcp dport 7890 accept
-    '';
     # 只开 tailscale0 的 80/443；公网 80/443 由默认 firewall 关闭。
     interfaces.tailscale0.allowedTCPPorts = [
       80

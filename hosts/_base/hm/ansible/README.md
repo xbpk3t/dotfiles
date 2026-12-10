@@ -25,9 +25,7 @@ env is injected.
 The first install is special: the generation that installs mihomo cannot use
 it yet. Run `task nix:hm:first-contact NODES=<node>` with an operator key (or
 `--ask-pass` when the platform allows password auth); it installs nix-portable
-
-- herdr-core through the agt proxy (`http://100.66.22.92:7890`), falling back
-to direct egress if the proxy is unreachable. It also uploads the sops age key
+and herdr-core directly (no proxy). It also uploads the sops age key
 from `hm_age_key_src` (control node path; never in the repo) and, when
 `hm_ts_authkey_src` is set, installs/joins tailscale. After that, plain
 `task nix:deploy:hm` works. The PA's sshd may be key-only or password-enabled;

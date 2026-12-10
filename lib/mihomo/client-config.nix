@@ -103,8 +103,10 @@ let
     secret = secrets.clashSecret;
     external-ui = "${pkgs.zashboard}";
     mixed-port = 7890;
-    allow-lan = true;
-    bind-address = "*";
+    # 只服务本机（TUN 已覆盖全部流量，mixed-port 仅供本机工具）；
+    # 不再对 LAN/tailnet 提供代理入口，避免被其它设备当出口。
+    allow-lan = false;
+    bind-address = "127.0.0.1";
 
     tun = {
       enable = true;

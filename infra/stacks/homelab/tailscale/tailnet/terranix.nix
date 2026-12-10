@@ -189,13 +189,6 @@ let
         "tailscale.com/cap/relay" = [ ];
       };
     }
-    # hm 机器的首次 bootstrap / 手动兜底经 agt mihomo 代理拉 GitHub。
-    # 主机防火墙改为 tailscale0 全放行 7890；ACL 用 tag:hm 限制源。
-    {
-      src = [ "tag:hm" ];
-      dst = [ "agt" ];
-      ip = [ "7890" ];
-    }
     # NOTE(2026-11-21): 维护通道，不是最终信任模型。
     # agt 是公网 VPS；这里只允许 agt → macos-ws-mba:22，用于从 agt 部署/维护 Mac。
     # 等有固定的、可信的开发机后删除这条 grant，恢复 vps↛ws。
@@ -287,11 +280,6 @@ let
         accept = map (name: "${name}:80") serviceNames;
         # 8008 只给 macos-ws-mba，不随 tag:ws 扩散到手机。
         deny = [ "tag:svc:8008" ];
-      }
-      {
-        # 回归：hm 机器的 first-contact/build 依赖 agt mihomo 代理（7890）。
-        src = "tag:hm";
-        accept = [ "agt:7890" ];
       }
     ];
   };

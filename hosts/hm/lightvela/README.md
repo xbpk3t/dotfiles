@@ -40,10 +40,9 @@ C-Ansible/B generation:
   this is not managed by the repo.
 
 LUC-610 follow-up deployed `tag:hm` + `hm_join`, removed the per-host ACL
-alias/`hmPaIp`, and changed agt to allow 7890 from `tailscale0` (ACL
-`tag:hm → agt:7890`). The agt host was deployed; PA→agt proxy returns 200.
-`first-contact.yml` replaced `bootstrap.sh`; it is idempotent on this PA.
-`tf:plan` is clean.
+alias/`hmPaIp`. The agt 7890 proxy path was retired; first contact now uses
+direct egress. `first-contact.yml` replaced `bootstrap.sh`; it is idempotent
+on this PA. `tf:plan` is clean.
 
 ## Design
 
