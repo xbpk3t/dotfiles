@@ -7,7 +7,7 @@
 #      （hosts/nixos-ws/lnxx20a/default.nix）。/boot/efi 是 VPS 的 grub 形态，别照抄。
 #   2. 不建 EF02 分区：disko 的 gpt 只在存在 EF02 时才注入
 #      boot.loader.grub.devices，不建就不会碰 systemd-boot。
-#   3. 不留 swap：zram.nix 无条件开（priority=5，24G→memoryMax 4G）。
+#   3. 不留 swap：sysctl.nix 默认开 zram（priority=5，24G→memoryMax 4G）。
 #      磁盘 swap 优先级更低，只在 zram 也满时用，那时已无救。
 #   4. 子卷拆分服务于将来的 btrbk：@nix 要能单独排除，@log 要能在回滚根时保留。
 #

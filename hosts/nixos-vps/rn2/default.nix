@@ -125,7 +125,6 @@ in
 
   # 1 GiB budget guards. nix-tools still provides GC/cache/nixos-cli; only
   # the values that assume a larger box are overridden.
-  zramSwap.memoryPercent = lib.mkForce 25;
   users.users.${userMeta.username}.linger = lib.mkForce false;
 
   nix.settings = {

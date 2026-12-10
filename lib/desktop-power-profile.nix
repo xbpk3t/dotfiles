@@ -1,4 +1,4 @@
-# Desktop power profiles, keyed by the same vocabulary as `lib/vps-sysctl.nix`:
+# Desktop power profiles, keyed by the same vocabulary as `lib/kernel-tuning.nix`:
 # steady / bal / perf.
 #
 # TLP 1.9+ has three profiles and a naming trap: the parameter suffixes are

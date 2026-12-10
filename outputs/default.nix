@@ -195,7 +195,7 @@ assert lib.assertMsg (
       # nix-unit suites：单测与源码同目录，统一在此装配。
       nixUnitSuites = [
         (import ../lib/fleet/host-metadata-test.nix { inherit (mylib) fleet; })
-        (import ../lib/vps-sysctl-test.nix { inherit (mylib) vpsSysctl; })
+        (import ../lib/kernel-tuning-test.nix { inherit (mylib) kernelTuning; })
         (import ../lib/hardware-profile-test.nix { inherit (mylib) hardwareProfile; })
         (import ../lib/desktop-power-profile-test.nix { inherit (mylib) desktopPowerProfile; })
         (import ../lib/tailscale-test.nix { inherit lib; })
@@ -361,7 +361,7 @@ assert lib.assertMsg (
       #   Why: nix-unit 会在其 builder 的沙箱里重新求值 `self#tests.systems.<system>`，
       #   未注入的 input 会被当作“需重新 fetch 的 flake”，而沙箱无网络 → 直接失败；
       #   注入整组 inputs 就保证只在本机已 resolve 的 store 里取，零网络依赖。
-      # - `tests`：lib 纯函数/宿主不变量断言 suite（vps-sysctl、hardware-profile、fleet、tailscale、mihomo outbounds）.
+      # - `tests`：lib 纯函数/宿主不变量断言 suite（kernel-tuning、hardware-profile、fleet、tailscale、mihomo outbounds）.
       # allowNetwork：仅注入顶层 inputs 还不够 —— 本仓是大 flake，含非顶层、也
       # 不 follow nixpkgs 的间接 input（如 flake-parts 的子输入 nixpkgs-lib）。
       # check 沙箱内重求值 `self` 需要它们，却无网（CI 上 `Could not resolve host: github.com`）。

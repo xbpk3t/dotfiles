@@ -6,7 +6,7 @@ let
   #
   # 跨机拓扑 registry（node-keyed）
   fleet = import ./fleet { inherit lib; };
-  vpsSysctl = import ./vps-sysctl.nix { inherit lib; };
+  kernelTuning = import ./kernel-tuning.nix { inherit lib; };
   desktopPowerProfile = import ./desktop-power-profile.nix { inherit lib; };
   hardwareProfile = import ./hardware-profile.nix { inherit lib; };
   nixCacheSettings = import ./nix-cache-settings.nix;
@@ -36,7 +36,7 @@ in
 {
   inherit
     fleet
-    vpsSysctl
+    kernelTuning
     desktopPowerProfile
     hardwareProfile
     nixCacheSettings

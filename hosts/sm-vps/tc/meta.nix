@@ -20,7 +20,7 @@
     memGiB = 4;
     bwMbps = 6;
     # 跨境链路实测约 207ms（见下方 ssh opts 的注释）。hardware.rttMs 会进
-    # lib/vps-sysctl.nix 的 BDP 计算（buffer ≈ bw × rtt × 125）；写 30 会低估
+    # lib/kernel-tuning.nix 的 BDP 计算（buffer ≈ bw × rtt × 125）；写 30 会低估
     # 链路缓冲需求。用实测值，别填机房内 RTT。
     rttMs = 207;
   };

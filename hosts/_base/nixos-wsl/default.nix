@@ -17,8 +17,8 @@ in
   # - i18n：locale/timezone
   # - journald：日志策略
   # - openssh：sshd（WSL 内 Tailscale 节点/远程登录用）
-  # 不要整目录导入 modules/nixos/os：zram.nix 无条件开 zram，
-  # sysctl.nix 是 VPS 专用，core.nix 假设 bootloader。
+  # 不要整目录导入 modules/nixos/os：sysctl.nix 默认开 zram，
+  # 并面向有 hardware 事实的物理机/VPS，core.nix 假设 bootloader。
   imports = map mylib.relativeToRoot [
     "modules/nixos/os/user-group.nix"
     "modules/nixos/os/i18n.nix"

@@ -1,20 +1,21 @@
-# nix-unit suite：vps-sysctl 的内存/swap 与网络参数派生策略。
-# 被测：lib/vps-sysctl.nix（与源码同目录）。
+# nix-unit suite：kernel-tuning 的内存/swap 与网络参数派生策略。
+# 被测：lib/kernel-tuning.nix（与源码同目录）。
 #
 # 断言“内存规模 + swap 后端 -> 参数”的对应关系，防止跨主机回归：
 #   - zram + 小内存要更积极换出（swappiness=100）
 #   - 大内存 zram 保留默认倾向（60）
+#   - zram 压缩算法按内存 + CPU 余量选择（≤8G 且 >2 核 zstd，否则 lz4）
 #   - 无 zram 时按 SSD/HDD 回退
 #   - oom_kill_allocating_task / overcommit_memory 是显式策略，不按内存推导
 #   - 网络 buffer/BDP/conntrack 的阈值、分档与钳制
-{ vpsSysctl }:
+{ kernelTuning }:
 let
   base = {
     bwMbps = 1000;
     rttMs = 30;
     cpuCores = 4;
   };
-  sysctl = extra: vpsSysctl.mkSysctl (base // extra);
+  sysctl = extra: kernelTuning.mkSysctl (base // extra);
   # 网络侧默认 4GiB / perf；用 extra 覆盖 bwMbps、rttMs、mode。
   net = extra: sysctl ({ memGiB = 4; } // extra);
 in
@@ -58,52 +59,137 @@ in
   };
 
   testMemoryOomKillAllocatingTaskDefault = {
-    expr = (vpsSysctl.mkMemoryPolicy { })."vm.oom_kill_allocating_task";
+    expr = (kernelTuning.mkMemoryPolicy { })."vm.oom_kill_allocating_task";
     expected = 0;
   };
 
   testMemoryOomKillAllocatingTaskOptIn = {
     expr =
-      (vpsSysctl.mkMemoryPolicy {
+      (kernelTuning.mkMemoryPolicy {
         oomKillAllocatingTask = true;
       })."vm.oom_kill_allocating_task";
     expected = 1;
   };
 
   testMemoryOvercommitDefault = {
-    expr = (vpsSysctl.mkMemoryPolicy { })."vm.overcommit_memory";
+    expr = (kernelTuning.mkMemoryPolicy { })."vm.overcommit_memory";
     expected = 1;
   };
 
   testMemoryOvercommitOverride = {
     expr =
-      (vpsSysctl.mkMemoryPolicy {
+      (kernelTuning.mkMemoryPolicy {
         overcommitMemory = 0;
       })."vm.overcommit_memory";
     expected = 0;
   };
 
   testMemoryZramProfileSmall = {
-    expr = vpsSysctl.mkZramProfile { memGiB = 4; };
+    expr = kernelTuning.mkZramProfile {
+      memGiB = 4;
+      cpuCores = 4;
+    };
     expected = {
+      algorithm = "zstd";
+      priority = 5;
       memoryPercent = 50;
       memoryMax = 4 * 1024 * 1024 * 1024;
     };
   };
 
-  testMemoryZramProfileLarge = {
-    expr = vpsSysctl.mkZramProfile { memGiB = 16; };
+  testMemoryZramProfileTiny = {
+    expr = kernelTuning.mkZramProfile {
+      memGiB = 1;
+      cpuCores = 1;
+    };
     expected = {
+      algorithm = "lz4";
+      priority = 5;
+      memoryPercent = 25;
+      memoryMax = 4 * 1024 * 1024 * 1024;
+    };
+  };
+
+  # 内存小但有 CPU 余量时仍用 zstd。
+  testMemoryZramProfileTinyMultiCore = {
+    expr = kernelTuning.mkZramProfile {
+      memGiB = 1;
+      cpuCores = 4;
+    };
+    expected = {
+      algorithm = "zstd";
+      priority = 5;
+      memoryPercent = 25;
+      memoryMax = 4 * 1024 * 1024 * 1024;
+    };
+  };
+
+  testMemoryZramProfileLarge = {
+    expr = kernelTuning.mkZramProfile {
+      memGiB = 16;
+      cpuCores = 16;
+    };
+    expected = {
+      algorithm = "lz4";
+      priority = 5;
       memoryPercent = 25;
       memoryMax = 4 * 1024 * 1024 * 1024;
     };
   };
 
   testMemoryZramProfileUnknown = {
-    expr = vpsSysctl.mkZramProfile { };
+    expr = kernelTuning.mkZramProfile { };
     expected = {
+      algorithm = "lz4";
+      priority = 5;
       memoryPercent = 25;
       memoryMax = 4 * 1024 * 1024 * 1024;
+    };
+  };
+
+  # 算法边界：8G 仍走 zstd，9G 切到 lz4。
+  testMemoryZramProfileAlgorithmBoundary = {
+    expr = {
+      at8 =
+        (kernelTuning.mkZramProfile {
+          memGiB = 8;
+          cpuCores = 4;
+        }).algorithm;
+      at9 =
+        (kernelTuning.mkZramProfile {
+          memGiB = 9;
+          cpuCores = 4;
+        }).algorithm;
+    };
+    expected = {
+      at8 = "zstd";
+      at9 = "lz4";
+    };
+  };
+
+  # CPU 余量边界：<=2 核留 lz4，>2 核才用 zstd。
+  testMemoryZramProfileCoreGuard = {
+    expr = {
+      single =
+        (kernelTuning.mkZramProfile {
+          memGiB = 4;
+          cpuCores = 1;
+        }).algorithm;
+      dual =
+        (kernelTuning.mkZramProfile {
+          memGiB = 4;
+          cpuCores = 2;
+        }).algorithm;
+      quad =
+        (kernelTuning.mkZramProfile {
+          memGiB = 4;
+          cpuCores = 4;
+        }).algorithm;
+    };
+    expected = {
+      single = "lz4";
+      dual = "lz4";
+      quad = "zstd";
     };
   };
 

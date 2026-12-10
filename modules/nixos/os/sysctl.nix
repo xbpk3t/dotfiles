@@ -15,14 +15,19 @@ let
     if hardware == null then null else hardware.memGiB or null
   );
 
+  # zram 与 sysctl 同源：都从 hostMeta.hardware 派生。
+  memGiB = if hardware == null then null else hardware.memGiB or null;
+  cpuCores = if hardware == null then null else hardware.cpuCores or null;
+  zramProfile = mylib.kernelTuning.mkZramProfile { inherit memGiB cpuCores; };
+
   sysctl =
     (
       if hardware == null then
         # 无 hardware 事实时的保守基线；显式策略选项在下面统一叠加，
         # 否则没有 profile 的 host 设了策略会被静默忽略。
-        mylib.vpsSysctl.mkDefaultSysctl
+        mylib.kernelTuning.mkDefaultSysctl
       else
-        mylib.vpsSysctl.mkSysctl (
+        mylib.kernelTuning.mkSysctl (
           hardware
           // {
             inherit (cfg) mode;
@@ -30,7 +35,7 @@ let
           }
         )
     )
-    // mylib.vpsSysctl.mkMemoryPolicy {
+    // mylib.kernelTuning.mkMemoryPolicy {
       inherit (cfg) oomKillAllocatingTask overcommitMemory;
     };
 in
@@ -79,6 +84,16 @@ in
         message = "hostMeta.hardware must provide cpuCores, memGiB, bwMbps, rttMs (or be omitted)";
       }
     ];
+
+    # zram 的容量/算法/优先级与 sysctl 一样由硬件事实派生；
+    # 全部用 mkDefault，host 仍可用普通赋值覆盖。
+    zramSwap = {
+      enable = lib.mkDefault true;
+      algorithm = lib.mkDefault zramProfile.algorithm;
+      priority = lib.mkDefault zramProfile.priority;
+      memoryPercent = lib.mkDefault zramProfile.memoryPercent;
+      memoryMax = lib.mkDefault zramProfile.memoryMax;
+    };
 
     # 根据 hostMeta.hardware 动态生成 sysctl。
     # mkForce 确保覆盖 nixpkgs 默认 sysctl（如 fs.inotify.max_user_instances），

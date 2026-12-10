@@ -1,5 +1,6 @@
 ### Inspired by https://www.omnitt.com/
-# 也就是 根据VPS的网络参数，来生成优化后的kernel参数
+# 根据主机的硬件事实（内存/带宽/RTT/CPU）生成调优后的 kernel 参数。
+# 物理机、VPS、桌面共用，不再带 VPS 限定。
 #
 # https://github.com/emadtoranji/NetworkOptimizer/blob/main/optimize.sh
 # https://github.com/ylx2016/Linux-NetSpeed
@@ -19,7 +20,7 @@ let
   roundUp = x: align: ((x + align - 1) / align) * align;
   bdpBytes = bwMbps: rttMs: bwMbps * rttMs * 125;
 
-  # 小内存机器的分界点；swappiness 与 zram 容量共用，避免两处阈值漂移。
+  # 小内存机器的分界点；swappiness、zram 容量与压缩算法共用，避免阈值漂移。
   smallMemGiB = 8;
 
   # 连接跟踪参数：默认按内存增长并钳制；steady 在 modeTable 里覆盖。
@@ -485,14 +486,32 @@ let
       "vm.oom_kill_allocating_task" = if oomKillAllocatingTask then 1 else 0;
     };
 
-  # zram 设备大小策略：小内存机器多给压缩 swap；大内存机器少给并用 memoryMax 封顶。
+  # zram 策略：容量与压缩算法全部由 memGiB + cpuCores 派生，模块侧不再保留调优魔法值。
   # memoryMax 单位是 bytes（对应 NixOS zramSwap.memoryMax）。
+  #
+  # 算法取舍（低内存优先容量，但必须给 CPU 留余量）：
+  # - <=8G 且 >2 核：zstd，压缩比高约 20-40%，用余量 CPU 换有效 swap 容量；
+  # - <=8G 且 <=2 核：lz4，zram 压缩同步发生在 swap-out 路径，单/双核上
+  #   zstd 会和负载抢 CPU，容量收益抵不过换出延迟；
+  # - >8G：lz4，zram 基本只兜冷页，低延迟/低 CPU 更划算；
+  # - 未知内存/核数：lz4，保守，避免在未知 CPU 上放大换出开销。
+  # priority 只决定 zram 与磁盘 swap 的相对顺序，与内存规模无关，固定 5。
   mkZramProfile =
     {
       memGiB ? null,
+      cpuCores ? null,
     }:
+    let
+      small = memGiB != null && memGiB <= smallMemGiB;
+      # 1-2 核上 zstd 的同步压缩会和负载抢 CPU；容量收益抵不过换出延迟。
+      enoughCpu = cpuCores != null && cpuCores > 2;
+      # 1-2G 的机器绝对内存太小，50% 会挤占本就紧张的内存，保持 25%。
+      verySmall = memGiB != null && memGiB <= 2;
+    in
     {
-      memoryPercent = if memGiB != null && memGiB <= smallMemGiB then 50 else 25;
+      algorithm = if small && enoughCpu then "zstd" else "lz4";
+      priority = 5;
+      memoryPercent = if small && !verySmall then 50 else 25;
       memoryMax = 4 * 1024 * 1024 * 1024;
     };
 
