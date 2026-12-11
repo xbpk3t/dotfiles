@@ -22,9 +22,7 @@ with pkgs;
         # 用nix的mkOutOfStoreSymlink代替了
         # dotbot
 
-        # tags(desc): 代码质量 > URL提取检查 > 文本分析
-        prek
-
+        # prek 由 precommitTools 提供（本地与 CI 共用同一个 runner）
         xurls
         # tags(desc): 代码质量 > 链接校验 > 文档检查
         lychee

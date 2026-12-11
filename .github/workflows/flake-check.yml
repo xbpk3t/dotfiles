@@ -13,7 +13,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 两个 system 共用一份定义。aarch64-darwin 的 derivation 不能在 x86_64-linux 上
+  # 构建（platform mismatch），所以 darwin 腿只求值：`--no-build` 仍然会 eval
+  # 所有 check（包括 host-eval-*），这正是 darwin 侧需要的覆盖。
   flake-check:
+    name: flake-check (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: x86_64-linux
+            build: true
+          - system: aarch64-darwin
+            build: false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -26,19 +38,23 @@ jobs:
         uses: DeterminateSystems/magic-nix-cache-action@v15
 
       - name: Run flake checks
-        # CI 跑在 ubuntu (x86_64-linux)，能原生构建本仓库所有 x86_64-linux 的 check
-        # （host-eval 用 builtins.seq 剥离 store context，只走求值契约；libChecks 是全逻辑回归）。
-        # 曾误判为「上游漂移」而改用只跑 checks；实测旧 lock 下 flake check 对 x86_64-linux
-        # 完全健康（nix flake check --no-build exit 0），本地 darwin 无法构建是缺 linux
-        # builder 的环境限制，非仓库问题。故恢复标准 `nix flake check`。
-        run: nix flake check --accept-flake-config
+        # x86_64-linux 走完整构建：host-eval 用 builtins.seq 剥离 store context，
+        # 只走求值契约；libChecks 是全逻辑回归。
+        run: |
+          if [ "${{ matrix.build }}" = "true" ]; then
+            nix flake check --system ${{ matrix.system }} --accept-flake-config
+          else
+            nix flake check --system ${{ matrix.system }} --no-build --accept-flake-config
+          fi
 
       - name: Evaluate fleet topology
+        if: matrix.system == 'x86_64-linux'
         # topology.nix 的断言只在求值 topology output 时运行；nix flake check 不会碰它。
         # 只 eval 节点集合（不渲染 SVG），让节点覆盖/连接目标断言在 CI 生效。
         run: nix eval --accept-flake-config --impure --json '.#topology.x86_64-linux.config.nodes' --apply builtins.attrNames >/dev/null
 
       - name: Check flake.lock health
+        if: matrix.system == 'x86_64-linux'
         # flake-checker：只读检查三个 nixpkgs 输入的锁文件健康（非阻断，默认 exit 0）。
         # condition 覆盖 check-* 三项：
         #   - 新鲜度 <45 天（与 update-flake-lock 月度刷新节奏对齐）
@@ -51,3 +67,23 @@ jobs:
           nixpkgs-keys: nixpkgs,nixpkgs-darwin,nixpkgs-stable
           condition: "numDaysOld < 45 && (owner == 'NixOS' || owner == 'nixos')"
           send-statistics: false
+
+  # 每个已启用包自己的 closure 大小。数据来自 cache.nixos.org 的 narinfo，
+  # 不下载、不构建；规则和名单在 .taskfile/nix/size-budgets.yaml。
+  closure-size:
+    name: closure-size
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v23
+
+      - name: Enable Nix cache
+        uses: DeterminateSystems/magic-nix-cache-action@v15
+
+      - name: Check closure sizes
+        # nushell 不在 runner 镜像里；--inputs-from . 用 flake 自己钉住的 nixpkgs，
+        # 避免 registry 与 flake.lock 漂移。
+        run: SIZE_SYSTEMS=all nix shell --inputs-from . nixpkgs#nushell -c nu .taskfile/nix/scripts/size.nu

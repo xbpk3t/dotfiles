@@ -1,0 +1,126 @@
+# Closure size gate 的配置。
+#
+# 语义：
+#   size-limit   单个包 closure 上限（MiB）。两边共用，未列出的包都按它判。
+#   allow*       已知超限、明确放过的包。命中 = 不报错，报告里仍显示实测值。
+#   deny*        不许装的包。命中 = 直接报错，错误里带实测 size。
+#
+# allow / deny 各三张：通用表 + 平台表，取并集。
+# 同一个名字同时出现在 allow 和 deny 里 = 配置矛盾，脚本会直接报错。
+#
+# 维护：
+#   task nix:size                     当前平台
+#   SIZE_SYSTEMS=all task nix:size    两个平台
+#   SIZE_HOST=<node> task nix:size    只查一台（4G 机器上唯一可用路径）
+#
+# ⚠ 判断 allow 条目时看的是「独占成本」不是 gross：
+#   gross = 这个包自己的 closure 总大小，包含所有共享依赖
+#   独占  = 把它从全部包里移除后，总 union 能省多少
+#
+#   darwin 上 python3.14 的 closure 是 1360 MiB（apple-sdk 1275 + clang 1299），
+#   git 是 1511 MiB。所以任何基于 python 或 git 的工具 gross 都必然 1.4–1.7 GiB，
+#   但真实增量可能只有 0–20 MiB。这类条目进 allow 是记录「共享大 runtime」，
+#   不是「这个包很贵」。
+#
+#   实测独占成本（darwin，2026-12，240 个 home 包）：
+#     hadolint 4266  colima 1055  rust 全组 1548  ansible 658  cf 395
+#     gcc-wrapper 321  ripgrep-all 264  gotools 246  rendercv 220
+#     gallery-dl+yt-dlp 214  clang-tools 142  nvfetcher 111
+#     nurl+nix-init 58  commitizen 16  pre-commit 12  prek 10
+#     git-quick-stats 3  ugit 0  diff-so-fancy 0（自身仅 70 KB）
+
+size-limit: 300
+
+# ── 通用白名单 ────────────────────────────────────────────────────────
+# 这些是「共享 python / git runtime」的包，真实独占成本 0–60 MiB。
+# 不是它们贵，是 nixpkgs 的 python3.14 和 git 在 darwin 上自带 1.4 GiB 的 SDK。
+allow:
+  # 基于 git 的（git 的 closure 1511 MiB，它们各自只加几十 KB）
+  - diff-so-fancy
+  - git-quick-stats
+  - ugit
+  # 基于 python 的（python3.14 的 closure 1360 MiB，它们各自加 10–60 MiB）
+  - commitizen
+  - nix-init
+  - nurl
+  # 其他工具链
+  - ansible-core
+  - ansible-lint
+  - clang-tools
+  # claude-code 是 Node 打包的 agent CLI（linux 实测 463 MiB）。
+  # 来自 llm-agents input，不在 cache.nixos.org，只能本地量。
+  - claude-code
+  - gcc-wrapper
+  - gotools
+  - nvfetcher
+  - ripgrep-all
+  # git 是所有 git 工具共享的 runtime（darwin 上 1511 MiB，含 perl + python）
+  - git
+  # cf = Cloudflare API/Workers CLI，独占 395 MiB。
+  # TODO: 确认实际用途；infra 已有 cloudflared + tofu，若不再需要就搬到 deny。
+  - cf
+
+# ── darwin 专属白名单 ─────────────────────────────────────────────────
+# darwin 上 python 打包会把 apple-sdk 链进 closure，这一组全是 python 工具。
+allow-darwin:
+  - actionlint
+  - colima
+  - cookiecutter
+  - csvkit
+  - gallery-dl
+  - git-filter-repo
+  - httpie
+  - pre-commit-hooks
+  - python3
+  - sqlite-utils
+  - yamllint
+  - yt-dlp
+
+# ── linux 专属白名单 ──────────────────────────────────────────────────
+allow-linux:
+  - docker
+  - ffmpeg
+  - gallery-dl
+  - kubebuilder
+  - qt5ct
+  - qt6ct
+  - qtstyleplugin-kvantum
+  - qtstyleplugin-kvantum5
+  - vicinae
+  - wireshark-cli
+  - yazi
+  - yt-dlp
+
+# ── 通用黑名单 ────────────────────────────────────────────────────────
+deny:
+  # hadolint 的 closure 里带 GHC（nixpkgs 的 haskell 打包问题），
+  # 5.5 GiB 里 ShellCheck 一个就占 5.3 GiB。换成预编译二进制之前不要装。
+  - hadolint
+
+  # NOTE(rust)：1548 MiB 独占成本，是目前最大的可回收项。
+  # 之后研究有没有减小 size 的办法（拆 toolchain / 用 rustup profile /
+  # 只留 rust-analyzer 走 LSP），有的话再统一加回来。
+  # 现在先 deny：要写 Rust 就用 `nix develop` 的 devShell，不装进 home。
+  # rust-analyzer 在 lsp.nix 里是独立组（118 MiB），不受这条影响。
+  - cargo
+  - rustc
+  - clippy
+  - rustfmt
+
+  # NOTE(rendercv)：220 MiB 独占成本，一次性简历生成工具。
+  # 用的时候 `nix run nixpkgs#rendercv` 就够，不必常驻。
+  - rendercv
+
+  # NOTE(pre-commit→prek)：本地和 CI 统一走 prek（单个 Rust 二进制，
+  # 同一份 .pre-commit-config.yaml）。pre-commit 的 python 闭包独占 ~1.4 GiB，
+  # 换掉后两边 runner 也不会再漂移。见 lib/precommit-tools.nix。
+  - pre-commit
+
+# ── darwin 专属黑名单 ─────────────────────────────────────────────────
+deny-darwin:
+  - android-tools
+  - scrcpy
+
+# ── linux 专属黑名单 ──────────────────────────────────────────────────
+deny-linux:
+  - kdeconnect-kde

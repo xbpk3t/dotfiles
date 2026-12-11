@@ -3,6 +3,7 @@ _: {
   # - 用途：保护“非纯缓存、重建成本高或有数据风险”的目录，比如浏览器用户数据、iOS 本地备份、密钥目录等。
   home.file.".config/mole/whitelist".text = ''
     ~/.cache/pre-commit
+    ~/.cache/prek
   '';
 
   # - 含义：只给 mo purge 用的扫描范围列表。

@@ -1,6 +1,5 @@
 {
   mylib,
-  pkgs,
   config,
   lib,
   ...
@@ -9,19 +8,14 @@ let
   cfg = config.modules.zzz;
 in
 {
-  options.modules.zzz.enable = lib.mkEnableOption "misc tools (rendercv + docs API env vars)";
+  options.modules.zzz.enable = lib.mkEnableOption "misc tools (docs API env vars)";
 
   imports = mylib.scanPaths ./.;
 
   config = lib.mkIf cfg.enable {
-    # https://x.com/aehyok/status/2045021712060936343
-    home.packages = [
-      # vercel-cli
-
-      # https://docs.rendercv.com/
-      # 直接用yaml写简历，貌似真的不错，网站本身支持在线简历。RenderCV 是一个用于生成高质量简历的引擎，能够从 YAML 输入文件创建 PDF 格式的简历。
-      pkgs.rendercv
-    ];
+    # NOTE(size-gate): rendercv 已 deny（独占 220 MiB，一次性简历生成）。
+    # 需要时 `nix run nixpkgs#rendercv` 就够，不必常驻。
+    # 原位置：https://docs.rendercv.com/
 
     # For docs-alfred data-cli enrich Movie/TV/books/...
     home.sessionVariables = {

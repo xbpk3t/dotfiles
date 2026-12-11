@@ -65,7 +65,8 @@ in
       ++ [
         # Dockerfile / 供应链安全
 
-        hadolint
+        # NOTE(size-gate): hadolint 已移除（nixpkgs 版本 closure 5.5 GiB，含 GHC）。
+        # 需要时 `nix run nixpkgs#hadolint -- Dockerfile`，或先包预编译二进制版本。
 
         # Image 安全漏洞扫描
         trivy

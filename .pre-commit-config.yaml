@@ -180,13 +180,17 @@ repos:
   #        pass_filenames: false
   #        files: ^components/dashboard/
 
-  - repo: local
-    hooks:
-      - id: hadolint
-        name: Lint Dockerfiles
-        entry: hadolint
-        language: system
-        types: [dockerfile]
+  # NOTE(size-gate): hadolint 已从工具链移除——nixpkgs 的 hadolint closure 里带 GHC，
+  # 单包 5.5 GiB（ShellCheck 一个就占 5.3 GiB）。当前仓库没有 Dockerfile，hook 从未触发。
+  # 要恢复：先包一个预编译二进制版本的 hadolint（见 pkgs/），再加回本 hook。
+  #
+  #  - repo: local
+  #    hooks:
+  #      - id: hadolint
+  #        name: Lint Dockerfiles
+  #        entry: hadolint
+  #        language: system
+  #        types: [dockerfile]
 
 
   - repo: local

@@ -385,7 +385,7 @@ assert lib.assertMsg (
       # 开发环境：CI 与本地共享同一套工具，保证 pre-commit / linter 行为一致。
       # 工具清单唯一来源是 lib/precommit-tools.nix（与 home.packages 共用，见
       # home/base/devops/default.nix），加/换 linter 只改一处。
-      # 用法：CI 里 `nix develop -c pre-commit run --all-files`；本地 `nix develop` 亦可。
+      # 用法：CI 里 `nix develop -c prek run --all-files`；本地 `nix develop` 亦可。
       devShells.default = pkgs.mkShell {
         name = "dots-dev";
         packages = mylib.precommitTools { inherit pkgs; };

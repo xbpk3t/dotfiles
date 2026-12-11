@@ -12,10 +12,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    services.kdeconnect = {
-      enable = true;
-      indicator = true;
-    };
+    # NOTE(size-gate): kdeconnect-kde 在 linux deny（实测 1753 MiB，
+    # 见 .taskfile/nix/size-budgets.yaml）。手机联动改用其他方式，
+    # 需要时 `nix shell nixpkgs#kdeconnect-kde`。
+    # 原配置：services.kdeconnect = { enable = true; indicator = true; };
 
     # portal 归 NixOS 层（modules/nixos/desktop/portal.nix）统一管理；
     # 这里不再重复定义 config.common.default，避免两份配置静默分叉。

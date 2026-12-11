@@ -24,12 +24,15 @@ with pkgs;
   deadnix
   gitleaks
   golangci-lint
-  hadolint
+  # NOTE(size-gate): hadolint 已 deny（closure 里带 GHC，5.5 GiB）。
+  # 要恢复 Dockerfile lint，先包一个预编译二进制版本的 hadolint。
   kdlfmt
   nixfmt
   nu-lint
   opentofu
-  pre-commit
+  # pre-commit → prek：同一份 .pre-commit-config.yaml，单个 Rust 二进制，
+  # 比 pre-commit 的 python 闭包省 ~1.4 GiB，且本地/CI 用同一个 runner。
+  prek
   prettier
   python3Packages.pre-commit-hooks
   ruff

@@ -11,7 +11,8 @@ let
     go = [ pkgs.gopls ];
     rust = [
       pkgs.rust-analyzer
-      pkgs.rustfmt
+      # NOTE(size-gate): rustfmt 随 rust 工具链一起 deny（独占 ~1.5 GiB，
+      # 见 .taskfile/nix/size-budgets.yaml）。需要格式化时用 devShell 里的。
     ];
     zig = [ pkgs.zls ];
     c = [ pkgs.clang-tools ];

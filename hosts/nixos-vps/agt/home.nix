@@ -148,7 +148,9 @@ in
         gotools.enable = true;
       };
       python.enable = true;
-      rust.enable = true;
+      # NOTE(size-gate): rust 工具链当前 deny（独占 ~1.5 GiB，见
+      # .taskfile/nix/size-budgets.yaml）。要写 Rust 用 `nix develop` 的 devShell。
+      rust.enable = false;
       treefmt.enable = true;
       ts.enable = true;
       markdown.enable = true;

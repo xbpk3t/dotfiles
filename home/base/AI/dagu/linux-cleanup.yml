@@ -21,7 +21,7 @@ steps:
     run: command -v pnpm >/dev/null && pnpm store prune || true
 
   - id: precommit_cache
-    run: command -v pre-commit >/dev/null && pre-commit clean || true
+    run: command -v prek >/dev/null && prek cache gc || true
 
   # dev 上才有 docker；不碰 volumes。
   - id: docker_images

@@ -1,0 +1,29 @@
+---
+# closure size gate（跨平台）
+#
+# 量每个已启用包自己的 closure（home.packages），和 size-budgets.yaml 比对。
+# 数据来自 cache.nixos.org 的 narinfo，不下载、不构建。
+
+version: '3'
+
+vars:
+  SIZE_SCRIPT: '{{.TASKFILE_DIR}}/scripts/size.nu'
+
+tasks:
+  default:
+    desc: "closure size gate（默认当前平台；SIZE_SYSTEMS=all 跑两边）"
+    summary: |
+      task nix:size
+      SIZE_SYSTEMS=all task nix:size
+      SIZE_SYSTEMS=aarch64-darwin task nix:size
+      SIZE_HOST=<node> task nix:size        # 只查一台
+
+      规则和名单在 .taskfile/nix/size-budgets.yaml：
+        size-limit   单个包 closure 上限（MiB），两边共用
+        allow*       已知超限、放过的包
+        deny*        不许装的包（命中直接报错，错误里带实测 size）
+
+      本地构建的包（apm-bin / dimcode 等）不在 cache 里，报告会列为「未测量」。
+    dir: '{{.USER_WORKING_DIR}}'
+    cmds:
+      - nu "{{.SIZE_SCRIPT}}"

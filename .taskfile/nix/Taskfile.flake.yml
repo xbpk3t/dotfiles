@@ -37,12 +37,3 @@ tasks:
       - nix flake update "{{.INPUT}}"
     requires:
       vars: [INPUT]
-
-
-  check-config:
-    internal: true
-    desc: "Check nix-darwin configuration syntax"
-    cmds:
-      - echo "🔍 Checking configuration syntax..."
-      - nix flake check .
-      - echo "✅ Configuration syntax is valid"

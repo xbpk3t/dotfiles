@@ -51,15 +51,6 @@ tasks:
     cmds:
       - nu "{{.HOSTS_SCRIPT}}" md
 
-  check:
-    desc: "跑 fleet 不变量检查（lifecycle/online/billing/form 等）"
-    summary: |
-      task nix:hosts:check
-
-      等价于 lib/fleet 的 checks attrset；失败时非零退出。
-    cmds:
-      - nu "{{.HOSTS_SCRIPT}}" check
-
   peers:
     desc: "对比声明节点与 tailscale 实际 peer，列出 undeclared"
     summary: |

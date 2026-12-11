@@ -6,7 +6,6 @@
 #   nu hosts.nu show <node>
 #   nu hosts.nu json
 #   nu hosts.nu md
-#   nu hosts.nu check
 #   nu hosts.nu peers
 #
 # 求值使用 flake-locked nixpkgs（flake.inputs.nixpkgs.lib），不依赖 NIX_PATH，
@@ -24,7 +23,7 @@ def sorted-json []: record -> string {
 }
 
 def main [] {
-    print 'usage: nu hosts.nu <list|show <node>|json|md|check|peers>'
+    print 'usage: nu hosts.nu <list|show <node>|json|md|peers>'
 }
 
 def "main list" []: nothing -> nothing {
@@ -77,17 +76,6 @@ def "main md" []: nothing -> string {
         }
     )
     $rows | to md
-}
-
-def "main check" []: nothing -> nothing {
-    let fleet = (load-fleet (find-repo-root))
-    let bad = ($fleet.checks | transpose name ok | where {|row| not $row.ok })
-    if ($bad | is-empty) {
-        print 'all fleet checks passed'
-    } else {
-        $bad | to md
-        exit 1
-    }
 }
 
 # 声明节点 vs tailscale 实际 peer。

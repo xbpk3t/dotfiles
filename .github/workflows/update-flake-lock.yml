@@ -50,10 +50,10 @@ jobs:
       - name: Apply pre-commit autofixes
         # lock 升级会连带 formatter/linter 版本变化（例如 nixfmt 改输出）。
         # treefmt/statix 等自动修复必须随 PR 一起提交，否则即使是有效 lock，
-        # 也会因 pre-commit required check 变红而永远无法自动合并。
+        # 也会因 prek required check 变红而永远无法自动合并。
         # 非自动修复类的失败留给 PR CI 门禁；这里吞掉退出码只为了让
         # create-pull-request 能拿到（可能已修复的）工作区。
-        run: nix develop -c pre-commit run --all-files --show-diff-on-failure || true
+        run: nix develop -c prek run --all-files --show-diff-on-failure || true
 
       - name: Open single PR
         id: cpr

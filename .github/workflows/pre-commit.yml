@@ -34,9 +34,10 @@ jobs:
       - name: Run pre-commit hooks
         # 与本地 `.pre-commit-config.yaml` 完全同源：devShell 工具清单来自
         # lib/precommit-tools.nix（本地 home-manager 也引用同一份）。
+        # runner 用 prek（pre-commit 的 Rust 重写，同一份配置，单二进制）。
         # 注意：CI 默认只跑 `pre-commit` stage 的 hooks；commit-msg / pre-push
         # stage（commitizen 等）不属于文件级 lint，需要时另行显式触发。
-        run: nix develop -c pre-commit run --all-files --show-diff-on-failure
+        run: nix develop -c prek run --all-files --show-diff-on-failure
 
       - name: Scan full git history for secrets
         # The pre-commit gitleaks hook is staged-only; keep history scanning in CI.
