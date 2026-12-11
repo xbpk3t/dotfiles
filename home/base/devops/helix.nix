@@ -24,7 +24,8 @@ in
         bufferline = "multiple";
 
         # 不需要配置，应该让helix自动检测剪贴板（以适应不同OS，比如说 mac上应设置 pasteboard，而linux则应该设置为 wayland, x-clip 之类的。就很麻烦，没必要）
-        # clipboard-provider = "system";
+        # [2026-12-11] system -> termcode 目前hx只在远程开发时使用，所以需要配置为 termcode，否则无法通过 OSC 52 拿到remote clipboard内容
+        clipboard-provider = "termcode";
 
         soft-wrap = {
           enable = true;
