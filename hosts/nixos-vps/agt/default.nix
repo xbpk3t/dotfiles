@@ -66,13 +66,13 @@ in
       nezha.agent.uuid = "5b8a9ab4-6ed8-4e5d-9c45-03425b6b4644";
 
       # pull 模式部署：本机进程执行 switch，不在任何 SSH 会话里。
-      # agt 没有 docker（见 os.vm.docker.enable = false），所以只检查网络相关单元。
+      # agt 没有 docker，也没有 sing-box（入口走 host caddy + derper），
+      # 所以只检查实际存在的单元。
       comin = {
         enable = true;
         healthUnits = [
           "sshd.service"
           "tailscaled.service"
-          "sing-box.service"
           "nezha-agent.service"
           "tailscale-derper.service"
           "caddy.service"

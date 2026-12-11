@@ -142,6 +142,19 @@ let
       dst = [ "tag:vps" ];
       ip = [ "22" ];
     }
+    # comin（agt/rn2）→ dev 的 niks3 cache。只开这一个端口，不扩大
+    # vps↔vps 的通用访问。cache 不可达时 comin 无限重试，不会半切换。
+    {
+      src = [ "tag:vps" ];
+      dst = [ "dev" ];
+      ip = [ "5753" ];
+    }
+    # Hydra UI：个人设备直连 dev（不经 agt relay）。
+    {
+      src = [ "tag:ws" ];
+      dst = [ "dev" ];
+      ip = [ "3000" ];
+    }
     # Nezha agent → hub（dev 带 tag:svc）。
     {
       src = [ "tag:vps" ];

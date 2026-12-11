@@ -41,9 +41,13 @@ let
     text = ''
       set -uo pipefail
 
-      # bootstrap 从本机打 Hydra 自己的 API：固定走 loopback，不能用 listenHost
-      # （默认 0.0.0.0，curl 到 0.0.0.0 不通）。
-      base="http://127.0.0.1:${toString cfg.port}"
+      # Hydra 的写接口是 REST：`PUT /project/<name>` 建 project，
+      # `PUT /project/<name>/jobset/<name>` 建 jobset。旧版的
+      # `POST /admin/projects/create` 在这版里不存在（会 500）。
+      #
+      # Hydra 还会校验写请求的 Referer 必须等于 hydraURL，所以这里用
+      # publicUrl（= hydraURL）而不是 loopback 地址，并显式带上 Referer。
+      base="${cfg.publicUrl}"
       user="${cfg.adminUser}"
       pass="$(cat "$CREDENTIALS_DIRECTORY/admin-password")"
       project="dots"
@@ -51,63 +55,61 @@ let
 
       # 等待 hydra-server 起来；hydra-init 可能还在迁移 schema。
       for _ in $(seq 1 60); do
-        if curl -fsS "$base/login" -o /dev/null 2>/dev/null; then
+        if curl -fsS -H "Referer: $base/" "$base/" -o /dev/null 2>/dev/null; then
           break
         fi
         sleep 2
       done
 
-      # 登录拿 session cookie；Hydra 的写接口都要 CSRF token + session。
       jar="$(mktemp)"
       trap 'rm -f "$jar"' EXIT
-      curl -fsS -c "$jar" -b "$jar" \
-        -d "username=$user" -d "password=$pass" \
+
+      curl -fsS -c "$jar" -b "$jar" -H "Referer: $base/" \
+        -d "username=$user" --data-urlencode "password=$pass" \
         "$base/login" -o /dev/null
 
-      csrf="$(curl -fsS -c "$jar" -b "$jar" "$base/project/$project" 2>/dev/null \
-        | grep -o 'name="csrf_token" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"$//')"
-      if [ -z "$csrf" ]; then
-        # 项目还不存在时页面 404，从任意页面取 CSRF。
-        csrf="$(curl -fsS -c "$jar" -b "$jar" "$base/" \
-          | grep -o 'name="csrf_token" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"$//')"
-      fi
-
-      create_project() {
-        curl -fsS -c "$jar" -b "$jar" \
-          --data-urlencode "csrf_token=$csrf" \
-          --data-urlencode "name=$project" \
-          --data-urlencode "displayname=dots" \
-          --data-urlencode "description=push main -> flake-check -> deploy branch -> Hydra -> niks3 -> comin" \
-          --data-urlencode "enabled=1" \
-          --data-urlencode "visible=1" \
-          "$base/admin/projects/create" -o /dev/null
+      project_exists() {
+        curl -fsS -c "$jar" -b "$jar" -H "Referer: $base/" \
+          -H 'Accept: application/json' "$base/project/$project" -o /dev/null 2>/dev/null
       }
 
-      if ! curl -fsS -c "$jar" -b "$jar" "$base/project/$project" -o /dev/null 2>/dev/null; then
+      jobset_exists() {
+        curl -fsS -c "$jar" -b "$jar" -H "Referer: $base/" \
+          -H 'Accept: application/json' "$base/jobset/$project/$jobset" -o /dev/null 2>/dev/null
+      }
+
+      if project_exists; then
+        echo "project $project already exists"
+      else
         echo "creating project $project"
-        create_project || true
-        # 项目页现在是 200，重新取 CSRF。
-        csrf="$(curl -fsS -c "$jar" -b "$jar" "$base/project/$project" \
-          | grep -o 'name="csrf_token" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"$//')"
+        curl -fsS -c "$jar" -b "$jar" -X PUT -H "Referer: $base/" \
+          -H 'Accept: application/json' \
+          --data-urlencode "name=$project" \
+          --data-urlencode "displayname=dots" \
+          --data-urlencode "description=main -> gate -> deploy -> Hydra -> niks3 -> comin" \
+          --data-urlencode "enabled=1" \
+          --data-urlencode "visible=1" \
+          "$base/project/$project" -o /dev/null
       fi
 
-      if curl -fsS -c "$jar" -b "$jar" "$base/jobset/$project/$jobset" -o /dev/null 2>/dev/null; then
+      if jobset_exists; then
         echo "jobset $project/$jobset already exists"
         exit 0
       fi
 
       echo "creating jobset $project/$jobset"
-      curl -fsS -c "$jar" -b "$jar" \
-        --data-urlencode "csrf_token=$csrf" \
+      curl -fsS -c "$jar" -b "$jar" -X PUT -H "Referer: $base/" \
+        -H 'Accept: application/json' \
         --data-urlencode "name=$jobset" \
         --data-urlencode "description=deploy branch" \
         --data-urlencode "type=1" \
         --data-urlencode "flake=git+https://github.com/xbpk3t/dots?ref=deploy" \
         --data-urlencode "checkinterval=120" \
         --data-urlencode "schedulingshares=1" \
+        --data-urlencode "keepnr=5" \
         --data-urlencode "enabled=1" \
         --data-urlencode "visible=1" \
-        "$base/jobset/$project/create" -o /dev/null
+        "$base/jobset/$project/$jobset" -o /dev/null
     '';
   };
 in
