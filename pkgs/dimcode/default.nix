@@ -107,4 +107,8 @@ stdenv.mkDerivation {
     sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
     platforms = builtins.attrNames platformPackages;
   };
+
+  # 本地打包只因为 nixpkgs 没有它。nixpkgs 收编后由
+  # tests/nixpkgs-absence.nix 报错。
+  passthru.absentFromNixpkgs = "dimcode";
 }

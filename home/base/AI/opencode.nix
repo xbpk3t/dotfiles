@@ -31,6 +31,9 @@ in
 
   config = lib.mkMerge [
     (lib.mkIf cfg.enable {
+      # 消费共享 MCP 配置；新增 agent 时自己声明，不用改 mcp.nix 的谓词。
+      modules.AI.mcp.enable = lib.mkDefault true;
+
       programs.opencode = {
         enable = true;
 

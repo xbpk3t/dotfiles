@@ -344,10 +344,24 @@ assert lib.assertMsg (
       #
       # output-names：den 的 flake 输出是自定义命名，`or { }` 会把「den 未产出 /
       # 改名」静默变成空集。这里断言 fleet 期望的节点名都在产出里（按 system）。
+      #
+      # nixpkgs-absence：因为 nixpkgs 没有才自己打的包（dagu / dimcode），
+      # 上游收编后要报错提醒改成用 nixpkgs 的。纯求值，不构建。
       checks =
         deployChecks
         // libChecks
         // hostEvalChecks
+        // {
+          nixpkgs-absence = import ../tests/nixpkgs-absence.nix {
+            inherit lib pkgs;
+            candidates = {
+              inherit (pkgs) dagu dimcode;
+            };
+            # 用 unstable 作基准：另外两个（nixpkgs-darwin / nixpkgs-stable）
+            # 是同一上游的不同分支/平台，收编节奏不会领先 unstable。
+            upstream = inputs.nixpkgs.legacyPackages.${system};
+          };
+        }
         // lib.optionalAttrs (missingOutputsFor system != [ ]) {
           "output-names" = throw ''
             flake: den did not produce expected configuration outputs (or renamed them):

@@ -31,6 +31,9 @@ in
       programs.claude-code.enableMcpIntegration = true;
     }
     (lib.mkIf cfg.enable {
+      # 消费共享 MCP 配置；新增 agent 时自己声明，不用改 mcp.nix 的谓词。
+      # 只在启用时定义：否则会和别的 agent 的 mkDefault true 同优先级冲突。
+      modules.AI.mcp.enable = lib.mkDefault true;
       # https://x.com/yanhua1010/status/2044559129134698609
 
       programs.agent-skills = {

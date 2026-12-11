@@ -27,4 +27,8 @@ stdenv.mkDerivation (finalAttrs: {
     mainProgram = "dagu";
     platforms = [ "x86_64-linux" ];
   };
+
+  # 本地打包只因为 nixpkgs 没有它。nixpkgs 收编后由
+  # tests/nixpkgs-absence.nix 报错，提醒改成用上游包。
+  passthru.absentFromNixpkgs = "dagu";
 })
