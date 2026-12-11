@@ -153,6 +153,19 @@ rec {
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # comin：pull 模式部署 agent，每台主机本地 eval + switch。
+    comin = {
+      url = "github:nlewo/comin";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # niks3：S3-backed binary cache。Hydra 构建产物经 post-build-hook 推送，
+    # 各 host 从它 substitute（不再本地编译）。
+    niks3 = {
+      url = "github:Mic92/niks3";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # NixOS as a WSL2 distribution（Windows Server 2022 PA: 0cadhjae-vmez89）。
     # 上游 release 仍是 26.05 线；模块跟 main，switch 时随仓库 nixpkgs 走。
     nixos-wsl = {
