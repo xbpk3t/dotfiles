@@ -106,4 +106,4 @@ rollout 中修掉的真实缺陷（详见各 fix commit）：
 
 ## 待办
 
-- rollout 时确认 `comin status` 在 rn2 上的行为
+- 观察 1 周（含一次 flake bump），确认 cache 命中率与构建耗时
