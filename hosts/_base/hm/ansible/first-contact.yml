@@ -4,7 +4,7 @@
 # (--private-key, or --ask-pass when the platform allows passwords).
 # No closure-transfer fallback.
 #
-# After this play, run the main bootstrap.yml (task nix:deploy:hm) for build/
+# After this play, run the main bootstrap.yml (task nix:hm:apply) for build/
 - name: "Hm PA first contact (direct)"
   hosts: hm
   gather_facts: false

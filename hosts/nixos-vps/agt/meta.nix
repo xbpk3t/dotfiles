@@ -43,7 +43,7 @@
 
   deploy = {
     remoteBuild = true;
-    # 自动部署；DERP 关键节点，故障时优先看 job summary / 手动回滚。
+    # 自动部署（comin）；DERP 关键节点，故障时优先看 comin status / 手动回滚。
     auto = true;
   };
 

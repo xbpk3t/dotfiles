@@ -27,7 +27,7 @@
   };
 
   # 部署驱动：kind=home 默认派生为 ansible-hm，这里显式写出便于阅读。
-  # task nix:deploy:hm 会把它列入多选，并路由到 hosts/_base/hm/ansible
+  # task nix:hm:apply 会把它列入，并路由到 hosts/_base/hm/ansible
   # （PA 本地 nix-portable build + activate）；不会生成 deploy.nodes。
   deploy = {
     driver = "ansible-hm";

@@ -41,8 +41,8 @@
 
   deploy = {
     remoteBuild = true;
-    # dev 是无人值守 runner 所在机器；self-deploy 风险由 deploy-rs 的
-    # magic rollback 兜底，每日 cron 仍作为兜底收敛。
+    # 自动部署：comin 轮询 deploy 分支并在本机 switch；
+    # 失败时看 comin status / post-deploy 健康检查结果，手动回滚。
     auto = true;
   };
 

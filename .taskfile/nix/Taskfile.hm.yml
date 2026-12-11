@@ -13,7 +13,7 @@ version: "3"
 # The static `inventory/hm.ini` remains as an optional manual override.
 #
 # The build/activate logic lives in scripts/deploy.nu hm; these tasks are
-# thin wrappers so `task nix:hm:apply` and `task nix:deploy:hm` share it.
+# thin wrappers around it.
 
 vars:
   INVENTORY: '{{.INVENTORY | default ""}}'
@@ -44,12 +44,11 @@ tasks:
           --extra-args "{{.CLI_ARGS}}"
 
   apply:
-    desc: "hm PA 本地 build + activate（全部或指定节点；nix:deploy:hm 的底层入口）"
+    desc: "hm PA 本地 build + activate（全部或指定节点）"
     summary: |
       task nix:hm:apply [NODES=<node>] [-- <ansible args>]
 
       NODES 省略时作用于所有 ansible-hm 节点。
-      交互式多选入口是 task nix:deploy:hm。
     cmds:
       - |
         nu "{{.SCRIPTS_DIR}}/deploy.nu" hm \

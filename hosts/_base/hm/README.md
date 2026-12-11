@@ -70,7 +70,7 @@ early for them.
 
 ```bash
 task nix:hm:first-contact NODES=<node> -- --private-key ~/.ssh/id_ed25519
-task nix:deploy:hm                 # multi-select ansible-hm nodes
+task nix:hm:apply                  # all ansible-hm nodes
 task nix:hm:apply NODES=<node>     # all or selected
 task nix:hm:restore NODES=<node>   # platform reset recovery
 ```

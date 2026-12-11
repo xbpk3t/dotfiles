@@ -28,7 +28,7 @@ it yet. Run `task nix:hm:first-contact NODES=<node>` with an operator key (or
 and herdr-core directly (no proxy). It also uploads the sops age key
 from `hm_age_key_src` (control node path; never in the repo) and, when
 `hm_ts_authkey_src` is set, installs/joins tailscale. After that, plain
-`task nix:deploy:hm` works. The PA's sshd may be key-only or password-enabled;
+`task nix:hm:apply` works. The PA's sshd may be key-only or password-enabled;
 first contact needs an authorized key, password, or platform console. No
 closure-transfer fallback.
 
@@ -39,8 +39,7 @@ From the repo root (Mac or agt; both have ansible + SSH to the PA):
 ```bash
 task nix:hm:first-contact NODES=hm-lightvela -- --ask-pass          # password-enabled PA
 task nix:hm:first-contact NODES=hm-lightvela -- --private-key ~/.ssh/id_ed25519
-task nix:deploy:hm               # hm track: multi-select ansible-hm nodes
-task nix:hm:apply                # hm-only: all ansible-hm nodes
+task nix:hm:apply                # hm track: all ansible-hm nodes
 task nix:hm:apply NODES=<node>
 ```
 

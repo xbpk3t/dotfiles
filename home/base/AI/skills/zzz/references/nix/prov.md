@@ -81,7 +81,7 @@ desc: prov VPS 刷机 runbook：磁盘/阶段/closure/构建/首启验收/失败
 ### deploy and recover
 
 1. 确认目标 host 已启用 `modules.infra.nix-tools.enable`；否则目标机 nix.conf 没有 flakes/cache，`remoteBuild=true` 会失败。
-2. 非交互 deploy：`nix run --impure .#deploy-rs -- --skip-checks .#<NODE> -- --impure`；交互式 `task nix:deploy` 用 gum choose，agent 不能操作。
+2. 非交互 deploy：`nix run --impure .#deploy-rs -- --skip-checks .#<NODE> -- --impure`（push 模式的 Taskfile 入口已移除，agent 直接跑这条即可）。
 3. `remoteBuild` 是 per-node（meta.nix）；失败临时改 false，deploy 后恢复。agt 的 nix-daemon MemoryMax=2000M，目标机 build 大 closure 可能 OOM。
 4. HM 失败先查 `/home/luck` 权限；签名失败先确认 builder/target（VPS group 已有 require-sigs=false）；dbus-broker 用 deploy-rs `--boot` 或 `nixos-rebuild boot`，重启前检查 initrd；`--skip-checks` 不跳过 switchInhibitors。
 5. SSH 失联用云控制台 OrcaTerm/VNC；实例可销毁则用控制台重装 Ubuntu 兜底。

@@ -43,8 +43,8 @@ let
   isRetired = node: lifecycleOf node == "retired";
 
   # 可远程部署的节点：driver 由 nodes.nix 派生。这里只发布部署路由消费的最小事实，
-  # Taskfile（nix:deploy / nix:deploy:sm / nix:deploy:hm）按 driver/kind 分发；
-  # 不把部署逻辑写进 Nix。
+  # hosts.nu / Ansible inventory 按 driver/kind 消费；自动部署由 comin（pull 模式）
+  # 执行，手动部署走 deploy-rs；不把部署逻辑写进 Nix。
   deployableNodes = lib.filterAttrs (
     _: node: node.deployDriver != null && !(isRetired node)
   ) allNodes;
@@ -203,7 +203,9 @@ let
 
     "test-deploy-route-host" = lib.all (route: route.host != "") (lib.attrValues deployRoutes);
 
-    # auto 只接受 boolean；默认 false，避免新节点“新增即可自动上线”。
+    # auto 只接受 boolean；默认 false。
+    # 自动部署的调度已改由 comin（pull 模式）承担，这个字段现在只作为
+    # 「该节点参与自动部署」的事实声明，供文档与外部消费。
     "test-deploy-auto-bool" = every (node: builtins.isBool ((node.deploy or { }).auto or false));
 
     # comments 是人工维护的声明字段。den strict 只校验字段名、
@@ -305,14 +307,6 @@ let
         v = (commentsOf node).notes or null;
       in
       v == null || builtins.isString v
-    );
-
-    # 自动部署只允许 deploy-rs。
-    # home 不可能是 deploy-rs（test-home-not-deploy-rs），所以不需要单独的 home 断言。
-    # sm 允许 auto：deploy.nu auto 在 deploy-rs 后复用了 main sm 的 shell/reload 后处理。
-    # darwin 是否参与 auto 由 host 显式 opt-in（auto 默认 false），不在仓库层统一排除。
-    "test-deploy-auto-deploy-rs" = every (
-      node: !((node.deploy or { }).auto or false) || node.deployDriver == "deploy-rs"
     );
 
     # SSH 登录用户只由 ssh.user 决定；deploy.sshUser 不是有效契约。

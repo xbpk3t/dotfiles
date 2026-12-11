@@ -72,7 +72,7 @@ wrappers.
 ## Activate / restore
 
 ```bash
-task nix:deploy:hm                  # multi-select ansible-hm nodes
+task nix:hm:apply                   # all ansible-hm nodes
 task nix:hm:apply NODES=hm-lightvela
 task nix:hm:restore NODES=hm-lightvela
 ```
