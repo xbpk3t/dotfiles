@@ -52,6 +52,45 @@ comin deployment submit-latest   # 重跑最近一次 deployment（同 commit �
 
 一个已知瑕疵：重启后 deployer 恢复挂起状态，但 manager 的挂起标志不恢复，此时 `comin resume` 会报 `the manager is not suspended`。先 `comin suspend` 再 `comin resume` 即可解除。
 
+## 手动部署与签名
+
+正常路径不需要人动手：push `main` → gate → comin。只有首次激活、或链路本身坏了才需要手动把一台机器的 closure 推上去。
+
+`require-sigs = true`（`hosts/_base/nixos-vps`）意味着**目标机只接受带签名的路径**。本机 `nix build` 出来的路径没有签名，所以 `nix copy --to ssh-ng://...` 会被目标机拒绝：
+
+```text
+error: cannot add path '...' because it lacks a signature by a trusted key
+```
+
+**不要**为此关掉 `require-sigs`，也**不要**把签名私钥下发到开发机。正确做法是让路径经过 niks3——**签名发生在服务端**，私钥只存在于 dev 上的 `niks3` 用户（`sops.secrets.NIKS3_SIGN_KEY`），客户端推上去就自动带上 `dots-cache-1` 签名：
+
+```bash
+# 1. 在任意有 flake 的机器上构建
+nix build .#nixosConfigurations.nixos-vps-agt.config.system.build.toplevel
+
+# 2. 推到 niks3（服务端签名）
+sops -d --extract '["niks3"]["api_token"]' secrets/secrets.yaml > /tmp/niks3-token
+chmod 600 /tmp/niks3-token
+niks3 push --server-url http://cache.lucc.dev:5753 \
+  --auth-token-path /tmp/niks3-token \
+  "$(nix build --no-link --print-out-paths .#nixosConfigurations.nixos-vps-agt.config.system.build.toplevel)"
+rm -f /tmp/niks3-token
+
+# 3. 目标机正常 switch；它的 substituter 里已有 cache.lucc.dev，
+#    需要时会自动拉取（已签名，通过 require-sigs）
+```
+
+验签：
+
+```bash
+nix path-info --store http://cache.lucc.dev:5753 <path> --json | grep -o 'signatures":\[[^]]*\]'
+# ["dots-cache-1:..."]
+```
+
+真要在紧急情况下绕过（例如 niks3 本身挂了），只有 `nix copy --no-check-sigs`——显式、一次性、且会在 shell history 里留下痕迹，比全局关掉校验好。
+
+为什么这条链路天然一致：dev 的 Hydra 构建完由 post-build-hook 推 niks3（服务端签名），agt/rn2 的 comin 从 niks3 substitute，**没有任何一步产生无签名路径**。`require-sigs = true` 在稳态下零成本，只在手动 `nix copy` 时才需要上面这套绕行。
+
 ## 故障处理
 
 **cache 不可达（niks3 挂了 / 不在 tailnet）**。substituter 只是优先路径，miss 后本机构建：agt/rn2 是 `max-jobs = 1`，1 GiB 机器上遇到大件很可能 OOM。构建失败则 comin 每 60s 重试，`buildAttemptsLimit = 0` 表示不限次数——它会一直等 cache 或资源恢复，不会切到一半。代价是这段时间机器停在旧代，`comin status` 显示 build 失败。
