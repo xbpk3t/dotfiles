@@ -212,7 +212,7 @@ in
 
               # 用来在 /model picker 里多塞 1 条自定义模型，不替换 opus / sonnet / haiku / fable 那些内置 alias
               # - CUSTOM 仅支持 1 条；其它可用 id 手输 /model：gpt-5.4, mimo-v2.5-tts, oc/*
-              ANTHROPIC_CUSTOM_MODEL_OPTION = globals.models.gpt;
+              ANTHROPIC_CUSTOM_MODEL_OPTION = globals.models.glm;
               # ANTHROPIC_CUSTOM_MODEL_OPTION_NAME = "GPT-5.5";
               # ANTHROPIC_CUSTOM_MODEL_OPTION_DESCRIPTION = "OpenAI via gateway";
 

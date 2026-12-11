@@ -25,6 +25,7 @@ let
         type = lib.types.submodule {
           options = {
             dsf = lib.mkOption { type = lib.types.str; };
+            glm = lib.mkOption { type = lib.types.str; };
             gpt = lib.mkOption { type = lib.types.str; };
           };
         };

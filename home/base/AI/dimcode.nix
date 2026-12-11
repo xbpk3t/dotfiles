@@ -167,18 +167,22 @@ in
             # （LLM_AxonHub 由 claude.nix 设置，单独开 dimcode 的 host 需自带）。
             apiKeyEnv = "LLM_AxonHub";
             baseUrl = "${globals.llmGateway}/v1";
-            models = [
-              {
-                id = globals.models.dsf;
-                inherit (cfg) contextWindow maxOutputTokens;
-                config = {
-                  maxTokens = cfg.maxOutputTokens;
-                }
-                // lib.optionalAttrs (cfg.reasoningEffort != null) {
-                  reasoning.effort = cfg.reasoningEffort;
-                };
-              }
-            ];
+            models =
+              map
+                (id: {
+                  inherit id;
+                  inherit (cfg) contextWindow maxOutputTokens;
+                  config = {
+                    maxTokens = cfg.maxOutputTokens;
+                  }
+                  // lib.optionalAttrs (cfg.reasoningEffort != null) {
+                    reasoning.effort = cfg.reasoningEffort;
+                  };
+                })
+                [
+                  globals.models.dsf
+                  globals.models.glm
+                ];
           }
         ];
       };

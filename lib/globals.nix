@@ -9,11 +9,13 @@
 # LUC-645 Phase 5 (Q4-A): these values moved out of flake.nix so the option can
 # live in den's schema (typed) instead of a flake-parts `attrs` blob.
 {
-  # Gateway 模型 id：claude/codex/worktrunk 共用，升级只改这里。
+  # Gateway 模型 id：claude/codex/worktrunk/dimcode 共用，升级只改这里。
   # 存裸 id；claude 的 alias 再拼 CC 侧 1M context 标记 [1m]。
+  # 列表以 gateway /v1/models 实测为准（2026-12-11）。
   models = {
     dsf = "deepseek-v4.1-flash";
-    gpt = "gpt-6-astra";
+    glm = "glm-5.3-flash";
+    gpt = "gpt-6.2-astra";
   };
 
   # LLM gateway origin：claude/codex/opencode/dsh/ocr 共用。
