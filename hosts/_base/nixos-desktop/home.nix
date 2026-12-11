@@ -22,7 +22,7 @@
   modules = {
     # 漂移检测：扫 ~/.local/bin 等目录，只打一行摘要 + 写 JSON。
     # 白名单用 knownBins，已知暂不处理的用 ignoreGlobs。
-    audit.stray-bins.enable = true;
+    os.stray-bins.enable = true;
 
     infra = {
       basePackages.enable = true;

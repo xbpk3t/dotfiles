@@ -13,7 +13,7 @@
     "home/core/init.nix"
     "home/core/infra/nh.nix"
     "home/core/infra/networking.nix"
-    "home/core/shell/fzf.nix"
+    "home/core/os/fzf.nix"
     "home/core/devops/git.nix"
     "home/core/devops/btop.nix"
     "home/core/devops/lazygit.nix"

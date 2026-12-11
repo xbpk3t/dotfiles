@@ -4,7 +4,7 @@
 #   ③ dashboard 聚合看全貌（未实现）
 # 所以现在你只能在本机看 ~/.local/state/stray-bins.json，跨机要自己 ssh 过去看。
 # 代价：每次 switch 的 activation 多跑一次 find+jq（4 个目录，非递归，几十毫秒）。
-# 觉得吵或嫌慢就在 host 层关掉：modules.audit.stray-bins.enable = lib.mkForce false;
+# 觉得吵或嫌慢就在 host 层关掉：modules.os.stray-bins.enable = lib.mkForce false;
 # 先留着是因为它现在是唯一能告警「有东西绕过 Nix 进步 PATH」的机制。
 #
 # stray-bins 漂移检测（CHANGES-TODO T22，C 方案）。
@@ -41,7 +41,7 @@
   ...
 }:
 let
-  cfg = config.modules.audit.stray-bins;
+  cfg = config.modules.os.stray-bins;
 
   # 扫描目录。相对 $HOME。
   defaultDirs = [
@@ -55,7 +55,7 @@ let
   stateFile = "${config.xdg.stateHome}/stray-bins.json";
 in
 {
-  options.modules.audit.stray-bins = {
+  options.modules.os.stray-bins = {
     enable = lib.mkEnableOption "stray-bins drift audit (one-line summary + JSON report)";
 
     dirs = lib.mkOption {

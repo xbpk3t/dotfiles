@@ -1,6 +1,13 @@
-# 交互式 shell 层。
+# home/core/os：核心层的 os 域（归属 data/gh 的 os 目录）。
 #
-# 边界（防 bias）：本层只放「只在交互式 shell 会话里成立」的配置：
+# 目录名为什么叫 os 而不是 shell：分类必须和 data/gh/<tag>/ 一一对应，
+# shell 不是 data/gh 的顶层域（它是 os 下的一个 type），所以目录名跟 os 走。
+#
+# 内含两个不相干的部分：
+#   - 交互式 shell 层（本文件 + atuin/fzf/nushell/starship/zsh）
+#   - stray-bins 漂移检测（stray-bins.nix：扫 ~/.local/bin 的缺口）
+#
+# 交互式 shell 层的边界（防 bias）：只放「只在交互式 shell 会话里成立」的配置：
 #   - shell 本体：zsh / nushell / bash（各一个文件）
 #   - 启动与补全集成：atuin / starship / fzf
 #   - 被 shell alias 绑定的工具：bat(=cat) / eza(=ls) / fd(=find) / ripgrep(=grep) / zoxide(=cd)
