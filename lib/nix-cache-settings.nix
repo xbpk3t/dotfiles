@@ -1,4 +1,17 @@
 let
+  # 自建 niks3 跑在 dev，只走 tailnet。
+  #
+  # 用 DNS 名字而不是 tailnet IP：`cache.lucc.dev` 是 Cloudflare 上的
+  # DNS-only A 记录，指向 dev 的 tailnet IP（见
+  # infra/stacks/homelab/cloudflare/lucc.dev/dns/terranix.nix）。公网路由不到
+  # 100.64/10，所以它天然只在 tailnet 内可用；换机器 / 换 IP 时只改 fleet，
+  # 这里的 substituter 字符串不用动。
+  #
+  # 端口在这里定义：niks3 模块的监听端口和 host 侧的 substituter 必须是同一个
+  # 值，分成两处默认值迟早漂移。
+  niks3Port = 5753;
+  niks3Url = "http://cache.lucc.dev:${toString niks3Port}";
+
   # 统一维护可用 cache 列表（仅保留有对应 public key 的源）。
   substituters = [
     "https://cache.nixos.org"
@@ -7,7 +20,7 @@ let
     "https://watersucks.cachix.org"
     "https://cache.numtide.com"
     # 自建 niks3（dev，仅 tailnet 可达）。Hydra 构建产物经 post-build-hook 推送。
-    "http://100.101.189.7:5753"
+    niks3Url
   ];
 
   # 与 substituters 一一对应的 trusted public keys。
@@ -21,5 +34,10 @@ let
   ];
 in
 {
-  inherit substituters trustedPublicKeys;
+  inherit
+    substituters
+    trustedPublicKeys
+    niks3Url
+    niks3Port
+    ;
 }

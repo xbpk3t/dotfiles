@@ -20,13 +20,11 @@
   config,
   inputs,
   lib,
-  mylib,
   pkgs,
   ...
 }:
 let
   cfg = config.modules.infra.hydra;
-  devIp = mylib.fleet.nodes."nixos-vps-dev".tailscale.ip;
 
   # 单个 flake jobset：flake 的 `hydraJobs.<host>` 提供全部构建目标。
   # 跟 `deploy` 分支而不是 main：CI 在 flake-check 通过后才快进该分支，
@@ -139,8 +137,12 @@ in
       type = lib.types.ints.positive;
       default = 1;
       description = ''
-        Maximum parallel builds. Keep at 1 on a 6 GiB host; some nixpkgs
-        derivations alone exceed 2 GiB RSS.
+        Maximum parallel builds on the local hydra-builder. Keep at 1 on a
+        6 GiB host; some nixpkgs derivations alone exceed 2 GiB RSS.
+
+        This is the *only* concurrency knob in this Hydra version — the old
+        `max_parallel_builds` hydra.conf key is gone (the queue runner no
+        longer reads it; concurrency lives in the builder now).
       '';
     };
 
@@ -148,8 +150,13 @@ in
       type = lib.types.ints.positive;
       default = 10;
       description = ''
-        Stop scheduling builds below this much free disk. Hydra otherwise fills
+        Stop the queue runner and evaluator below this much free disk
+        (`spacestopstart` timer, checked every 5 min). Hydra otherwise fills
         /nix and takes the host down with it.
+
+        Note this guards the *scheduler*, not the builder: a build already in
+        flight can still fill the disk. nix's own `min-free`/`max-free`
+        (nix-tools.nix) is the second line of defence.
       '';
     };
 
@@ -161,7 +168,9 @@ in
 
     publicUrl = lib.mkOption {
       type = lib.types.str;
-      default = "http://${devIp}:${toString cfg.port}";
+      # DNS-only A 记录指向 dev 的 tailnet IP（hydra.lucc.dev），公网不可路由。
+      # 用名字而不是 IP：换机器只改 fleet，hydraURL / Referer 校验都不用动。
+      default = "http://hydra.lucc.dev:${toString cfg.port}";
       description = "URL used in Hydra's own links (emails, build pages).";
     };
   };
@@ -178,9 +187,9 @@ in
         minimumDiskFreeEvaluator = cfg.minimumDiskFreeGiB;
         # 允许从 cache 取依赖，否则每个 toplevel 都要从源码编译一遍。
         useSubstitutes = true;
-        extraConfig = ''
-          max_parallel_builds = ${toString cfg.maxJobs}
-        '';
+        # 注意：`max_parallel_builds` 是旧版 Hydra 的 hydra.conf 键，这一版
+        # （queue-runner 已 Rust 化）根本不读它——并发上限现在由 hydra-builder
+        # 的 `maxJobs` 决定，见下面 services.hydra-builder。别再加回来。
         queueRunner.settings.maxDbConnections = 16;
       };
 

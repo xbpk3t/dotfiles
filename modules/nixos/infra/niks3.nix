@@ -19,8 +19,12 @@
   ...
 }:
 let
+  # 与 Terraform / terranix 共用同一份 infra facts，不在模块里再写一遍
+  # account id。endpoint 由 account_id 派生，唯一来源是 infra/facts.nix。
+  infraFacts = import ../../../infra/facts.nix;
+
   cfg = config.modules.infra.niks3;
-  devIp = mylib.fleet.nodes."nixos-vps-dev".tailscale.ip;
+  cache = mylib.nixCacheSettings;
 in
 {
   imports = [ inputs.niks3.nixosModules.niks3 ];
@@ -30,16 +34,21 @@ in
 
     port = lib.mkOption {
       type = lib.types.port;
-      default = 5753;
-      description = "HTTP port of the niks3 server (socket-activated).";
+      default = cache.niks3Port;
+      defaultText = lib.literalExpression "mylib.nixCacheSettings.niks3Port";
+      description = ''
+        HTTP port of the niks3 server (socket-activated). 与 host 侧
+        substituter 用的是同一个常量（lib/nix-cache-settings.nix）。
+      '';
     };
 
     publicUrl = lib.mkOption {
       type = lib.types.str;
-      default = "http://${devIp}:${toString cfg.port}";
+      default = cache.niks3Url;
       description = ''
-        URL hosts use as a substituter. Tailnet-only by design; the R2 bucket
-        itself is private, reads go through niks3's read proxy.
+        URL hosts use as a substituter. Tailnet-only by design (a DNS-only A
+        record pointing at dev's tailnet IP); the R2 bucket itself is private,
+        reads go through niks3's read proxy.
       '';
     };
 
@@ -68,7 +77,7 @@ in
       cacheUrl = cfg.publicUrl;
 
       s3 = {
-        endpoint = "https://96540bd100b82adba941163704660c31.r2.cloudflarestorage.com";
+        endpoint = infraFacts.cloudflare.r2_endpoint;
         inherit (cfg) bucket;
         region = "auto";
         useSSL = true;
@@ -82,6 +91,8 @@ in
       # 桶私有：Nix 客户端经 niks3 代理读，不直连 R2。
       readProxy.enable = true;
 
+      abortIncompleteUploadsDays = 0;
+
       gc = {
         enable = true;
         olderThan = cfg.gcOlderThan;
@@ -89,9 +100,9 @@ in
       };
     };
 
-    # R2 的生命周期规则需要 GetLifecycleConfiguration/PutLifecycleConfiguration；
-    # 现有 R2 token 没有这两个权限，关掉这条 backstop，避免每次启动刷 warning。
-    systemd.services.niks3.environment.NIKS3_SKIP_LIFECYCLE = "1";
+    # R2 的生命周期规则需要 GetLifecycleConfiguration/PutLifecycleConfiguration，
+    # 现有 R2 token 没这两个权限；用模块自己的 option 关掉这条 backstop
+    # （0 = 不安装规则，也不刷 warning），而不是注入一个不存在的环境变量。
 
     networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ cfg.port ];
 

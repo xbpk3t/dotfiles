@@ -37,7 +37,9 @@ Hydra 与 comin 之间没有同步：两者各自跟随 `deploy` 分支。cache 
 - `comin deployment list` — 历史，含每次的 commit 与成败。
 - `curl -s 127.0.0.1:4243/metrics` — `comin_last_{fetch,eval,build,deployment}_failed`、`comin_deployment_info{commit_id,status}`、`comin_need_to_reboot`。exporter 只监听 loopback，目前没有 Prometheus 抓取。
 
-**Hydra**：`http://100.101.189.7:3000`（tailnet only），jobset `dots/dots-deploy`。`listenHost` 绑 `0.0.0.0`，访问控制交给防火墙 `tailscale0` 规则，和 Nezha/sing-box 同一做法；公网接口不开。
+**地址**：Hydra UI 是 `http://hydra.lucc.dev:3000`，cache 是 `http://cache.lucc.dev:5753`。两个都是 Cloudflare 上的 DNS-only A 记录，指向 dev 的 tailnet IP——公网路由不到 `100.64/10`，所以天然只在 tailnet 内可用。用名字而不是 IP，是为了 dev 换机器/换 IP 时不用改任何 substituter。
+
+**Hydra**：jobset `dots/dots-deploy`。`listenHost` 绑 `0.0.0.0`，访问控制交给防火墙 `tailscale0` 规则，和 Nezha/sing-box 同一做法；公网接口不开。
 
 **手动触发一次拉取**：
 
