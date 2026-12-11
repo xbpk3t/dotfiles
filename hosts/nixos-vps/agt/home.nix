@@ -52,6 +52,8 @@ in
 
       helix.enable = true;
 
+      tuicr.enable = true;
+
       herdr-core = {
         enable = true;
         # 4G 机器：不在重启后自动恢复屏幕/重任务，避免再次进入内存压力循环。
