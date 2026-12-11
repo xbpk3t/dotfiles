@@ -107,7 +107,3 @@ rollout 中修掉的真实缺陷（详见各 fix commit）：
 ## 待办
 
 - rollout 时确认 `comin status` 在 rn2 上的行为
-- 确认 Hydra bootstrap 在真实 dev 上能拿到 CSRF 并建出 project/jobset
-- 确认 niks3 read-proxy 在 tailnet 内可 substitute
-
-<!-- hydration test: force fresh hydra eval -->
