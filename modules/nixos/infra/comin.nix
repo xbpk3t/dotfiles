@@ -56,6 +56,12 @@ let
       check_unit() {
         local unit="$1"
         local state
+        # 单元名写错时 `is-active` 也会返回 inactive/unknown，与「真挂了」
+        # 长得一样，所以先确认单元确实存在，否则会把配置错误当成部署失败。
+        if ! systemctl list-unit-files "$unit" --no-legend 2>/dev/null | grep -q .; then
+          failures="$failures $unit=missing"
+          return
+        fi
         state="$(systemctl is-active "$unit" 2>/dev/null || true)"
         if [ "$state" != "active" ]; then
           failures="$failures $unit=$state"

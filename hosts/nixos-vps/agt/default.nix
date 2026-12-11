@@ -73,8 +73,9 @@ in
           "sshd.service"
           "tailscaled.service"
           "sing-box.service"
-          "nezha.service"
-          "derper.service"
+          "nezha-agent.service"
+          "tailscale-derper.service"
+          "caddy.service"
         ];
       };
     };
