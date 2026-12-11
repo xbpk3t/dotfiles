@@ -217,46 +217,60 @@ in
       authTokenFile = config.sops.secrets.NIKS3_API_TOKEN.path;
     };
 
-    # 一次性引导：建 project + flake jobset。幂等，已存在则直接退出。
-    systemd.services.hydra-bootstrap = {
-      description = "Create the Hydra project and flake jobset";
-      wantedBy = [ "multi-user.target" ];
-      after = [
-        "hydra-init.service"
-        "hydra-server.service"
-      ];
-      requires = [ "hydra-init.service" ];
-      wants = [ "hydra-server.service" ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        LoadCredential = "admin-password:${config.sops.secrets.HYDRA_ADMIN_PASSWORD.path}";
-        ExecStart = lib.getExe bootstrap;
+    # 三个 unit 合在一个 attrset 里，避免 statix repeated_keys。
+    systemd.services = {
+      # 一次性引导：建 project + flake jobset。幂等，已存在则直接退出。
+      hydra-bootstrap = {
+        description = "Create the Hydra project and flake jobset";
+        wantedBy = [ "multi-user.target" ];
+        after = [
+          "hydra-init.service"
+          "hydra-server.service"
+        ];
+        requires = [ "hydra-init.service" ];
+        wants = [ "hydra-server.service" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          LoadCredential = "admin-password:${config.sops.secrets.HYDRA_ADMIN_PASSWORD.path}";
+          ExecStart = lib.getExe bootstrap;
+        };
       };
-    };
 
-    # admin 账号必须在 bootstrap 之前存在。
-    systemd.services.hydra-admin = {
-      description = "Create the Hydra admin user";
-      wantedBy = [ "multi-user.target" ];
-      after = [ "hydra-init.service" ];
-      requires = [ "hydra-init.service" ];
-      before = [ "hydra-bootstrap.service" ];
-      path = [ config.services.hydra.package ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        User = "hydra";
-        LoadCredential = "admin-password:${config.sops.secrets.HYDRA_ADMIN_PASSWORD.path}";
+      # hydra-init 的 preStart 才写 /var/lib/hydra/hydra.conf 这个符号链接
+      # （nixpkgs 模块用 `ln -sf`）。hydra-init 是一次性 oneshot，改
+      # hydraURL / extraConfig 后如果只 switch，符号链接仍指向旧 store 路径，
+      # hydra-server 会继续用旧 base_uri —— 表现为「改了配置但 Referer 校验
+      # 还是按老 URL 走」，很难查。所以配置变更时强制重跑一次。
+      hydra-init.restartTriggers = [
+        config.services.hydra.hydraURL
+        config.services.hydra.extraConfig
+        config.services.hydra.notificationSender
+      ];
+
+      # admin 账号必须在 bootstrap 之前存在。
+      hydra-admin = {
+        description = "Create the Hydra admin user";
+        wantedBy = [ "multi-user.target" ];
+        after = [ "hydra-init.service" ];
+        requires = [ "hydra-init.service" ];
+        before = [ "hydra-bootstrap.service" ];
+        path = [ config.services.hydra.package ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          User = "hydra";
+          LoadCredential = "admin-password:${config.sops.secrets.HYDRA_ADMIN_PASSWORD.path}";
+        };
+        script = ''
+          # 已存在时 hydra-create-user 会更新密码与角色，重复执行安全。
+          hydra-create-user ${lib.escapeShellArg cfg.adminUser} \
+            --full-name 'dots admin' \
+            --email-address 'admin@localhost' \
+            --password "$(cat "$CREDENTIALS_DIRECTORY/admin-password")" \
+            --role admin
+        '';
       };
-      script = ''
-        # 已存在时 hydra-create-user 会更新密码与角色，重复执行安全。
-        hydra-create-user ${lib.escapeShellArg cfg.adminUser} \
-          --full-name 'dots admin' \
-          --email-address 'admin@localhost' \
-          --password "$(cat "$CREDENTIALS_DIRECTORY/admin-password")" \
-          --role admin
-      '';
     };
 
     # 只在 tailnet 暴露 UI；公网接口不开。
