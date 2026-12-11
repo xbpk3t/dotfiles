@@ -83,13 +83,26 @@ jobset（`hydraJobs` 覆盖整个 fleet），新增 host 只改 flake，declarat
 - [x] 删 `test-deploy-auto-deploy-rs` 断言（auto 不再由 deploy-rs 调度）
 - [x] README：CICD 表改为 build/cache/CD/deploy/secrets，去掉 Fleets/Stack 标题层级
 
-### Phase 5 — rollout（待执行）
+### Phase 5 — rollout
 
-- [ ] 构建全量 closure（三台）
-- [ ] 手动 activation：rn2 → dev → agt
-- [ ] 验证 Hydra 首轮 eval + niks3 substitute
+- [x] 构建全量 closure（三台）
+- [x] 手动 activation：rn2 → dev → agt
+- [x] 验证 Hydra 首轮 eval + niks3 substitute
+- [x] 移除 dev 上的 github-runner（随 activation 一并消失）
 - [ ] 观察 1 周（含一次 flake bump）
-- [ ] 删除 dev 上的 runner 容器/服务（最后一步）
+
+rollout 中修掉的真实缺陷（详见各 fix commit）：
+
+- niks3 读不到 R2 凭据（user secret 的 owner 不对）
+- Hydra 引导脚本用错接口（REST PUT，不是表单 POST）
+- healthUnits 与机器实际单元名不符
+- tailnet ACL 未放行 5753/3000
+- postDeploymentCommand 传了目录而不是可执行文件
+- 未启 hydra-builder，导致所有 build `unsupported system type`
+
+端到端验证通过：comin 在 rn2/agt/dev 上各自完成一次真实部署
+（commit 998a9aa1），`/run/current-system` 与
+`system-profiles/comin` 指向同一个 generation。
 
 ## 待办
 
