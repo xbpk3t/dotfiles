@@ -24,6 +24,8 @@
   ...
 }:
 let
+  ports = import ../../../lib/infra-ports.nix;
+
   cfg = config.modules.infra.hydra;
 
   # 单个 flake jobset：flake 的 `hydraJobs.<host>` 提供全部构建目标。
@@ -119,8 +121,12 @@ in
 
     port = lib.mkOption {
       type = lib.types.port;
-      default = 3000;
-      description = "Hydra web UI / API port.";
+      default = ports.hydraPort;
+      defaultText = lib.literalExpression "ports.hydraPort";
+      description = ''
+        Hydra web UI / API port. 与 tailnet ACL 的 grant、以及 users 侧书签
+        共用 lib/infra-ports.nix 里的同一个常量。
+      '';
     };
 
     listenHost = lib.mkOption {

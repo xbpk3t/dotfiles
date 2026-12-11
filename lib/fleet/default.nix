@@ -204,9 +204,15 @@ let
     "test-deploy-route-host" = lib.all (route: route.host != "") (lib.attrValues deployRoutes);
 
     # auto 只接受 boolean；默认 false。
-    # 自动部署的调度已改由 comin（pull 模式）承担，这个字段现在只作为
-    # 「该节点参与自动部署」的事实声明，供文档与外部消费。
+    # 自动部署的调度由 comin（pull 模式）承担，而 comin 只跑在 NixOS 上
+    # （`modules.infra.comin.enable`）。所以 auto 是对「该节点参与自动部署」
+    # 的声明，必须与这条能力对齐：给 darwin/sm/hm 节点写 auto = true 不会
+    # 有任何效果，只会让声明与真实行为长期不一致而无人发现。
     "test-deploy-auto-bool" = every (node: builtins.isBool ((node.deploy or { }).auto or false));
+
+    "test-deploy-auto-only-nixos" = every (
+      node: !((node.deploy or { }).auto or false) || node.kind == "nixos"
+    );
 
     # comments 是人工维护的声明字段。den strict 只校验字段名、
     # 不校验类型（见 modules/den/schema.nix），所以类型与一致性在这里兜底。

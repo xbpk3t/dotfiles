@@ -1,11 +1,20 @@
 name: flake-check
 
+# 同时作为可复用 workflow 被 gate.yml 调用：
+#   - pull_request / push:main  → 常规检查
+#   - workflow_call            → 部署门禁复用同一份 step 列表
+#   - workflow_dispatch        → 人工重跑
+#
+# 复用而不是让 gate.yml 抄一份 step：抄一份的话，这里加一条阻断步骤时
+# 门禁不会自动跟上，「PR 绿、main 红」的错位迟早发生——而 gate 存在的
+# 全部意义就是避免这种错位。
 on:
   pull_request:
   push:
     branches:
       - main
-  # workflow_dispatch:
+  workflow_call:
+  workflow_dispatch:
 
 concurrency:
   # 避免同一分支上的旧任务继续占用 runner。
@@ -27,6 +36,9 @@ jobs:
           - system: aarch64-darwin
             build: false
     runs-on: ubuntu-latest
+    # 默认 6 小时太长：substituter 抖动或 git 凭据交互会让 run 长期挂住，
+    # 挡住 PR（以及被 gate 复用时挡住 deploy 快进）。
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -40,6 +52,10 @@ jobs:
       - name: Run flake checks
         # x86_64-linux 走完整构建：host-eval 用 builtins.seq 剥离 store context，
         # 只走求值契约；libChecks 是全逻辑回归。
+        #
+        # 注意 hydraJobs：flake check 只「求值」该输出（同 hydra-eval-jobs 的方式），
+        # 不会构建其中的 derivation——实测一个必然失败的 hydraJob 不会让 check 变红。
+        # 所以 gate.yml 复用它时不会顺带构建整机 closure。
         run: |
           if [ "${{ matrix.build }}" = "true" ]; then
             nix flake check --system ${{ matrix.system }} --accept-flake-config

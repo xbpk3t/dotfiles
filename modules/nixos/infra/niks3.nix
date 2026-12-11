@@ -22,6 +22,7 @@ let
   # 与 Terraform / terranix 共用同一份 infra facts，不在模块里再写一遍
   # account id。endpoint 由 account_id 派生，唯一来源是 infra/facts.nix。
   infraFacts = import ../../../infra/facts.nix;
+  ports = import ../../../lib/infra-ports.nix;
 
   cfg = config.modules.infra.niks3;
   cache = mylib.nixCacheSettings;
@@ -34,8 +35,8 @@ in
 
     port = lib.mkOption {
       type = lib.types.port;
-      default = cache.niks3Port;
-      defaultText = lib.literalExpression "mylib.nixCacheSettings.niks3Port";
+      default = ports.niks3Port;
+      defaultText = lib.literalExpression "ports.niks3Port";
       description = ''
         HTTP port of the niks3 server (socket-activated). 与 host 侧
         substituter 用的是同一个常量（lib/nix-cache-settings.nix）。

@@ -10,14 +10,21 @@ name: gate
 #   comin 会拒绝被 force-push 的分支，Hydra 也以 `ref=deploy` 作为 flake ref。
 #   只允许 FF 保证 `deploy` 永远等于某个 main 上的 commit，不会出现
 #   「deploy 上有个 main 没有的 commit」这种不可复现状态。
+#
+# 权限切分：检查与推送拆成两个 job。
+#   `check` 只读——它要构建/求值本仓与全部第三方 flake inputs，代码一旦被
+#   投毒，写权限就是可被利用的。`push` 只跑 git 命令，才拿写权限。
 
 on:
   push:
     branches:
       - main
+  # 人工重跑入口：一次瞬时失败（substituter 抖动 / runner 掉线）之后，
+  # 没有它就只能等下一次 push main，`deploy` 会一直停在旧 commit。
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   # 后到的 commit 直接取代排队中的旧 commit，不排队执行。
@@ -25,28 +32,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  check:
+    # 复用 flake-check.yml 的定义，而不是在这里抄一份 step 列表：
+    # 抄一份的话，flake-check.yml 新增阻断步骤时门禁不会自动跟上，
+    # 门禁会静默变弱——而那正是这个 workflow 想避免的错位。
+    uses: ./.github/workflows/flake-check.yml
+
   gate:
+    needs: check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
           # 需要完整历史来判断 fast-forward。
           fetch-depth: 0
-
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@v23
-
-      - name: Enable Nix cache
-        uses: DeterminateSystems/magic-nix-cache-action@v15
-
-      - name: Run flake checks
-        # 与 flake-check.yml 同一条命令：门禁必须与 PR 阶段一致，
-        # 否则会出现「PR 绿、main 红」的错位。
-        run: nix flake check --accept-flake-config
-
-      - name: Evaluate fleet topology
-        run: nix eval --accept-flake-config --impure --json '.#topology.x86_64-linux.config.nodes' --apply builtins.attrNames >/dev/null
 
       - name: Fast-forward deploy branch
         # 只做 fast-forward：deploy 永远指向一个 main 上存在的 commit。
@@ -59,22 +62,40 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          git fetch origin deploy || echo "deploy branch does not exist yet"
-
-          if git rev-parse --verify origin/deploy >/dev/null 2>&1; then
-            if git merge-base --is-ancestor origin/deploy HEAD; then
-              if [ "$(git rev-parse origin/deploy)" = "$(git rev-parse HEAD)" ]; then
-                echo "deploy already at $GITHUB_SHA"
-                exit 0
-              fi
-              git push origin "HEAD:refs/heads/deploy"
-              echo "fast-forwarded deploy to $GITHUB_SHA"
-            else
-              echo "::error::deploy is not an ancestor of $GITHUB_SHA; refusing to force-push."
-              echo "Reset it manually: git push --force-with-lease origin $GITHUB_SHA:deploy"
+          # 用 ls-remote 显式区分「分支不存在」和「远端不可达 / 鉴权失败」。
+          # 旧写法 `git fetch origin deploy || echo ...` 把两者混为一谈：
+          # 网络抖一下就会走「创建分支」路径，最后在 push 阶段报一个和真实
+          # 原因无关的错误。`--exit-code` 让「没有匹配 ref」以退出码 2 出现。
+          # 注意不能写 `if ! cmd; then rc=$?`——取反之后 $? 是取反的退出码
+          # （恒为 0），拿不到真实状态。这里先落 rc，再判断。
+          rc=0
+          git ls-remote --exit-code --heads origin deploy >/dev/null 2>&1 || rc=$?
+          case "$rc" in
+            0) deploy_exists=yes ;;
+            2) deploy_exists=no ;;
+            *)
+              echo "::error::cannot reach origin (git ls-remote exited $rc)"
               exit 1
-            fi
-          else
+              ;;
+          esac
+
+          if [ "$deploy_exists" = no ]; then
             git push origin "HEAD:refs/heads/deploy"
             echo "created deploy at $GITHUB_SHA"
+            exit 0
           fi
+
+          # fetch-depth: 0 已经把远端分支都抓下来了，这里的 fetch 只是
+          # 保证 origin/deploy 是这个 job 里最新的一次读取。
+          git fetch --no-tags origin deploy
+          if ! git merge-base --is-ancestor origin/deploy HEAD; then
+            echo "::error::deploy is not an ancestor of $GITHUB_SHA; refusing to force-push."
+            echo "Reset it manually: git push --force-with-lease origin $GITHUB_SHA:deploy"
+            exit 1
+          fi
+          if [ "$(git rev-parse origin/deploy)" = "$(git rev-parse HEAD)" ]; then
+            echo "deploy already at $GITHUB_SHA"
+            exit 0
+          fi
+          git push origin "HEAD:refs/heads/deploy"
+          echo "fast-forwarded deploy to $GITHUB_SHA"

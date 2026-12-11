@@ -42,6 +42,7 @@ let
       pkgs.systemd
       pkgs.coreutils
       pkgs.curl
+      pkgs.gnugrep
       pkgs.nix
       pkgs.util-linux
     ];
@@ -120,8 +121,28 @@ let
       # 回滚 system 会回到「最后一次 push 模式部署」的上一代，不是本次的上一代。
       profile=/nix/var/nix/profiles/system-profiles/comin
       echo "rolling back $profile" >&2
-      nix-env --profile "$profile" --rollback || true
-      previous="$(readlink -f "$profile")"
+      # 只有一代时 `nix-env --rollback` 会失败（没有更早的代）。这种场景恰恰
+      # 是「首次启用 comin 后的第一次部署失败」——此时 comin profile 只有刚
+      # 建的那一代，而 push 模式留下的 system profile 还是好的。若不处理，
+      # readlink 会解析回失败的那一代，下面的 switch 变成原地重切，机器停在
+      # 坏状态且 comin 已 suspend。
+      if nix-env --profile "$profile" --rollback 2>/dev/null; then
+        previous="$(readlink -f "$profile")"
+      else
+        # 兜底用 push 模式留下的 system profile。它冻结在 comin 接管前的那一代
+        # （comin 从不写它），所以这里拿到的是「最后一个已知可用状态」。
+        previous="$(readlink -f /nix/var/nix/profiles/system 2>/dev/null || true)"
+        echo "no earlier comin generation; falling back to system profile" >&2
+      fi
+
+      # 兜底也可能落空（profile 不存在 / 悬空）。与其 switch 一个不存在的路径
+      # 静默失败，不如明确报出来让人介入。
+      if [ -z "$previous" ] || [ ! -x "$previous/bin/switch-to-configuration" ]; then
+        echo "FATAL: no usable rollback target (resolved to '$previous')." >&2
+        echo "Machine stays on the failed generation and comin is suspended." >&2
+        echo "Fix forward or switch manually, then 'comin resume'." >&2
+        exit 1
+      fi
       echo "rolling back to $previous" >&2
 
       # 用 setsid 脱离 comin 的 cgroup：这次 switch 会重启 comin.service

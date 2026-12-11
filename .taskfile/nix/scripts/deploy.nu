@@ -146,6 +146,33 @@ def ssh-route-args [route: record]: nothing -> list<string> {
     ['-o' 'ServerAliveInterval=15' '-o' 'ServerAliveCountMax=3'] ++ (ssh-opts $route)
 }
 
+# Resolve a repo-relative path and refuse anything that escapes the repo root.
+# `main hm --playbook` 用它把用户给的路径钉在仓库内。
+def resolve-repo-output [root: path, value: path]: nothing -> path {
+    let candidate = if ($value | str starts-with '/') or ($value | str starts-with '~') {
+        $value | path expand
+    } else {
+        $root | path join $value | path expand
+    }
+    assert-under $root $candidate
+}
+
+# SSH 目标的两段都来自 flake 或 CLI，进 ssh 命令前先钉死字符集，
+# 避免 `--node-host` 之类的输入被当成 ssh 选项（如 -oProxyCommand=...）。
+def validate-ssh-user [user: string]: nothing -> string {
+    if not ($user =~ '^[a-z_][a-z0-9_-]*$') {
+        fail $'invalid ssh user: ($user)'
+    }
+    $user
+}
+
+def validate-ssh-host [host: string]: nothing -> string {
+    if not ($host =~ '^[A-Za-z0-9._:@\[\]-]+$') {
+        fail $'invalid ssh host: ($host)'
+    }
+    $host
+}
+
 # sm track invariant: deploy-rs 之后必须修登录 shell + reload drop-in，并写下
 # marker 让下一次 auto 只在“部署 + 后处理都成功”时跳过。
 # main sm 和 deploy-one 共用这一份实现，避免两条路径漂移。
@@ -229,7 +256,7 @@ def "main sm" [
     for node in $selected {
         let route = (route-for $routes $node)
         if $route.kind != sm {
-            fail $'($node) is not an sm node, kind=($route.kind); use deploy-rs directly (nix run .#deploy-rs)'
+            fail $'($node) is not an sm node, kind=($route.kind); use deploy-rs directly: nix run .#deploy-rs'
         }
     }
 
@@ -365,6 +392,6 @@ def "main hm" [
 }
 
 def main []: nothing -> nothing {
-    print -e 'Usage: deploy.nu <routes|sm|hm|auto> [flags]'
+    print -e 'Usage: deploy.nu <routes|sm|hm> [flags]'
     exit 2
 }
