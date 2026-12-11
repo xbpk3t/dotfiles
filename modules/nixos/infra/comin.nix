@@ -47,7 +47,7 @@ let
 
       # 只有真正执行过 switch 才检查；test/boot 也会走这里，但目标态不同。
       if [ "''${COMIN_STATUS:-}" != "done" ]; then
-        echo "comin status=''${COMIN_STATUS:-unknown}', skip health check"
+        echo "comin status=''${COMIN_STATUS:-unknown}, skip health check"
         exit 0
       fi
 
@@ -190,7 +190,9 @@ in
         deployment_any_capacity = 10;
       };
 
-      postDeploymentCommand = healthCheck;
+      # 必须给可执行文件路径：writeShellApplication 的 outPath 是目录，
+      # 直接把目录传给 comin 会 fork/exec 一个目录 -> permission denied。
+      postDeploymentCommand = lib.getExe healthCheck;
 
       exporter = {
         listen_address = "127.0.0.1";
