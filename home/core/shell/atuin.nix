@@ -1,18 +1,13 @@
 # atuin：shell 历史同步 + daemon。
 #
-# 为什么单独一个文件：它是本层唯一拥有自定义开关（modules.core.atuin.ai）和
-# 常驻服务的组件。把开关塞在 zsh.nix 里会让「zsh 配置」和「atuin 功能」互相污染。
+# 为什么单独一个文件：它是本层唯一拥有常驻服务的组件。把 daemon 配置塞在
+# zsh.nix 里会让「zsh 配置」和「atuin 功能」互相污染。
 #
 # 共用约定（zsh.nix 的 autosuggestion.strategy 有反向引用）：
 #   `atuin init zsh` 会把 "atuin" 插到 ZSH_AUTOSUGGEST_STRATEGY 最前面，
 #   所以 zsh.nix 里只写 history 作 fallback。
-{ config, lib, ... }:
-let
-  cfg = config.modules.core.atuin;
-in
+{ config, ... }:
 {
-  options.modules.core.atuin.ai.enable = lib.mkEnableOption "atuin AI (shell-command assistant)";
-
   # NOTE(atuin 2026-11-16)：登录态刻意不做声明式管理，不要再加 session_path / activation login。
   # 背景与决策：
   # - atuin 18.24.6 的 Settings 没有 session_path（上游 PR #3985：它从未是有效字段）；
@@ -54,10 +49,6 @@ in
 
       # encryption key：用于加密本地/同步历史（base64 256-bit）。
       key_path = config.sops.secrets.AUTIN_KEY.path;
-
-      # atuin 18.x 的 AI 助手。默认关闭：它会占用 `?` 键，且会把当前
-      # 命令行内容发给远端模型。需要时在 host 里打开。
-      ai.enabled = cfg.ai.enable;
 
       # 相比prefix更好用
       search_mode = "fuzzy";
