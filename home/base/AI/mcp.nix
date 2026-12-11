@@ -109,7 +109,6 @@ assert lib.assertMsg (
           type = "http";
           url = "https://mcp.linear.app/mcp";
           headers.Authorization = "Bearer \${LINEAR_API_KEY}";
-          default_tools_approval_mode = "approve";
         };
       }
       # Hosted HTTP variants for Claude Code. CC expands ${VAR} in headers;
@@ -124,7 +123,6 @@ assert lib.assertMsg (
             type = "http";
             inherit (server) url;
             headers = server.claudeHeaders;
-            default_tools_approval_mode = "approve";
           }
         )
       ) (lib.filterAttrs (_: server: server ? claudeHeaders) hostedServers);
@@ -184,8 +182,9 @@ assert lib.assertMsg (
           bearer_token_env_var = hostedServers.context7.tokenEnv;
         };
 
-        # Tavily 通用搜索：approve 免审批，与同文件其它 server 一致。
-        # tool 属 MCP（mcp__* 前缀），不在 claude.nix 的显式 allow 列表里时靠这里放行。
+        # Tavily 通用搜索：Codex/dsh 用 default_tools_approval_mode 免审批；
+        # Claude Code 由 claude.nix 的 mcp__plugin_hm_tavily__* allow 规则放行
+        # （CC 的 MCP 配置没有 default_tools_approval_mode 字段）。
         # 默认 stdio；host opt in 后走 hosted HTTP。
         tavily = {
           default_tools_approval_mode = "approve";

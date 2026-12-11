@@ -66,8 +66,9 @@ in
             model = "${globals.models.dsf}[1m]";
 
             theme = "dark";
-            # [2026-06-02] concise: 去除每 turn 的 Insight 框 + 原理展开，节省 30-50% 输出 token
-            outputStyle = "concise";
+            # 内置 Concise：去除每 turn 的 Insight 框 + 原理展开，节省 30-50% 输出 token
+            # outputStyle 字段区分大小写（/output-style 命令才忽略大小写）。
+            outputStyle = "Concise";
 
             # [Fullscreen rendering - Claude Code Docs](https://code.claude.com/docs/en/fullscreen)
             # [2026-09-30] 固定 classic 渲染器，消灭每次启动的 "Try the new fullscreen renderer?" upsell。
@@ -86,19 +87,10 @@ in
             # [2026-06-12] 真正关闭内置 auto memory（之前只禁了 claude-mem 插件，未关内置 auto memory）
             autoMemoryEnabled = false;
 
-            # [2026-06-12] 禁用 auto mode，原因：
-            #
-            # 通过 ANTHROPIC_BASE_URL (api.lucc.dev，现为 llm.lucc.dev) 走自定义 gateway 时，
-            # auto mode 的安全分类器 (deepseek-v4-flash) 频繁不可用，报：
-            #   "auto mode cannot determine the safety of Bash right now"
-            #
-            # 分类器是独立模型调用，不受 /model 切换影响，
-            # 并且官方文档确认这是 transient classifier outage，和 eligibility 无关。
-            #
-            # 当前工作流：
-            #   defaultMode = "plan" → 日常只读探索
-            #   需要执行时 Shift+Tab 切到 acceptEdits（少弹确认）或 bypassPermissions（完全跳过）
-            #   auto 从 Shift+Tab 循环中移除，--permission-mode auto 也会被拒绝
+            # auto mode 保持启用。gateway 的安全分类器（deepseek-v4-flash）偶发不可用时
+            # 会报 "auto mode cannot determine the safety of Bash right now"；
+            # 需要从 Shift+Tab 循环中移除 auto 时，取消下一行注释。
+            # 默认权限模式见下方 permissions.defaultMode（工作站为 acceptEdits）。
             # disableAutoMode = "disable";
 
             # [2026-06-09] Agent View cache 优化：
@@ -198,7 +190,6 @@ in
               # effortLevel 是否会耗费更多token?
               # 官方说 effort 会影响响应里的所有 token 消耗，包括文本解释、tool calls/function arguments、extended thinking；max 是“absolute maximum capability with no constraints on token spending”。但“多多少”没有固定倍数。原因是 effort 不是硬 token budget，而是行为信号；同一个任务可能只多一点，也可能因为更频繁思考、更多 tool call、更长分析链路而多很多。官方也明确说 max 适合最深推理，但可能收益递减、容易 overthinking，建议在采用为默认前测试。
               # 建议 claude --effort max 临时开启，或者在 prompt 里说 ultrathink。官方也提到 ultrathink 是单 turn 的 in-context 指令，不会改变 API effort level。
-              # [2026-04-29] 从 max -> xhigh，避免耗费太多token
               CLAUDE_CODE_EFFORT_LEVEL = "max";
 
               # 只把 compact 收到真实 500k，而不是一直撑到假 1M
@@ -243,13 +234,6 @@ in
             #   type = "command";
             #   command = "${pkgs.nushell}/bin/nu ${./claude-hud-wrapper.nu}";
             # };
-
-            editor = {
-              lineNumbers = true;
-              wordWrap = true;
-              minimap = false;
-              theme = "auto";
-            };
 
             # 默认不加 co-author
             attribution = {
