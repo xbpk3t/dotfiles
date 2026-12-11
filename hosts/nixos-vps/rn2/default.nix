@@ -120,6 +120,20 @@ in
     infra = {
       singbox-server.enable = true;
       nezha.agent.uuid = "b09f776b-ac65-484d-9522-31237909ac26";
+
+      # pull 模式部署：本机进程执行 switch，不在任何 SSH 会话里。
+      # rn2 是 1 GiB 机器，跑着 docker（容器靠 restart policy 恢复），
+      # 所以把 docker 也算进健康检查。
+      comin = {
+        enable = true;
+        healthUnits = [
+          "sshd.service"
+          "tailscaled.service"
+          "docker.service"
+          "sing-box.service"
+          "nezha.service"
+        ];
+      };
     };
   };
 

@@ -1,0 +1,200 @@
+# comin：pull 模式部署 agent。
+#
+# Why comin（而不是继续 push）：
+#   - 切换由目标机自己的 systemd 进程执行，不在任何 SSH 会话里。因此
+#     「deploy 把 runner / tailscaled / sshd 重启掉，导致 activation 半途
+#     被 SIGTERM」这个死区从结构上消失。
+#   - 它自己处理「执行者被自己重启」：comin.service 设了
+#     restartIfChanged = false，并在部署后比对 unit 文件 hash 主动重启。
+#   - 保留精确 generation：eval 的是 git+file://<clone>?rev=<sha>，干净树
+#     的 pure eval 与 CI 构建出的 closure 相同（已实测）。
+#
+# 缺口与补偿：comin 没有 rollback（deployLinux 失败只 return err）。这里用
+# postDeploymentCommand 做健康检查 + 回退上一代来补。
+{
+  config,
+  inputs,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.modules.infra.comin;
+
+  # comin 的 NixOS 模块无条件 import：它内部用 `services.comin.enable`
+  # 控制是否生效，而模块级 options 必须在所有 host 上可见（否则 host
+  # 写 `modules.infra.comin.enable = false` 也会报 option 不存在）。
+
+  # 部署后健康检查：失败就把 system profile 回退到上一代并重新 switch。
+  #
+  # 两个关键细节：
+  # 1. 回滚后必须 `comin suspend`。comin 每 60s 重新拉取，不暂停的话下一轮
+  #    会再次部署同一个坏 commit，形成「部署→回滚→部署」的无限循环。
+  #    suspend 状态落在 state_dir，重启 comin 也不会丢；修好后再 resume。
+  # 2. switch 用 setsid 脱离 comin 的 cgroup：这次 switch 会重启 comin.service
+  #    自己，留在同一会话里会被一起杀掉。
+  healthCheck = pkgs.writeShellApplication {
+    name = "comin-post-deploy";
+    runtimeInputs = [
+      pkgs.systemd
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.nix
+      pkgs.util-linux
+    ];
+    text = ''
+      set -uo pipefail
+
+      # 只有真正执行过 switch 才检查；test/boot 也会走这里，但目标态不同。
+      if [ "''${COMIN_STATUS:-}" != "done" ]; then
+        echo "comin status=''${COMIN_STATUS:-unknown}', skip health check"
+        exit 0
+      fi
+
+      failures=""
+
+      check_unit() {
+        local unit="$1"
+        local state
+        state="$(systemctl is-active "$unit" 2>/dev/null || true)"
+        if [ "$state" != "active" ]; then
+          failures="$failures $unit=$state"
+        fi
+      }
+
+      ${lib.optionalString (cfg.healthUnits != [ ]) ''
+        for unit in ${lib.concatStringsSep " " (lib.map lib.escapeShellArg cfg.healthUnits)}; do
+          check_unit "$unit"
+        done
+      ''}
+
+      ${lib.optionalString (cfg.healthUrls != [ ]) ''
+        for url in ${lib.concatStringsSep " " (lib.map lib.escapeShellArg cfg.healthUrls)}; do
+          if ! curl -fsS --max-time 5 "$url" >/dev/null; then
+            failures="$failures $url=unreachable"
+          fi
+        done
+      ''}
+
+      if [ -z "$failures" ]; then
+        echo "post-deploy health check passed (generation ''${COMIN_GENERATION:-?})"
+        exit 0
+      fi
+
+      echo "post-deploy health check FAILED:$failures" >&2
+
+      # 先暂停 comin：不暂停的话回滚完它会在下一轮 poll 里再部署同一个 commit。
+      ${lib.getExe' cfg.package "comin"} suspend 2>/dev/null || true
+      echo "comin suspended; run 'comin resume' after fixing the configuration" >&2
+
+      # 回滚 comin 自己的 profile，不是 /nix/var/nix/profiles/system。
+      # comin 用 `nix-env --profile system-profiles/comin --set` 管理代，
+      # 它从不写 system 这个 profile（见 internal/profile/profile.go）。
+      # 回滚 system 会回到「最后一次 push 模式部署」的上一代，不是本次的上一代。
+      profile=/nix/var/nix/profiles/system-profiles/comin
+      echo "rolling back $profile" >&2
+      nix-env --profile "$profile" --rollback || true
+      previous="$(readlink -f "$profile")"
+      echo "rolling back to $previous" >&2
+
+      # 用 setsid 脱离 comin 的 cgroup：这次 switch 会重启 comin.service
+      # 自己，留在同一会话里会被一起杀掉。
+      setsid --fork "$previous/bin/switch-to-configuration" switch </dev/null >/dev/null 2>&1 || true
+
+      # 非 0 退出让 comin 把这次 deployment 标成 failed，便于在 status 里看到。
+      exit 1
+    '';
+  };
+in
+{
+  imports = [ inputs.comin.nixosModules.comin ];
+
+  options.modules.infra.comin = {
+    enable = lib.mkEnableOption "comin pull-mode deployment agent";
+
+    branch = lib.mkOption {
+      type = lib.types.str;
+      default = "deploy";
+      description = ''
+        Branch comin follows. CI fast-forwards it only after flake-check
+        passes, so Hydra and comin both see gated commits.
+      '';
+    };
+
+    pollSeconds = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 60;
+      description = "How often comin polls the remote.";
+    };
+
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = config.services.comin.package;
+      defaultText = lib.literalExpression "config.services.comin.package";
+      description = ''
+        comin package. Exposed because the health-check script calls
+        `comin suspend` and must use the same binary as the service.
+      '';
+    };
+
+    healthUnits = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [
+        "sshd.service"
+        "tailscaled.service"
+      ];
+      description = ''
+        Units that must be active after a deployment, otherwise the change is
+        rolled back. Hosts append their own (docker, sing-box, ...).
+      '';
+    };
+
+    healthUrls = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "HTTP endpoints that must answer 2xx after a deployment.";
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    services.comin = {
+      enable = true;
+      hostname = config.networking.hostName;
+
+      remotes = [
+        {
+          name = "dots";
+          url = "https://github.com/xbpk3t/dots";
+          branches.main = {
+            name = cfg.branch;
+            # 只做 switch：boot 会让内核变更在无人值守时生效，留维护窗口。
+            operation = "switch";
+          };
+          poller.period = cfg.pollSeconds;
+        }
+      ];
+
+      # 失败后无限重试，但两次之间等 60s，避免对着一个坏 commit 空转。
+      buildAttemptsLimit = 0;
+      buildRetryTimer = 60;
+
+      retention = {
+        deployment_boot_entry_capacity = 5;
+        deployment_successful_capacity = 5;
+        deployment_any_capacity = 10;
+      };
+
+      postDeploymentCommand = healthCheck;
+
+      exporter = {
+        listen_address = "127.0.0.1";
+        port = 4243;
+      };
+    };
+
+    # comin 的进程不在任何 SSH 会话里，但它的 switch 会重启它自己；
+    # 模块默认已设 restartIfChanged = false，这里显式重申一次，避免将来
+    # 上游改动导致 self-restart 打断部署。
+    systemd.services.comin.restartIfChanged = lib.mkDefault false;
+  };
+}

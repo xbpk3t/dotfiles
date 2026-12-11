@@ -19,12 +19,24 @@
     infra = {
       singbox-server.enable = true;
 
-      # A1 无人值守 runner 宿主。启用前必须先补两个 sops key：
-      #   github/runner_token    fine-grained PAT（Administration: write）
-      #   github/runner_ssh_key  现有 nixos-vps-agt-deploy 私钥（复用已授权 deploy key）
-      # 补齐后手动部署一次 dev：
-      #   task nix:deploy NODES=nixos-vps-dev
-      github-runner.enable = true;
+      # build farm + binary cache（只有 dev 跑）。三台 VPS 的 toplevel 都从这里
+      # substitute，因此不把 nixpkgs 大件重新编译一遍。
+      niks3.enable = true;
+      hydra.enable = true;
+
+      # pull 模式部署：本机进程执行 switch，不在任何 SSH 会话里。
+      comin = {
+        enable = true;
+        healthUnits = [
+          "sshd.service"
+          "tailscaled.service"
+          "docker.service"
+          "sing-box.service"
+          "nezha.service"
+          "tailscale-serve.service"
+        ];
+      };
+
       healthchecks = {
         enable = true;
         urlFile = config.sops.secrets.HEALTHCHECKS_VPS_DEV.path;
