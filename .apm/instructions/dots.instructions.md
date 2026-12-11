@@ -5,36 +5,7 @@ applyTo: "**"
 
 # Dots Project Rules
 
-## 项目概览
-
-NixOS/nix-darwin/home-manager 的 flake-parts 项目，管理多平台（macOS、NixOS、非 NixOS Debian sm 轨）的 fleet 配置。flake-parts 做模块化编排，部署按 deploy-rs / sm / ansible-hm 三轨拆分，sops-nix 管理密钥。
-
-## 关键命令
-
-所有操作入口为 go-task（`task`）：
-
-```bash
-# 部署（三条平台轨道，互不混用）
-task nix:deploy            # nixos/darwin，deploy-rs 多选
-task nix:deploy:sm         # sm-vps 轨，deploy-rs + sm 后处理（支持 NODE/NODES/多选）
-task nix:deploy:hm         # hm-only PA 轨，Ansible 本地 build + activate（支持 NODES/多选）
-task nix:rollback          # 回滚当前机器到上一代配置
-
-# Flake 维护
-task nix:flake:update      # 更新所有 flake inputs (nix flake update)
-task nix:flake:rm          # 移除 flake 包后的清理流程（lock → check → metadata）
-task nix:test              # 验证当前 host 配置 (targeted nix eval)
-task -g pc:hook -- nu-lint # 用 nu-lint 检查仓库内所有 Nushell 脚本（暂存区为空时自动全仓）
-
-# SOPS 密钥
-task nix:sk:edit           # 编辑加密的 secrets 文件
-task nix:sk:view           # 查看 & 验证解密后的 secrets 内容
-
-# Terraform/OpenTofu
-task tf:plan               # Terraform plan
-task tf:apply              # Terraform apply
-task tf:validate           # Terraform validate
-```
+项目架构与栈：见 `README.md`。
 
 ## what（fleet 事实读取）
 
@@ -85,6 +56,10 @@ dots adr --check                     # 校验 map 与 L1 覆盖
 
 统一使用 nixfmt 格式化。保持一致性，不要在同一文件中混用风格。
 
+### Nushell
+
+- 检查仓库内所有 Nushell 脚本：`task -g pc:hook -- nu-lint`。
+
 ### 模块设计原则
 
 - `modules/nixos/{os,hardware,desktop,infra}` 中的能力型模块只定义 options 和实现本身，不要在角色包装中加 `enable = true`
@@ -101,25 +76,48 @@ dots adr --check                     # 校验 map 与 L1 覆盖
 
 - 优先使用 `lib.mkDefault` 让值可被覆盖
 - 跨平台配置放 `home/base/`，平台特有放 `home/darwin/` 或 `home/nixos/`
-- 修改 flake input 后运行 `nix flake lock` 并检查 `flake.lock` 变更
+
+### infra / Terraform
+
+- 预览 / 应用 / 校验：`task tf:plan` / `task tf:apply` / `task tf:validate`。
+- `infra/facts.nix` 是唯一事实源；`generated.tf.json` 由 `terranix.nix` 生成，改完跑 `task tf:terranix`。
+- inventory 写到 `infra/.inventory/`，不要提交；详见 `infra/AGENTS.md`。
+
+### AI skills
+
+- skills 的源在 `home/base/AI/skills/`，通过 ASN 分发到 `~/.claude/skills`、`~/.codex/skills` 和 Dim plugin。
+- 不要手改这些生成链接；新增 skill 直接加目录 + `SKILL.md`，`enableAll = [ "local" ]` 会自动带上。
 
 ## 工作流与流程
 
-### 部署前检查
+### Git worktree
 
-1. `task nix:test` — 唯一允许的验证方式，确保当前 host 配置评估通过。严禁执行 `nix flake check`
-2. 确认 `flake.lock` 已提交（避免部署未锁定的版本）
-3. 按轨道部署：`task nix:deploy`（nixos/darwin）、`task nix:deploy:sm`（sm-vps）、`task nix:deploy:hm`（hm-only PA）
+- 主 checkout 只留 main。
+- 新工作：`wt switch --create <branch>`。
+- 合并：`wt merge main`。
 
-### 测试策略
+### Flake 维护
 
-- `task nix:test` 验证当前 host 的 module evaluation（仅评估，不触发构建/下载）—— 日常唯一允许的验证方式
-- `nix flake check`（不加 `--no-build`）仅用于 CI 或提交前的全量 fleet 验证，日常严禁执行
-- nix-unit 单测与被测源码同目录（`lib/**/*-test.nix`）；`tests/` 只放跨层契约测试
+- 更新所有 inputs：`task nix:flake:update`。
+- 移除包后的清理：`task nix:flake:rm`。
+- 修改 input 后：`nix flake lock`，检查 `flake.lock` 变更。
+
+### 部署
+
+1. 先按 `### 测试` 验证当前 host。
+2. 确认 `flake.lock` 已提交。
+3. 按轨道部署：`task nix:deploy`（nixos/darwin）、`task nix:deploy:sm`（sm-vps）、`task nix:deploy:hm`（hm-only PA）。
+
+### 测试
+
+- 当前 host：`task nix:test`。
+- hm-only：`task nix:test:hm HOST=<node>`。
+- sm：`task nix:test:sm HOST=<node>`。
+- nix-unit 单测与被测源码同目录（`lib/**/*-test.nix`）；`tests/` 只放跨层契约测试。
 
 ### 回滚
 
-`task nix:rollback` 自动检测平台（Darwin → `darwin-rebuild --rollback`，Linux → `nixos-cli rollback`）。
+`task nix:rollback`。
 
 ## Claude 行为守则
 
@@ -127,8 +125,9 @@ dots adr --check                     # 校验 map 与 L1 覆盖
 2. **保守改动**：Nix 改动影响面广（可能影响多台机器），修改模块时考虑跨平台兼容性
 3. **不自动部署**：绝对不要在未经用户明确确认的情况下执行 `task nix:deploy*` 或任何部署命令
 4. **不修改 docs/ 内容**：`docs/` 中的文档由 docs monorepo 管理，dots 侧只读
-5. **修改配置后运行检查**：改完 `.nix` 文件后只允许执行 `task nix:test` 验证当前 host 配置（仅评估，不触发构建/下载）。严禁执行 `nix flake check` 或 `task nix:test:full`（后者只在 CI / ≥16G 机器上跑）—— 这会唤醒 nix-daemon 并下载全量依赖，严重影响日常开发
+5. **修改配置后运行检查**：`task nix:test`（hm-only/sm 用对应的 `nix:test:hm`/`nix:test:sm`）
 6. **不自动 commit/push**：等待用户确认后再提交
 7. **Linear 驱动开发**：开始任务前先检查是否有对应 Linear issue；较大任务先创建 issue 再开工。
 8. **issue 状态管理**：开始 → In Progress，阻塞 → comment 说明，完成 → Done + 总结。
 9. **分支命名**：`luc-{ISSUE_KEY}-{short-slug}`，PR 标题和 body 包含 issue key 触发自动关联。
+10. **AGENTS.md 是生成物**：改 `.apm/instructions/*.md`，跑 `apm compile`；不要改 `AGENTS.md`，不要建 `CLAUDE.md`。
