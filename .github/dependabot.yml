@@ -3,7 +3,7 @@
 # 分工（CHANGES-TODO T20）：
 #   - dependabot      → .github/workflows/*.yml 里的 `uses:` 版本
 #   - update-flake-lock.yml（每周 cron）→ flake.lock
-#   - deploy.yml（push）→ 部署
+#   - gate.yml（push main）→ flake-check 通过后快进 deploy 分支，由 comin 拉取
 # 三层各管各的，不重叠。所以这里**不**开 `nix` ecosystem：flake.lock 已经由
 # 现有 cron 统一刷新，两套机制同时改它只会互相打架。
 #

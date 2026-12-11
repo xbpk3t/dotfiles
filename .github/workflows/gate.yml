@@ -1,0 +1,80 @@
+name: gate
+
+# 部署门禁：flake-check 通过后，把该 commit 快进到 `deploy` 分支。
+#
+# 为什么是独立 workflow 而不是在 flake-check.yml 里加一步：
+#   - flake-check 同时跑在 pull_request 上，PR 不该推 deploy 分支；
+#   - 单独 workflow 可以只对 `push: main` 生效，语义最窄。
+#
+# 为什么 fast-forward 而不是 merge/force：
+#   comin 会拒绝被 force-push 的分支，Hydra 也以 `ref=deploy` 作为 flake ref。
+#   只允许 FF 保证 `deploy` 永远等于某个 main 上的 commit，不会出现
+#   「deploy 上有个 main 没有的 commit」这种不可复现状态。
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  # 后到的 commit 直接取代排队中的旧 commit，不排队执行。
+  group: deploy-gate
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          # 需要完整历史来判断 fast-forward。
+          fetch-depth: 0
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v23
+
+      - name: Enable Nix cache
+        uses: DeterminateSystems/magic-nix-cache-action@v15
+
+      - name: Run flake checks
+        # 与 flake-check.yml 同一条命令：门禁必须与 PR 阶段一致，
+        # 否则会出现「PR 绿、main 红」的错位。
+        run: nix flake check --accept-flake-config
+
+      - name: Evaluate fleet topology
+        run: nix eval --accept-flake-config --impure --json '.#topology.x86_64-linux.config.nodes' --apply builtins.attrNames >/dev/null
+
+      - name: Fast-forward deploy branch
+        # 只做 fast-forward：deploy 永远指向一个 main 上存在的 commit。
+        # 若 deploy 落后但不可 FF（历史被改写），这里会失败而不是强推，
+        # 由人工决定是否重置。
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin deploy || echo "deploy branch does not exist yet"
+
+          if git rev-parse --verify origin/deploy >/dev/null 2>&1; then
+            if git merge-base --is-ancestor origin/deploy HEAD; then
+              if [ "$(git rev-parse origin/deploy)" = "$(git rev-parse HEAD)" ]; then
+                echo "deploy already at $GITHUB_SHA"
+                exit 0
+              fi
+              git push origin "HEAD:refs/heads/deploy"
+              echo "fast-forwarded deploy to $GITHUB_SHA"
+            else
+              echo "::error::deploy is not an ancestor of $GITHUB_SHA; refusing to force-push."
+              echo "Reset it manually: git push --force-with-lease origin $GITHUB_SHA:deploy"
+              exit 1
+            fi
+          else
+            git push origin "HEAD:refs/heads/deploy"
+            echo "created deploy at $GITHUB_SHA"
+          fi
