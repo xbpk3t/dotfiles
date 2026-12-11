@@ -41,6 +41,13 @@ in
         wvous-tr-corner = 1; # top-right
         wvous-bl-corner = 1; # bottom-left
         wvous-br-corner = 1; # bottom-right
+
+        # Mission Ctrl 相关
+        #
+        # Automatically rearrange Spaces based on most recent use → 关
+        mru-spaces = false;
+        # Group windows by application → 开
+        expose-group-apps = true;
       };
 
       # Finder settings
@@ -98,9 +105,18 @@ in
         NSAutomaticDashSubstitutionEnabled = false;
         NSAutomaticPeriodSubstitutionEnabled = false;
         NSAutomaticQuoteSubstitutionEnabled = false;
+
+        # When switching to an application, switch to a Space with open windows... → 关
+        AppleSpacesSwitchOnActivate = false;
       };
 
       CustomUserPreferences = {
+        # nix-darwin 的 system.defaults.dock 没有暴露这个键，只能写原始 user default。
+        # Drag windows to top of screen to enter Mission Control → 关
+        "com.apple.dock" = {
+          enterMissionControlByTopWindowDrag = false;
+        };
+
         # Date format (Language -> Date and number formats)
         # 默认 Date format 是 Year/Month-Day，这里修改为 Year-Month-Day
         # nix-darwin does not expose this under NSGlobalDomain, so write it as a raw user default.
@@ -206,7 +222,10 @@ in
 
       # Mission control settings
       spaces = {
-        spans-displays = false;
+        # Displays have separate Spaces → 关
+        # 表示 Spaces 跨显示器（即 UI 里的 “Displays have separate Spaces” 关闭）
+        # 注意：nix-darwin 的选项是反的
+        spans-displays = true;
       };
 
       # Login window settings
