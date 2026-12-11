@@ -167,20 +167,37 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    services.hydra = {
-      enable = true;
-      hydraURL = cfg.publicUrl;
-      notificationSender = "hydra@localhost";
-      inherit (cfg) listenHost;
-      inherit (cfg) port;
-      minimumDiskFree = cfg.minimumDiskFreeGiB;
-      minimumDiskFreeEvaluator = cfg.minimumDiskFreeGiB;
-      # 允许从 cache 取依赖，否则每个 toplevel 都要从源码编译一遍。
-      useSubstitutes = true;
-      extraConfig = ''
-        max_parallel_builds = ${toString cfg.maxJobs}
-      '';
-      queueRunner.settings.maxDbConnections = 16;
+    services = {
+      hydra = {
+        enable = true;
+        hydraURL = cfg.publicUrl;
+        notificationSender = "hydra@localhost";
+        inherit (cfg) listenHost;
+        inherit (cfg) port;
+        minimumDiskFree = cfg.minimumDiskFreeGiB;
+        minimumDiskFreeEvaluator = cfg.minimumDiskFreeGiB;
+        # 允许从 cache 取依赖，否则每个 toplevel 都要从源码编译一遍。
+        useSubstitutes = true;
+        extraConfig = ''
+          max_parallel_builds = ${toString cfg.maxJobs}
+        '';
+        queueRunner.settings.maxDbConnections = 16;
+      };
+
+      # 这版 Hydra 把「执行构建」拆给了独立的 hydra-builder：queue-runner 只调度，
+      # builder 通过 gRPC 注册并自己跑构建。不同时启动 builder 时，所有 build
+      # 都会以 `unsupported system type` 失败（buildstep status 9）。
+      #
+      # 单机部署：builder 与 queue-runner 同机，走 localhost gRPC。
+      hydra-builder = {
+        enable = true;
+        queueRunnerAddr = "http://[::1]:50051";
+        settings = {
+          inherit (cfg) maxJobs;
+          speedFactor = 1;
+          systems = [ "x86_64-linux" ];
+        };
+      };
     };
 
     # Hydra 以 hydra 用户跑构建；它需要能读 niks3 的 token 才能推产物。
