@@ -97,6 +97,15 @@ nix path-info --store http://cache.lucc.dev:5753 <path> --json | grep -o 'signat
 
 **部署后健康检查失败**。`postDeploymentCommand` 检查本机 `healthUnits`（sshd、tailscaled 是基线；dev 加 docker/sing-box/nezha/tailscale-serve，agt 加 sing-box/nezha/derper，rn2 加 docker/sing-box/nezha）与 `healthUrls`，任一不满足就 `comin suspend` → 回滚 comin 自己的 profile → 用 `setsid` 脱离 comin 的 cgroup 执行上一代的 `switch-to-configuration switch`。回滚由本机进程执行，不依赖 SSH 或网络，所以「sshd 起不来」这类故障也能回退。journal 里搜 `health check FAILED` 看具体是哪个 unit/URL。
 
+**手动排障时用 `--check`。** 这个脚本有副作用（suspend + 回滚 profile + 重新 switch），不带参数直接跑一次就可能把健康的机器回滚掉——它只在 `COMIN_STATUS=done` 时才真正检查，而那个变量只有 comin 会设。排障要的是「现在到底过不过」：
+
+```bash
+# 从运行中的 config 里取出脚本路径，避免 glob 撞上旧 generation 的脚本
+cfg=$(systemctl cat comin | grep -o '/nix/store/[a-z0-9]*-comin.yaml' | head -1)
+script=$(grep post_deployment_command "$cfg" | awk '{print $2}')
+"$script" --check      # 只报告，exit 0/1，不回滚
+```
+
 两个容易误判的点：
 
 - 这次 deployment 在 comin 的 store 里仍记为 `done`——状态在 post 命令之前落盘，回滚只体现在 profile 和 journal。因为已经 suspend，comin 不会自动重试同一 commit；**修完先 `comin resume` 再推新 commit**。

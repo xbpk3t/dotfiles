@@ -27,12 +27,15 @@ let
 
   # 部署后健康检查：失败就把 system profile 回退到上一代并重新 switch。
   #
-  # 两个关键细节：
+  # 三个关键细节：
   # 1. 回滚后必须 `comin suspend`。comin 每 60s 重新拉取，不暂停的话下一轮
   #    会再次部署同一个坏 commit，形成「部署→回滚→部署」的无限循环。
   #    suspend 状态落在 state_dir，重启 comin 也不会丢；修好后再 resume。
   # 2. switch 用 setsid 脱离 comin 的 cgroup：这次 switch 会重启 comin.service
   #    自己，留在同一会话里会被一起杀掉。
+  # 3. `--check` 只报告不动作。这个脚本平时由 comin 调用，但它有副作用
+  #    （suspend + 回滚 + 再 switch），手动跑一次就可能把一台健康的机器
+  #    回滚掉。排障时必须用 `comin-post-deploy --check`。
   healthCheck = pkgs.writeShellApplication {
     name = "comin-post-deploy";
     runtimeInputs = [
@@ -45,8 +48,21 @@ let
     text = ''
       set -uo pipefail
 
+      # --check：只检查并报告，不回滚、不 suspend。排障专用。
+      # 不给这个开关的话，手动执行一次就可能把健康的机器回滚掉。
+      check_only=0
+      for arg in "$@"; do
+        case "$arg" in
+          --check) check_only=1 ;;
+          *)
+            echo "usage: comin-post-deploy [--check]" >&2
+            exit 2
+            ;;
+        esac
+      done
+
       # 只有真正执行过 switch 才检查；test/boot 也会走这里，但目标态不同。
-      if [ "''${COMIN_STATUS:-}" != "done" ]; then
+      if [ "$check_only" -eq 0 ] && [ "''${COMIN_STATUS:-}" != "done" ]; then
         echo "comin status=''${COMIN_STATUS:-unknown}, skip health check"
         exit 0
       fi
@@ -88,6 +104,11 @@ let
       fi
 
       echo "post-deploy health check FAILED:$failures" >&2
+
+      if [ "$check_only" -eq 1 ]; then
+        echo "--check: 只报告，不回滚（也没有 suspend）" >&2
+        exit 1
+      fi
 
       # 先暂停 comin：不暂停的话回滚完它会在下一轮 poll 里再部署同一个 commit。
       ${lib.getExe' cfg.package "comin"} suspend 2>/dev/null || true
