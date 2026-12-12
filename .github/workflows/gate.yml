@@ -7,9 +7,14 @@ name: gate
 #   - 单独 workflow 可以只对 `push: main` 生效，语义最窄。
 #
 # 为什么 fast-forward 而不是 merge/force：
-#   comin 会拒绝被 force-push 的分支，Hydra 也以 `ref=deploy` 作为 flake ref。
+#   Hydra 以 `ref=deploy` 作为 flake ref（构建门禁的第二级），per-host
+#   channel hook 也以 deploy 历史为准（只推进 deploy 上的 commit）。
 #   只允许 FF 保证 `deploy` 永远等于某个 main 上的 commit，不会出现
 #   「deploy 上有个 main 没有的 commit」这种不可复现状态。
+#
+#   注意：comin 已不再直接跟 deploy——它跟 per-host 的
+#   nixos-tested-<host> 分支（由 Hydra 构建成功后推进），
+#   但 force-push 红线同样适用于 tested 分支。
 #
 # 权限切分：检查与推送拆成两个 job。
 #   `check` 只读——它要构建/求值本仓与全部第三方 flake inputs，代码一旦被

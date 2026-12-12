@@ -432,10 +432,19 @@ assert lib.assertMsg (
     #   Hydra 的 flake jobset 把 `hydraJobs` 的整个嵌套 attrset 当作 job tree，
     #   所以新增 host 只需改 flake，不用动 Hydra 里的 jobset 定义。
     #
+    # job 命名 `<system>.<host>`（博客方案）而不是裸 host 名：channel hook
+    # 用 job 名派生 per-host tested 分支并按 system 过滤（见
+    # modules/nixos/infra/hydra.nix），命名里带 system 让未来支持
+    # 多架构构建时 hook 逻辑不用改。
+    #
     # 只收 nixosConfigurations：sm / darwin / hm 不走这条链路。
-    hydraJobs = lib.mapAttrs' (name: cfg: lib.nameValuePair name cfg.config.system.build.toplevel) (
-      config.flake.nixosConfigurations or { }
-    );
+    hydraJobs = lib.mapAttrs' (
+      name: cfg:
+      let
+        system = cfg.config.nixpkgs.hostPlatform.system;
+      in
+      lib.nameValuePair "${system}.${name}" cfg.config.system.build.toplevel
+    ) (config.flake.nixosConfigurations or { });
 
     # 配置层事实（求值后）：实际 enabled systemd units + firewall。
     # 用 `nix eval --impure --json .#fleetFacts.<host>` 读取；只读、惰性。
