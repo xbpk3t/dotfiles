@@ -40,6 +40,12 @@ let
     lib.attrNames (lib.filterAttrs (_: node: (node.deploy or { }).auto or false) mylib.fleet.nodes)
   );
 
+  # 与 nixpkgs hydra 模块内部的 hydraConf 是同一份内容（同 name 同内容 →
+  # 同一个 store path）。三个服务直接读它，不经过 hydra-init preStart 写的
+  # /var/lib/hydra/hydra.conf 符号链接——switch 时 systemd 的 unit 缓存可能
+  # 让 preStart 晚一拍，服务会读到旧 conf（runcommand 静默消失）。
+  hydraConf = pkgs.writeScript "hydra.conf" config.services.hydra.extraConfig;
+
   # 单个 flake jobset：flake 的 `hydraJobs.<host>` 提供全部构建目标。
   # 跟 `deploy` 分支而不是 main：CI 在 flake-check 通过后才快进该分支，
   # 因此 Hydra 只构建「已通过门禁」的 commit。
@@ -242,17 +248,17 @@ let
         exit 1
       fi
 
-      if [ -f "refs/remotes/origin/$branch" ] \
-         && git merge-base --is-ancestor "refs/remotes/origin/$branch" "$rev"; then
-        echo "channel-push: $branch already at or beyond $rev"
-        exit 0
-      fi
-
-      # FF-only：分支存在但不是 rev 祖先 = 分叉，必须报错而不是覆盖。
-      if [ -f "refs/remotes/origin/$branch" ] \
-         && ! git merge-base --is-ancestor "$rev" "refs/remotes/origin/$branch"; then
-        echo "channel-push: $branch diverged from $rev; manual resolution needed" >&2
-        exit 1
+      if [ -f "refs/remotes/origin/$branch" ]; then
+        # rev 已包含在分支里（分支在 rev 上或更前）：幂等跳过。
+        if git merge-base --is-ancestor "$rev" "refs/remotes/origin/$branch"; then
+          echo "channel-push: $branch already at or beyond $rev"
+          exit 0
+        fi
+        # 分支落后且 rev 不是其后代 = 分叉，必须报错而不是覆盖。
+        if ! git merge-base --is-ancestor "refs/remotes/origin/$branch" "$rev"; then
+          echo "channel-push: $branch diverged from $rev; manual resolution needed" >&2
+          exit 1
+        fi
       fi
 
       git -c credential.helper=${gitCredentialHelper} \
@@ -389,69 +395,79 @@ in
       authTokenFile = config.sops.secrets.NIKS3_API_TOKEN.path;
     };
 
-    # bootstrap/admin 两个 unit 合在一个 attrset 里，避免 statix repeated_keys。
-    systemd.services = {
-      # 一次性引导：建 project + flake jobset。幂等，已存在则直接退出。
-      hydra-bootstrap = {
-        description = "Create the Hydra project and flake jobset";
-        wantedBy = [ "multi-user.target" ];
-        after = [
-          "hydra-init.service"
-          "hydra-server.service"
-        ];
-        requires = [ "hydra-init.service" ];
-        wants = [ "hydra-server.service" ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          LoadCredential = "admin-password:${config.sops.secrets.HYDRA_ADMIN_PASSWORD.path}";
-          ExecStart = lib.getExe bootstrap;
+    # services / tmpfiles 合在一个 attrset 里，避免 statix repeated_keys。
+    systemd = {
+      services = {
+        # 一次性引导：建 project + flake jobset。幂等，已存在则直接退出。
+        hydra-bootstrap = {
+          description = "Create the Hydra project and flake jobset";
+          wantedBy = [ "multi-user.target" ];
+          after = [
+            "hydra-init.service"
+            "hydra-server.service"
+          ];
+          requires = [ "hydra-init.service" ];
+          wants = [ "hydra-server.service" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            LoadCredential = "admin-password:${config.sops.secrets.HYDRA_ADMIN_PASSWORD.path}";
+            ExecStart = lib.getExe bootstrap;
+          };
         };
+
+        # hydra-init 的 preStart 才写 /var/lib/hydra/hydra.conf 这个符号链接
+        # （nixpkgs 模块用 `ln -sf`）。hydra-init 是一次性 oneshot，改
+        # hydraURL / extraConfig 后如果只 switch，符号链接仍指向旧 store 路径，
+        # hydra-server 会继续用旧 base_uri —— 表现为「改了配置但 Referer 校验
+        # 还是按老 URL 走」，很难查。所以配置变更时强制重跑一次。
+        hydra-init = {
+          restartTriggers = [
+            config.services.hydra.hydraURL
+            config.services.hydra.extraConfig
+            config.services.hydra.notificationSender
+          ];
+          # 见 hydraConf 的注释：绕开符号链接，直接读 store 里的 conf。
+          environment.HYDRA_CONFIG = lib.mkForce hydraConf;
+        };
+
+        # admin 账号必须在 bootstrap 之前存在。
+        hydra-admin = {
+          description = "Create the Hydra admin user";
+          wantedBy = [ "multi-user.target" ];
+          after = [ "hydra-init.service" ];
+          requires = [ "hydra-init.service" ];
+          before = [ "hydra-bootstrap.service" ];
+          path = [ config.services.hydra.package ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            User = "hydra";
+            LoadCredential = "admin-password:${config.sops.secrets.HYDRA_ADMIN_PASSWORD.path}";
+          };
+          script = ''
+            # 已存在时 hydra-create-user 会更新密码与角色，重复执行安全。
+            hydra-create-user ${lib.escapeShellArg cfg.adminUser} \
+              --full-name 'dots admin' \
+              --email-address 'admin@localhost' \
+              --password "$(cat "$CREDENTIALS_DIRECTORY/admin-password")" \
+              --role admin
+          '';
+        };
+
+        # 见 hydraConf 的注释：绕开符号链接，直接读 store 里的 conf。
+        hydra-server.environment.HYDRA_CONFIG = lib.mkForce hydraConf;
+        hydra-notify.environment.HYDRA_CONFIG = lib.mkForce hydraConf;
       };
 
-      # hydra-init 的 preStart 才写 /var/lib/hydra/hydra.conf 这个符号链接
-      # （nixpkgs 模块用 `ln -sf`）。hydra-init 是一次性 oneshot，改
-      # hydraURL / extraConfig 后如果只 switch，符号链接仍指向旧 store 路径，
-      # hydra-server 会继续用旧 base_uri —— 表现为「改了配置但 Referer 校验
-      # 还是按老 URL 走」，很难查。所以配置变更时强制重跑一次。
-      hydra-init.restartTriggers = [
-        config.services.hydra.hydraURL
-        config.services.hydra.extraConfig
-        config.services.hydra.notificationSender
-      ];
-
-      # admin 账号必须在 bootstrap 之前存在。
-      hydra-admin = {
-        description = "Create the Hydra admin user";
-        wantedBy = [ "multi-user.target" ];
-        after = [ "hydra-init.service" ];
-        requires = [ "hydra-init.service" ];
-        before = [ "hydra-bootstrap.service" ];
-        path = [ config.services.hydra.package ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          User = "hydra";
-          LoadCredential = "admin-password:${config.sops.secrets.HYDRA_ADMIN_PASSWORD.path}";
+      # state 目录：裸仓 + flock 锁 + 日志。hook 与 push 都以
+      # hydra-queue-runner（hydra-notify 的运行用户）身份跑，所以目录归它。
+      tmpfiles.settings."10-hydra-channel"."/var/lib/hydra-channel" = {
+        d = {
+          user = "hydra-queue-runner";
+          group = "hydra";
+          mode = "0700";
         };
-        script = ''
-          # 已存在时 hydra-create-user 会更新密码与角色，重复执行安全。
-          hydra-create-user ${lib.escapeShellArg cfg.adminUser} \
-            --full-name 'dots admin' \
-            --email-address 'admin@localhost' \
-            --password "$(cat "$CREDENTIALS_DIRECTORY/admin-password")" \
-            --role admin
-        '';
-      };
-    };
-
-    # state 目录：裸仓 + flock 锁 + 日志。hook 与 push 都以
-    # hydra-queue-runner（hydra-notify 的运行用户）身份跑，所以目录归它。
-    systemd.tmpfiles.settings."10-hydra-channel"."/var/lib/hydra-channel" = {
-      d = {
-        user = "hydra-queue-runner";
-        group = "hydra";
-        mode = "0700";
       };
     };
 
