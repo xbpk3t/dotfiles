@@ -216,9 +216,16 @@ in
           name = "dots";
           url = "https://github.com/xbpk3t/dots";
           branches.main = {
-            # CI 在 flake-check 通过后才快进 deploy 分支，Hydra 和 comin
-            # 都只看到已过门禁的 commit。
-            name = "deploy";
+            # per-host tested channel（linyinfeng 的土制 flake channel）：
+            # Hydra 在 x86_64-linux.<host> 构建成功后把该 commit 推进到
+            # nixos-tested-<host>（modules/nixos/infra/hydra.nix 的 channel
+            # hook）。comin 只跟自己的分支，所以：
+            #   - 机器永远拿到「已构建成功 + niks3 已缓存」的 revision，
+            #     substitute 命中是确定的；
+            #   - 单机配置坏了只停滞自己的分支，其余机器照常更新；
+            #   - 坏分支在上游修复后无需人工干预即可自愈（health check 的
+            #     suspend/rollback 降级为最后防线，不再是唯一防线）。
+            name = "nixos-tested-${config.networking.hostName}";
             # 只做 switch：boot 会让内核变更在无人值守时生效，留维护窗口。
             operation = "switch";
           };
