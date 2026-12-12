@@ -55,14 +55,30 @@ in
       };
     };
 
-    infra.healthchecks = {
-      enable = true;
-      urlFile = config.sops.secrets.HEALTHCHECKS_VPS_AGT.path;
-      # 全链路探针：agt Caddy → dev Caddy → AxonHub /health。
-      healthUrl = "https://llm.lucc.dev/health";
+    infra = {
+      healthchecks = {
+        enable = true;
+        urlFile = config.sops.secrets.HEALTHCHECKS_VPS_AGT.path;
+        # 全链路探针：agt Caddy → dev Caddy → AxonHub /health。
+        healthUrl = "https://llm.lucc.dev/health";
+      };
+
+      nezha.agent.uuid = "5b8a9ab4-6ed8-4e5d-9c45-03425b6b4644";
+
+      # pull 模式部署：本机进程执行 switch，不在任何 SSH 会话里。
+      # agt 没有 docker，也没有 sing-box（入口走 host caddy + derper），
+      # 所以只检查实际存在的单元。
+      # 开关不在这里：`deploy.auto`（meta.nix）是唯一声明点，
+      # 模块的 enable 由它派生。
+      comin = {
+        # sshd/tailscaled 基线由模块固定加上，这里只声明本机增量。
+        extraHealthUnits = [
+          "nezha-agent.service"
+          "tailscale-derper.service"
+          "caddy.service"
+        ];
+      };
     };
-    # 稳定 UUID：`uuidgen` 生成一次后固定，避免 hostname/FQDN 变化导致重复注册。
-    infra.nezha.agent.uuid = "5b8a9ab4-6ed8-4e5d-9c45-03425b6b4644";
   };
 
   networking.firewall = {

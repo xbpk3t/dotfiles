@@ -43,8 +43,8 @@ let
   isRetired = node: lifecycleOf node == "retired";
 
   # 可远程部署的节点：driver 由 nodes.nix 派生。这里只发布部署路由消费的最小事实，
-  # Taskfile（nix:deploy / nix:deploy:sm / nix:deploy:hm）按 driver/kind 分发；
-  # 不把部署逻辑写进 Nix。
+  # hosts.nu / Ansible inventory 按 driver/kind 消费；自动部署由 comin（pull 模式）
+  # 执行，手动部署走 deploy-rs；不把部署逻辑写进 Nix。
   deployableNodes = lib.filterAttrs (
     _: node: node.deployDriver != null && !(isRetired node)
   ) allNodes;
@@ -203,8 +203,32 @@ let
 
     "test-deploy-route-host" = lib.all (route: route.host != "") (lib.attrValues deployRoutes);
 
-    # auto 只接受 boolean；默认 false，避免新节点“新增即可自动上线”。
+    # `deploy.auto` 是「该节点参与自动部署」的**唯一声明点**：它直接决定
+    # `modules.infra.comin.enable`（见 modules/nixos/infra/comin.nix），
+    # 所以声明与行为不会再脱钩。
+    #
+    # 下面两条是这条契约的机械保证。为什么必须放在 fleet 而不是 schema：
+    # den 的 strict 只做名字级校验，schema 里声明的 option 类型**不生效**
+    # （实测 `deploy.auto = "notabool"` 会被接受，见 modules/den/schema.nix）。
+    # 所以类型与 kind 对齐都在这里兜底。
+    #
+    # 1) 必须是 bool —— 否则 `comin.enable` 会拿到一个非 bool，报错点离声明处很远。
     "test-deploy-auto-bool" = every (node: builtins.isBool ((node.deploy or { }).auto or false));
+
+    # 2) `auto = true` 只允许 NixOS：comin 只在 NixOS 上跑（sm/hm/darwin 走
+    #    ansible / deploy-rs 的手动路径）。给它们写 true 不是「暂时没启用」，
+    #    而是声明了一个不存在的能力——直接让 test 失败，别等线上发现。
+    #
+    # `isBool` 短路不是为了容错，而是为了把非 bool 的报错留给上面那条：
+    # 直接写 `!auto` 会让类型错误在这里炸成求值崩溃（`!` 要求 bool），
+    # 失败信息指向 `!` 而不是「你写错了类型」。
+    "test-deploy-auto-only-nixos" = every (
+      node:
+      let
+        a = (node.deploy or { }).auto or false;
+      in
+      !(builtins.isBool a && a) || node.kind == "nixos"
+    );
 
     # comments 是人工维护的声明字段。den strict 只校验字段名、
     # 不校验类型（见 modules/den/schema.nix），所以类型与一致性在这里兜底。
@@ -305,14 +329,6 @@ let
         v = (commentsOf node).notes or null;
       in
       v == null || builtins.isString v
-    );
-
-    # 自动部署只允许 deploy-rs。
-    # home 不可能是 deploy-rs（test-home-not-deploy-rs），所以不需要单独的 home 断言。
-    # sm 允许 auto：deploy.nu auto 在 deploy-rs 后复用了 main sm 的 shell/reload 后处理。
-    # darwin 是否参与 auto 由 host 显式 opt-in（auto 默认 false），不在仓库层统一排除。
-    "test-deploy-auto-deploy-rs" = every (
-      node: !((node.deploy or { }).auto or false) || node.deployDriver == "deploy-rs"
     );
 
     # SSH 登录用户只由 ssh.user 决定；deploy.sshUser 不是有效契约。

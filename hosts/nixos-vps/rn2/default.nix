@@ -120,6 +120,19 @@ in
     infra = {
       singbox-server.enable = true;
       nezha.agent.uuid = "b09f776b-ac65-484d-9522-31237909ac26";
+
+      # pull 模式部署：本机进程执行 switch，不在任何 SSH 会话里。
+      # rn2 是 1 GiB 机器，没有 docker（容器跑在 dev），所以只检查
+      # 实际存在的单元：sing-box + nezha-agent。
+      # 开关不在这里：`deploy.auto`（meta.nix）是唯一声明点，
+      # 模块的 enable 由它派生。
+      comin = {
+        # sshd/tailscaled 基线由模块固定加上，这里只声明本机增量。
+        extraHealthUnits = [
+          "sing-box.service"
+          "nezha-agent.service"
+        ];
+      };
     };
   };
 

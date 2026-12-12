@@ -170,10 +170,14 @@ in
   };
 
   nix = {
-    # deploy-rs 的构建路径可能产生无签名路径；构建机/目标机默认
-    # require-sigs=true 会让 deploy 的 home-manager-path 构建失败。
-    # 个人可信 fleet，统一关闭签名校验；比给每台机器分发 builder 签名密钥简单。
-    settings.require-sigs = false;
+    # 签名校验：所有 substituter 都带可验证的签名（cache.nixos.org、
+    # 各 cachix、自建 niks3 用 dots-cache-1）。关掉它等于让任意 substituter
+    # 都能往 store 里塞内容，没有必要。
+    #
+    # 注意：deploy-rs 时代这里曾是 false，因为 deploy-rs 本地构建的
+    # home-manager-path 没有签名；现在 vps 的部署走 comin（本机 switch），
+    # 不经过远程构建，这个理由已经不成立。
+    settings.require-sigs = true;
 
     # 不配置远程 builder：deploy-rs 的 remoteBuild=true 让每个节点本地构建。
     # agent 侧用 max-jobs=1/cores=1 控制内存（见 hosts/nixos-vps/agt）。

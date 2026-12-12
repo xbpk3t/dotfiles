@@ -21,9 +21,9 @@
 ```text
 bootstrap（Ansible）→ 装 Nix + 建用户 + sshd/sops 配置
      ↓
-deploy-rs → HM/system-manager 收敛（remote_build，不需目标机 flake 源码）
+deploy-rs（手动）→ HM/system-manager 收敛（remote_build，不需目标机 flake 源码）
      ↓
-task nix:deploy:smoke → 验证（etc/unit/secret/tailnet/SSH）
+SSH 手动验证 → etc/unit/secret/tailnet/SSH
 ```
 
 所以 bootstrap **不** rsync flake、**不**做 HM/sm switch——那些是 deploy-rs 的职责
@@ -43,8 +43,8 @@ ansible-playbook -i hosts/_base/sm-vps/ansible/inventory/sm_vps.ini \
 #   ANSIBLE_PASSWORD='<root密码>' ansible-playbook ... bootstrap.yml
 
 # 3. bootstrap 完成后：
-#    - HM/sm 激活：task nix:deploy:sm NODE=<node>
-#    - 验证：task nix:deploy:smoke NODE=<node>
+#    - HM/sm 激活：nix run --impure .#deploy-rs -- --skip-checks .#<node> -- --impure
+#    - 验证：SSH 进去手动检查 etc/unit/secret/tailnet/SSH
 #    ⚠️ 首跑后 root 密码登录被锁，P0/P2/P4（root 身份）无法再连。
 #      重跑基础配置：--tags bootstrap-p3（luck 身份，只跑 P3）
 ```

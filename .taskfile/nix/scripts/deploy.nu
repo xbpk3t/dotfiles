@@ -5,11 +5,9 @@ use ../../.nu/mod.nu [
     fail
     find-repo-root
     load-deploy-routes
-    nix-eval-raw
     print-command
     require-command
     run-checked
-    run-capture
     shquote
     split-csv
     split-space
@@ -17,9 +15,8 @@ use ../../.nu/mod.nu [
     ssh-opts
 ]
 
-# Fleet deploy entrypoint for the three platform tracks.
+# Fleet deploy entrypoint for the sm / hm tracks.
 #
-#   nu deploy.nu routes --track <nixos-darwin|sm|hm>   # node names for Taskfile/gum
 #   nu deploy.nu sm   [--node ...] [--nodes ...]       # deploy-rs + sm post-processing
 #   nu deploy.nu hm   [--nodes ...] [--interactive]    # Ansible HM build/activate
 #   nu deploy.nu hm --playbook hosts/_base/hm/ansible/first-contact.yml --nodes <node>
@@ -41,11 +38,6 @@ def get-deploy-context []: nothing -> record {
 # Node names for one platform track.
 def route-names [routes: record, track: string]: nothing -> list<string> {
     let nodes = match $track {
-        'nixos-darwin' => (
-            $routes
-            | transpose name route
-            | where {|row| ($row.route.driver == 'deploy-rs') and ($row.route.kind != 'sm')}
-        )
         'sm' => (
             $routes
             | transpose name route
@@ -140,24 +132,37 @@ def remove-temp [generated: bool, path: path]: nothing -> nothing {
     }
 }
 
-# Auto-deploy revision: CI provides GITHUB_SHA; local falls back to git HEAD.
-def desired-revision [--cwd: path]: nothing -> string {
-    let env_rev = ($env | get --optional GITHUB_SHA | default '')
-    if ($env_rev | is-not-empty) {
-        $env_rev
-    } else {
-        (run-checked ['git' 'rev-parse' 'HEAD'] --cwd $cwd).stdout | str trim
-    }
-}
-
-def git-clean [--cwd: path]: nothing -> bool {
-    (run-checked ['git' 'status' '--porcelain'] --cwd $cwd).stdout | str trim | is-empty
-}
-
 # SSH args shared by pre-check and sm post-processing, matching deploy-rs.
 # Keepalive 防止 TCP 半开/远端卡住时 ConnectTimeout 之后仍然永久挂起。
 def ssh-route-args [route: record]: nothing -> list<string> {
     ['-o' 'ServerAliveInterval=15' '-o' 'ServerAliveCountMax=3'] ++ (ssh-opts $route)
+}
+
+# Resolve a repo-relative path and refuse anything that escapes the repo root.
+# `main hm --playbook` 用它把用户给的路径钉在仓库内。
+def resolve-repo-output [root: path, value: path]: nothing -> path {
+    let candidate = if ($value | str starts-with '/') or ($value | str starts-with '~') {
+        $value | path expand
+    } else {
+        $root | path join $value | path expand
+    }
+    assert-under $root $candidate
+}
+
+# SSH 目标的两段都来自 flake 或 CLI，进 ssh 命令前先钉死字符集，
+# 避免 `--node-host` 之类的输入被当成 ssh 选项（如 -oProxyCommand=...）。
+def validate-ssh-user [user: string]: nothing -> string {
+    if not ($user =~ '^[a-z_][a-z0-9_-]*$') {
+        fail $'invalid ssh user: ($user)'
+    }
+    $user
+}
+
+def validate-ssh-host [host: string]: nothing -> string {
+    if not ($host =~ '^[A-Za-z0-9._:@\[\]-]+$') {
+        fail $'invalid ssh host: ($host)'
+    }
+    $host
 }
 
 # sm track invariant: deploy-rs 之后必须修登录 shell + reload drop-in，并写下
@@ -192,438 +197,6 @@ def sm-postprocess [route: record, host: string, user: string]: nothing -> recor
     }
 
     {ok: true, stage: 'done', exit_code: 0, tail: ''}
-}
-
-# Evaluate a store path from the local flake (no build).
-def eval-store-path [expr: string, --cwd: path]: nothing -> string {
-    nix-eval-raw $expr --cwd $cwd
-}
-
-# Desired profile paths for a node. These are exactly what deploy-rs sets via
-# `nix-env --set` (the activatable wrapper), not the raw system toplevel.
-# Closure path is a stronger identity than commit SHA: docs-only commits
-# produce the same profile and should skip.
-def desired-closure [name: string, kind: string, --cwd: path]: nothing -> record {
-    let system = (eval-store-path $'.#deploy.nodes.($name).profiles.system.path.outPath' --cwd $cwd)
-    let home = if $kind == 'sm' {
-        eval-store-path $'.#deploy.nodes.($name).profiles.home.path.outPath' --cwd $cwd
-    } else {
-        $system
-    }
-    # postprocess is the marker written after sm shell/reload succeeds.
-    {system: $system, home: $home, postprocess: $system}
-}
-
-# Read currently deployed closure paths from one target.
-# NixOS: /nix/var/nix/profiles/system.
-# sm: system profile + standalone HM profile (profile name is `home`).
-def target-closure [route: record]: nothing -> record {
-    let checked_user = (validate-ssh-user $route.sshUser)
-    let checked_host = (validate-ssh-host $route.host)
-    let target = $'($checked_user)@($checked_host)'
-    let command = match $route.kind {
-        'nixos' => 'readlink -f /nix/var/nix/profiles/system 2>/dev/null || true'
-        'sm' => 'user=$(id -un); probe() { p="$1"; if [ -e "$p" ] || [ -L "$p" ]; then readlink -f "$p" 2>/dev/null && return 0; fi; return 1; }; home=$(probe "/nix/var/nix/profiles/per-user/$user/home" || probe "/nix/var/nix/profiles/per-user/$user/home-manager" || probe "$HOME/.local/state/nix/profiles/home" || probe "$HOME/.local/state/nix/profiles/home-manager" || true); sys=$(readlink -f /nix/var/nix/profiles/system 2>/dev/null || true); marker=$(cat ~/.local/state/deploy/sm-postprocessed 2>/dev/null || true); printf "%s\n---\n%s\n---\n%s\n" "$sys" "$home" "$marker"'
-        _ => ''
-    }
-
-    if ($command | is-empty) {
-        return {system: '', home: '', postprocess: ''}
-    }
-
-    let route_args = (ssh-route-args $route)
-    let result = (ssh-capture $target $command --opts (['-o' 'ConnectTimeout=15'] ++ $route_args))
-    if $result.exit_code != 0 {
-        # 不可达时返回 unknown：让调用方尝试部署，并让 deploy-rs 报真实错误。
-        return {system: 'unknown', home: 'unknown', postprocess: 'unknown'}
-    }
-
-    if $route.kind == 'sm' {
-        let parts = ($result.stdout | split row '---')
-        let system = (if ($parts | length) > 0 { $parts.0 | str trim } else { '' })
-        let home = (if ($parts | length) > 1 { $parts.1 | str trim } else { '' })
-        let postprocess = (if ($parts | length) > 2 { $parts.2 | str trim } else { '' })
-        {system: $system, home: $home, postprocess: $postprocess}
-    } else {
-        let path = ($result.stdout | str trim)
-        {system: $path, home: $path, postprocess: ''}
-    }
-}
-
-def already-at [route: record, current: record, desired: record]: nothing -> bool {
-    if $route.kind == 'sm' {
-        ($current.system == $desired.system)
-        and ($current.home == $desired.home)
-        and ($current.postprocess == $desired.postprocess)
-    } else if $route.kind == 'nixos' {
-        $current.system == $desired.system
-    } else {
-        false
-    }
-}
-
-def deploy-rs-args [node: string]: nothing -> list<string> {
-    [
-        'run'
-        '--impure'
-        '.#deploy-rs'
-        '--'
-        '--skip-checks'
-        '--no-progress'
-        $'.#($node)'
-        '--'
-        '--impure'
-    ]
-}
-
-def deploy-one [node: string, route: record, log_dir: path, repo_root: path]: nothing -> record {
-    let log_file = ($log_dir | path join $'($node).log')
-    let base = {
-        node: $node
-        kind: $route.kind
-        host: $route.host
-        log: ($log_file | into string)
-    }
-    # 不要给 deploy-rs 传 --log-dir：该参数会原样拼进远端 activate-rs 命令，
-    # 本地绝对路径会在目标机上创建同名目录，artifact 也收不到远端日志。
-    # 这里捕获本地 deploy-rs 的完整输出，写进 workspace 下的日志文件。
-    let args = (deploy-rs-args $node)
-    let result = (run-capture (['nix'] ++ $args) --cwd $repo_root)
-    let output = (($result.stdout + (char newline) + $result.stderr) | str trim)
-    try {
-        $output | save --force $log_file
-    } catch {|err|
-        print -e $'warning: failed to write deploy log ($log_file): ($err.msg)'
-    }
-    if $result.exit_code != 0 {
-        return ($base | merge {
-            result: 'failed'
-            exit_code: $result.exit_code
-            tail: ($output | lines | last 20 | str join (char newline))
-        })
-    }
-
-    # sm track invariant: deploy-rs 之后必须修登录 shell + reload drop-in。
-    # 与 main sm 共用 sm-postprocess，避免两条路径漂移。
-    if $route.kind == 'sm' {
-        let post = (sm-postprocess $route $route.host $route.sshUser)
-        if not $post.ok {
-            return ($base | merge {
-                result: 'failed'
-                exit_code: $post.exit_code
-                tail: ($'sm ($post.stage) failed: ' + $post.tail)
-            })
-        }
-    }
-
-    $base | merge {
-        result: 'ok'
-        exit_code: 0
-        tail: ''
-    }
-}
-
-def render-summary [summary: record]: nothing -> string {
-    let header = [
-        $'# Deploy summary — ($summary.status)'
-        ''
-        $'- desired revision: `($summary.desired_revision)`'
-        $'- generated: ($summary.generated_at)'
-        $'- dry run: ($summary.dry_run)'
-        $'- dirty worktree: ($summary.dirty)'
-        $'- skipped: ($summary.skipped | length)'
-        $'- deployed: ($summary.results | length)'
-    ]
-    let host_lines = if ($summary.results | is-empty) {
-        []
-    } else {
-        [
-            ''
-            '## Hosts'
-            ''
-            '| node | kind | host | result | before | desired | log |'
-            '|---|---|---|---|---|---|---|'
-        ] | append ($summary.results | each {|r|
-            $'| ($r.node) | ($r.kind) | ($r.host) | ($r.result) | ($r.before_system) | ($r.desired_system) | ($r.log) |'
-        })
-    }
-    let skipped_lines = if ($summary.skipped | is-empty) {
-        []
-    } else {
-        [
-            ''
-            '## Skipped'
-            ''
-            '| node | reason | current system | desired system |'
-            '|---|---|---|---|'
-        ] | append ($summary.skipped | each {|s|
-            $'| ($s.node) | ($s.reason) | ($s.current_system) | ($s.desired_system) |'
-        })
-    }
-    let failures = ($summary.results | where {|r| $r.result == 'failed'})
-    let failure_lines = if ($failures | is-empty) {
-        []
-    } else {
-        [
-            ''
-            '## Failures'
-            ''
-        ] | append ($failures | each {|r|
-            [$'### ($r.node)' '```' ($r.tail | default '') '```'] | str join (char newline)
-        })
-    }
-    $header | append $host_lines | append $skipped_lines | append $failure_lines | str join (char newline)
-}
-
-def resolve-repo-output [root: path, value: path]: nothing -> path {
-    let candidate = if ($value | str starts-with '/') or ($value | str starts-with '~') {
-        $value | path expand
-    } else {
-        $root | path join $value | path expand
-    }
-    assert-under $root $candidate
-}
-
-def validate-ssh-user [user: string]: nothing -> string {
-    if not ($user =~ '^[a-z_][a-z0-9_-]*$') {
-        fail $'invalid ssh user: ($user)'
-    }
-    $user
-}
-
-def validate-ssh-host [host: string]: nothing -> string {
-    if not ($host =~ '^[A-Za-z0-9._:@\[\]-]+$') {
-        fail $'invalid ssh host: ($host)'
-    }
-    $host
-}
-
-# Deploy every deploy.auto=true node in parallel; skip hosts already at the desired profile.
-def "main auto" [
-    --desired-revision: string = ''
-    --concurrency: int = 4
-    --log-dir: string = 'deploy-logs'
-    --summary-json: string = 'deploy-summary.json'
-    --summary-md: string = 'deploy-summary.md'
-    --allow-dirty
-    --dry-run
-]: nothing -> nothing {
-    let ctx = (get-deploy-context)
-    let repo_root = $ctx.repo_root
-
-    let revision = (
-        if ($desired_revision | is-not-empty) {
-            $desired_revision
-        } else {
-            desired-revision --cwd $repo_root
-        }
-    )
-    let head = ((run-checked ['git' 'rev-parse' 'HEAD'] --cwd $repo_root).stdout | str trim)
-    let dirty = (not (git-clean --cwd $repo_root))
-    if (not $allow_dirty) and $dirty {
-        fail 'auto deploy requires a clean working tree; commit first or use --allow-dirty for a local dry run'
-    }
-    if $dirty and (not $dry_run) {
-        print -e 'warning: deploying from a dirty working tree; summary records dirty=true'
-    }
-    if ($desired_revision | is-not-empty) and ($revision != $head) {
-        fail $'--desired-revision ($revision) does not match HEAD; refusing to record a misleading revision'
-    }
-
-    let routes = $ctx.routes
-    let summary_json_path = (resolve-repo-output $repo_root $summary_json)
-    let summary_md_path = (resolve-repo-output $repo_root $summary_md)
-    let log_dir_path = (resolve-repo-output $repo_root $log_dir)
-    # 只接受 deploy-rs 节点；driver 过滤是 Nix 侧 test-deploy-auto-deploy-rs 之外的运行时兜底。
-    let auto_rows = (
-        $routes
-        | transpose name route
-        | where {|row| ($row.route | get --optional auto | default false) and (($row.route | get --optional driver | default '') == 'deploy-rs') }
-    )
-    if ($auto_rows | is-empty) {
-        print 'no deploy.auto nodes'
-        let summary = {
-            status: 'success'
-            desired_revision: $revision
-            generated_at: (date now | format date '%Y-%m-%dT%H:%M:%S%z')
-            dry_run: $dry_run
-            dirty: $dirty
-            skipped: []
-            results: []
-        }
-        if $dry_run {
-            print $'==> dry-run: would write summaries to ($summary_json_path) and ($summary_md_path)'
-            return
-        }
-        try {
-            $summary | to json --indent 2 | save --force $summary_json_path
-        } catch {|err|
-            fail $'failed to write summary JSON ($summary_json_path): ($err.msg)'
-        }
-        try {
-            render-summary $summary | save --force $summary_md_path
-        } catch {|err|
-            fail $'failed to write summary Markdown ($summary_md_path): ($err.msg)'
-        }
-        return
-    }
-
-    if not ($log_dir_path | path exists) {
-        try {
-            mkdir $log_dir_path
-        } catch {|err|
-            fail $'failed to create log dir ($log_dir_path): ($err.msg)'
-        }
-    }
-
-    print $'==> desired revision: ($revision)'
-    print $'==> auto nodes: ($auto_rows | get name | str join ", ")'
-
-    let checked = ($auto_rows | each {|row|
-        let current = (target-closure $row.route)
-        let desired = (
-            try {
-                desired-closure $row.name $row.route.kind --cwd $repo_root
-            } catch {|err|
-                {system: '', home: '', error: ($err.msg | str trim)}
-            }
-        )
-        let desired_error = ($desired | get --optional error | default '')
-        {
-            name: $row.name
-            route: $row.route
-            current: $current
-            desired: $desired
-            desired_error: $desired_error
-            skip: (if ($desired_error | is-empty) { already-at $row.route $current $desired } else { false })
-        }
-    })
-    let skipped = ($checked | where {|row| $row.skip})
-    let selected = ($checked | where {|row| not $row.skip})
-
-    print $'==> skip: ($skipped | length), deploy: ($selected | length)'
-    for row in $skipped {
-        print $'  skip ($row.name): already at desired profile'
-    }
-    for row in $selected {
-        if ($row.desired_error | is-not-empty) {
-            print -e $'  error ($row.name): ($row.desired_error)'
-        } else {
-            print $'  deploy ($row.name): ($row.current.system) -> ($row.desired.system)'
-        }
-    }
-
-    let results = (
-        if $dry_run {
-            for row in $selected {
-                if ($row.desired_error | is-empty) {
-                    print-command (['nix'] ++ (deploy-rs-args $row.name))
-                    if $row.route.kind == 'sm' {
-                        let target = $'($row.route.sshUser)@($row.route.host)'
-                        print $'  would run: ssh ($target) <switch-shell-script>'
-                        print $'  would run: ssh ($target) <reload-dropins-script>'
-                        print $'  would run: ssh ($target) <write-sm-marker>'
-                    }
-                }
-            }
-            $selected | each {|row|
-                if ($row.desired_error | is-not-empty) {
-                    {
-                        node: $row.name
-                        kind: $row.route.kind
-                        host: $row.route.host
-                        result: 'failed'
-                        exit_code: null
-                        log: ''
-                        before_system: $row.current.system
-                        desired_system: ''
-                        tail: $row.desired_error
-                    }
-                } else {
-                    {
-                        node: $row.name
-                        kind: $row.route.kind
-                        host: $row.route.host
-                        result: 'would-deploy'
-                        exit_code: null
-                        log: ''
-                        before_system: $row.current.system
-                        desired_system: $row.desired.system
-                        tail: ''
-                    }
-                }
-            }
-        } else if ($selected | is-empty) {
-            []
-        } else {
-            let threads = if $concurrency < 1 { 1 } else { $concurrency }
-            $selected | par-each --threads $threads {|row|
-                if ($row.desired_error | is-not-empty) {
-                    {
-                        node: $row.name
-                        kind: $row.route.kind
-                        host: $row.route.host
-                        result: 'failed'
-                        exit_code: null
-                        log: ''
-                        before_system: $row.current.system
-                        desired_system: ''
-                        tail: $row.desired_error
-                    }
-                } else {
-                    deploy-one $row.name $row.route $log_dir_path $repo_root | merge {
-                        before_system: $row.current.system
-                        desired_system: $row.desired.system
-                    }
-                }
-            } | sort-by node
-        }
-    )
-    let failed = ($results | where {|row| $row.result == 'failed'})
-
-    let summary = {
-        status: (if ($failed | is-empty) { 'success' } else { 'failed' })
-        desired_revision: $revision
-        generated_at: (date now | format date '%Y-%m-%dT%H:%M:%S%z')
-        dry_run: $dry_run
-        dirty: $dirty
-        skipped: ($skipped | each {|row| {
-            node: $row.name
-            reason: 'already-at-closure'
-            current_system: $row.current.system
-            current_home: $row.current.home
-            desired_system: $row.desired.system
-            desired_home: $row.desired.home
-        }})
-        results: $results
-    }
-
-    if $dry_run {
-        print $'==> dry-run: would write summaries to ($summary_json_path) and ($summary_md_path)'
-    } else {
-        try {
-            $summary | to json --indent 2 | save --force $summary_json_path
-        } catch {|err|
-            fail $'failed to write summary JSON ($summary_json_path): ($err.msg)'
-        }
-        try {
-            render-summary $summary | save --force $summary_md_path
-        } catch {|err|
-            fail $'failed to write summary Markdown ($summary_md_path): ($err.msg)'
-        }
-        print $'==> summary: ($summary_json_path)'
-    }
-
-    if not ($failed | is-empty) {
-        print -e $'deploy failed on: ($failed | get node | str join ", ")'
-        exit 1
-    }
-}
-
-# Print node names, one per line, for gum / Taskfile vars.
-def "main routes" [--track: string = 'nixos-darwin']: nothing -> string {
-    let ctx = (get-deploy-context)
-    route-names $ctx.routes $track | str join (char newline)
 }
 
 # Deploy one or more sm nodes, including the sm post-processing.
@@ -669,7 +242,7 @@ def "main sm" [
     for node in $selected {
         let route = (route-for $routes $node)
         if $route.kind != sm {
-            fail $'($node) is not an sm node, kind=($route.kind); use task nix:deploy instead'
+            fail $'($node) is not an sm node, kind=($route.kind); use deploy-rs directly: nix run .#deploy-rs'
         }
     }
 
@@ -805,6 +378,6 @@ def "main hm" [
 }
 
 def main []: nothing -> nothing {
-    print -e 'Usage: deploy.nu <routes|sm|hm|auto> [flags]'
+    print -e 'Usage: deploy.nu <sm|hm> [flags]'
     exit 2
 }

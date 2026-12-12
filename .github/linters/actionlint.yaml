@@ -1,3 +1,4 @@
+# 自托管 runner 已随 push 部署模式一起移除，仓库内不再有 `runs-on: self-hosted`。
+# 保留此文件（pre-commit 显式引用）并清空 labels，避免再次声明已删除的 runner。
 self-hosted-runner:
-  labels:
-    - fleet-control
+  labels: []

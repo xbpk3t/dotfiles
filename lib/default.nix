@@ -9,7 +9,7 @@ let
   kernelTuning = import ./kernel-tuning.nix { inherit lib; };
   desktopPowerProfile = import ./desktop-power-profile.nix { inherit lib; };
   hardwareProfile = import ./hardware-profile.nix { inherit lib; };
-  nixCacheSettings = import ./nix-cache-settings.nix;
+  nixCacheSettings = import ./nix-cache-settings.nix { inherit fleet; };
   # pre-commit 依赖工具集（单一事实来源，devShell 与 home.packages 共用）
   precommitTools = import ./precommit-tools.nix;
   # infra 工具链（单一事实来源，devShells.infra 与 modules.devops.tf 共用）

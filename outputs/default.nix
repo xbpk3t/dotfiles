@@ -276,39 +276,10 @@ assert lib.assertMsg (
           mkHomeEval =
             name: cfg:
             lib.nameValuePair "hm-eval-${name}" (mkEvalCheck "hm-eval-${name}" cfg.activationPackage.drvPath);
-          # github-runner 在唯一宿主上 enable=false，hostEvalChecks 不会求值其配置体；
-          # 用最小 NixOS 配置强制求值 enabled 路径，避免上游 option 改名/类型变化
-          # 直到首次真正启用并部署时才暴露（green CI + red deploy）。
-          mkRunnerEval = lib.optionalAttrs (system == "x86_64-linux") {
-            "github-runner-eval" =
-              mkEvalCheck "github-runner-eval"
-                (inputs.nixpkgs.lib.nixosSystem {
-                  inherit system;
-                  modules = [
-                    inputs.sops-nix.nixosModules.sops
-                    ../modules/nixos/infra/github-runner.nix
-                    {
-                      modules.infra.github-runner.enable = true;
-                      sops = {
-                        validateSopsFiles = false;
-                        defaultSopsFile = ../secrets/secrets.yaml;
-                        age.keyFile = "/run/age/keys.txt";
-                      };
-                      fileSystems."/" = {
-                        device = "/dev/null";
-                        fsType = "ext4";
-                      };
-                      boot.loader.grub.devices = [ "/dev/null" ];
-                      system.stateVersion = "25.05";
-                    }
-                  ];
-                }).config.system.build.toplevel.drvPath;
-          };
         in
         (lib.mapAttrs' mkHostEval allHosts)
         // (lib.mapAttrs' mkSystemEval allSystems)
-        // (lib.mapAttrs' mkHomeEval allHomes)
-        // mkRunnerEval;
+        // (lib.mapAttrs' mkHomeEval allHomes);
     in
     {
       # flake apps:
@@ -454,6 +425,17 @@ assert lib.assertMsg (
     deploy = {
       nodes = deployNodes;
     };
+
+    # Hydra 构建目标：每台 NixOS 主机的 system closure。
+    #
+    # Why 一个 flake 级别的 hydraJobs 而不是每台一个 jobset：
+    #   Hydra 的 flake jobset 把 `hydraJobs` 的整个嵌套 attrset 当作 job tree，
+    #   所以新增 host 只需改 flake，不用动 Hydra 里的 jobset 定义。
+    #
+    # 只收 nixosConfigurations：sm / darwin / hm 不走这条链路。
+    hydraJobs = lib.mapAttrs' (name: cfg: lib.nameValuePair name cfg.config.system.build.toplevel) (
+      config.flake.nixosConfigurations or { }
+    );
 
     # 配置层事实（求值后）：实际 enabled systemd units + firewall。
     # 用 `nix eval --impure --json .#fleetFacts.<host>` 读取；只读、惰性。

@@ -20,11 +20,54 @@ def current-systems []: nothing -> list<string> {
     if $nu.os-info.name == 'macos' { ['aarch64-darwin'] } else { ['x86_64-linux'] }
 }
 
-# 收集某个 system 下所有 host 的 home.packages（含 HM 用户的）。
-# 按输出种类选平台，不去 force 每个 config 的 pkgs —— 那会把整台机器 eval 一遍。
+# 每个 host 单独起一个 nix eval 进程收集它的 home.packages。
+#
+# Why 不一次 eval 全 fleet：一条表达式同时 force 所有 nixos/darwin 配置和所有
+# standalone HM 的 module tree，nix 进程内存是全部之和——实测（4G 内存机器）
+# darwin 集合 eval 到 ~375 个包时 OOM kill（exit 137），CI 同样形态失败。
+# 逐 host 收集后峰值 = 最大单 host，还能并行跑。
 # 参数走 env + builtins.getEnv（--impure）：Nix 表达式里满是 `(...)`，用 $'...'
 # 会被 nushell 当成插值去解析，所以必须用单引号字面量。
+def eval-host-packages [root: path, system: string, host: string, kind: string]: nothing -> list {
+    let expr = '
+    let
+      root = builtins.getEnv "SIZE_ROOT";
+      system = builtins.getEnv "SIZE_SYSTEM";
+      host = builtins.getEnv "SIZE_HOST";
+      kind = builtins.getEnv "SIZE_KIND";
+      f = builtins.getFlake root;
+      lib = f.inputs.nixpkgs.lib;
+      # host 名单在名单 eval 里已按 SIZE_HOST 过滤过，这里必然存在；
+      # 用 getAttr 而不是 `?`（后者返回 bool）。
+      cfg =
+        if kind == "home"
+        then builtins.getAttr host (f.homeConfigurations or { })
+        else if system == "x86_64-linux"
+        then builtins.getAttr host (f.nixosConfigurations or { })
+        else builtins.getAttr host (f.darwinConfigurations or { });
+      # nixos / darwin：每个 HM 用户的 home.packages；standalone HM：自己的
+      packages =
+        if kind == "home"
+        then cfg.config.home.packages or [ ]
+        else (lib.concatMap (u: u.home.packages or [ ])
+              (lib.attrValues (cfg.config.home-manager.users or { })));
+    in
+      map (p: { n = p.pname or p.name or "?"; p = p.outPath; }) packages
+    '
+    with-env {
+        SIZE_ROOT: ($root | into string)
+        SIZE_SYSTEM: $system
+        SIZE_HOST: $host
+        SIZE_KIND: $kind
+    } {
+        nix-eval-json $expr --expression --cwd $root
+    }
+}
+
+# 收集某个 system 下所有 host 的 home.packages（含 HM 用户的）。
+# 按输出种类选平台，不去 force 每个 config 的 pkgs —— 那会把整台机器 eval 一遍。
 def collect-packages [root: path, system: string, host: string]: nothing -> list {
+    # host 名单是纯 attrNames，不 force 任何 module tree，一条 eval 拿全。
     let expr = '
     let
       root = builtins.getEnv "SIZE_ROOT";
@@ -32,25 +75,35 @@ def collect-packages [root: path, system: string, host: string]: nothing -> list
       host = builtins.getEnv "SIZE_HOST";
       f = builtins.getFlake root;
       lib = f.inputs.nixpkgs.lib;
-      # nixos / darwin：每个 HM 用户的 home.packages
-      fromSystem = cfg: (lib.concatMap (u: u.home.packages or [ ])
-                           (lib.attrValues (cfg.config.home-manager.users or { })));
-      # standalone HM：自己的 home.packages
-      fromHome = cfg: cfg.config.home.packages or [ ];
       pick = a: if host == "" then a else lib.filterAttrs (n: _: n == host) a;
       systems =
         if system == "x86_64-linux"
         then pick (f.nixosConfigurations or { })
         else pick (f.darwinConfigurations or { });
-      homes = pick (f.homeConfigurations or { });
-      all = lib.mapAttrs (_: fromSystem) systems // lib.mapAttrs (_: fromHome) homes;
     in
-      map (p: { n = p.pname or p.name or "?"; p = p.outPath; })
-        (builtins.concatLists (lib.attrValues all))
+      {
+        hosts = builtins.attrNames systems;
+        homes = builtins.attrNames (pick (f.homeConfigurations or { }));
+      }
     '
-    with-env { SIZE_ROOT: ($root | into string), SIZE_SYSTEM: $system, SIZE_HOST: $host } {
+    let names = (with-env { SIZE_ROOT: ($root | into string), SIZE_SYSTEM: $system, SIZE_HOST: $host } {
         nix-eval-json $expr --expression --cwd $root
-    }
+    })
+    # 逐 host eval。不能并行：并发 nix 进程对同一个 dirty worktree flake
+    # （path: input）抢 fetch lock，输的一方直接报错退出。
+    (
+        ($names.homes | each {|h| { host: $h, kind: 'home' } })
+        | append ($names.hosts | each {|h| { host: $h, kind: 'system' } })
+        | each {|entry|
+            try {
+                eval-host-packages $root $system $entry.host $entry.kind
+            } catch {|err|
+                print -e ($'  ERROR  eval ($entry.host) 失败：' + ($err.msg | str replace -a "\n" " | "))
+                []
+            }
+        }
+        | flatten
+    )
 }
 
 # 单条查询，单条失败不影响其他：批量查询只要有一条不在 cache 里就整批非零。

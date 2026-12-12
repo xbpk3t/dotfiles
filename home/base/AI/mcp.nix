@@ -260,7 +260,9 @@ assert lib.assertMsg (
             url = "https://mcp.linear.app/mcp";
             default_tools_approval_mode = "approve";
           }
-          // lib.optionalAttrs config.modules.AI.codex.enable {
+          # curated host 可能只 import 了 claude.nix 没 import codex.nix，
+          # 未声明模块视作未启用。
+          // lib.optionalAttrs (config.modules.AI.codex.enable or false) {
             bearer_token_env_var = "LINEAR_API_KEY";
           };
 

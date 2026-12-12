@@ -10,7 +10,7 @@
 #     hosts/sm-vps/ansible/bootstrap.yml --ask-pass
 #   # 或 root 密码走环境变量（不交互）：
 #   ANSIBLE_PASSWORD='<root密码>' ansible-playbook ... bootstrap.yml
-#   # bootstrap 后首次激活：task nix:deploy:sm NODE=<node>；验证：task nix:deploy:smoke
+#   # bootstrap 后首次激活：nix run --impure .#deploy-rs -- --skip-checks .#<node> -- --impure
 #
 # 设计原则：
 #   - 尽量幂等模块（user/copy/package/authorized_key/deb822/systemd）
@@ -177,7 +177,7 @@
       when: sm_ts_authkey_src | length > 0
       register: ts_authkey_pushed
 
-    # deploy-rs 激活前置（Taskfile.deploy.yml 声明）：
+    # deploy-rs 激活前置（bootstrap 声明）：
     #   - sudo secure_path 含 nix（deploy-rs 用 sudo root 激活，PATH 被重置）
     #   - /etc/environment 含 nix（ssh-ng 的非登录 shell 需要）
     # 这两条不在，deploy-rs 激活会 nix-env: command not found（Phase 8 实测坑）。
@@ -206,10 +206,10 @@
   tasks:
     # HM/system-manager 收敛不在这里做——它需要远端 flake 树（已删），
     # 且 deploy-rs remote_build 是唯一正确入口（S3 打通，不依赖远端树）。
-    # bootstrap 完成后首次激活：task nix:deploy:sm NODE={{ sm_node }}
+    # bootstrap 完成后首次激活：nix run --impure .#deploy-rs -- --skip-checks .#{{ sm_node }} -- --impure
     - name: 3a 提示 HM/sm 首次激活走 deploy-rs（非阻塞）
       ansible.builtin.debug:
-        msg: "bootstrap 完成。HM/system-manager 激活走 deploy-rs: task nix:deploy:sm NODE={{ sm_node }}"
+        msg: "bootstrap 完成。HM/system-manager 激活走 deploy-rs: nix run --impure .#deploy-rs -- --skip-checks .#{{ sm_node }} -- --impure"
 
     - name: 3c tailscale 官方 repo 添加（幂等；deb822 格式）
       ansible.builtin.deb822_repository:
@@ -270,10 +270,10 @@
         - ts_authkey_state.stat.exists
 
     # sops secrets 由 HM 的 sops 模块在 deploy-rs 激活时生成（bootstrap 阶段还没有）。
-    # 验证走 deploy-rs 后的 smoke：task nix:deploy:smoke NODE={{ sm_node }}
+    # 验证走 deploy-rs 后手动 SSH 检查（etc/unit/secret/tailnet/SSH）。
     - name: 3f 提示 sops 验证走 deploy-rs smoke（非阻塞）
       ansible.builtin.debug:
-        msg: "sops 验证走 deploy-rs smoke: task nix:deploy:smoke NODE={{ sm_node }}"
+        msg: "sops 验证走 deploy-rs 后手动 SSH 检查（etc/unit/secret/tailnet/SSH）"
 
 - name: "P4  锁 sshd（root 身份；仅在 luck 已验证后）"
   hosts: sm_vps

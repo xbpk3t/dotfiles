@@ -4,6 +4,9 @@
   userMeta,
   ...
 }:
+let
+  ports = import ../../../lib/infra-ports.nix;
+in
 {
   imports = [
     ../../_base/nixos-vps/default.nix
@@ -19,12 +22,25 @@
     infra = {
       singbox-server.enable = true;
 
-      # A1 无人值守 runner 宿主。启用前必须先补两个 sops key：
-      #   github/runner_token    fine-grained PAT（Administration: write）
-      #   github/runner_ssh_key  现有 nixos-vps-agt-deploy 私钥（复用已授权 deploy key）
-      # 补齐后手动部署一次 dev：
-      #   task nix:deploy NODES=nixos-vps-dev
-      github-runner.enable = true;
+      # build farm + binary cache（只有 dev 跑）。三台 VPS 的 toplevel 都从这里
+      # substitute，因此不把 nixpkgs 大件重新编译一遍。
+      niks3.enable = true;
+      hydra.enable = true;
+
+      # pull 模式部署：本机进程执行 switch，不在任何 SSH 会话里。
+      # 开关不在这里：`deploy.auto`（meta.nix）是唯一声明点，
+      # 模块的 enable 由它派生。
+      comin = {
+        # sshd/tailscaled 基线由模块固定加上，这里只声明本机增量。
+        extraHealthUnits = [
+          "docker.service"
+          "sing-box.service"
+          "nezha.service"
+          "nezha-agent.service"
+          "tailscale-serve.service"
+        ];
+      };
+
       healthchecks = {
         enable = true;
         urlFile = config.sops.secrets.HEALTHCHECKS_VPS_DEV.path;
@@ -94,7 +110,8 @@
   # 因此必须在 tailscale0 放行，否则从 tailnet 访问表现为 TCP closed。
   networking.firewall.interfaces.tailscale0.allowedTCPPorts = [
     8082
-    3430
+    # 与 tailnet ACL 共用 lib/infra-ports.nix 的常量，防止两处漂移。
+    ports.magpiePort
   ];
 
   services = {

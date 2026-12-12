@@ -12,6 +12,8 @@
 #      - singbox 协议口（8500 / 9443 / 10443 / 11443）—— 公网协议约定，在 lib/fleet/nodes.nix
 #      - 本地工具口（8081 / 4096）—— 不进容器、不被 Caddy 反代
 #      - mihomo mixed-port 7890 —— 客户端约定
+#      - infra 服务口（hydra / niks3 / magpie）—— 见 lib/infra-ports.nix，
+#        它们出现在服务监听 + tailnet ACL + 防火墙三处，是另一类 SSOT
 #
 # 为什么不把所有端口都塞进来：一旦要同时表达「HTTP 段」「协议段」「监听口」，
 # 唯一性断言就要从「集合无重复」升级成「区间不相交」，复杂度上一个台阶。

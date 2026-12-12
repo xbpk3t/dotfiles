@@ -10,7 +10,7 @@ A node here:
 - produces only `homeConfigurations.<node>`;
 - produces no `nixosConfigurations`, no `systemConfigs`, and no
   `deploy.nodes`;
-- is delivered by the `ansible-hm` track (`task nix:deploy:hm`): Nix builds
+- is delivered by the `ansible-hm` track (`task nix:hm:apply`): Nix builds
   the home generation, Ansible performs the runtime bootstrap/activation on the
   PA.
 
@@ -58,7 +58,7 @@ Create `hosts/hm/<name>/{meta.nix,home.nix,README.md}` with `kind = "home"`,
 checklist in `hosts/_base/hm/README.md` (topology, host_vars, terranix, modules).
 
 `lib/fleet` derives `deployDriver = "ansible-hm"` from `kind = "home"`; the
-node appears in `task nix:deploy:hm` via `.#deployRoutes`; the Ansible
+node appears in `task nix:hm:apply` via `.#deployRoutes`; the Ansible
 inventory is generated from the same route facts. This is not a zero-edit
 onboarding (topology/host_vars are part of it).
 
@@ -67,7 +67,7 @@ onboarding (topology/host_vars are part of it).
 ```bash
 task nix:hm:first-contact NODES=<node> -- --private-key ~/.ssh/id_ed25519
 task nix:hm:apply NODES=<node>
-task nix:deploy:hm                 # multi-select
+task nix:hm:apply                  # all ansible-hm nodes
 task nix:hm:restore NODES=<node>   # platform-reset recovery
 ```
 

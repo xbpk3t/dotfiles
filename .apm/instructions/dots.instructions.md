@@ -106,7 +106,7 @@ dots adr --check                     # 校验 map 与 L1 覆盖
 
 1. 先按 `### 测试` 验证当前 host。
 2. 确认 `flake.lock` 已提交。
-3. 按轨道部署：`task nix:deploy`（nixos/darwin）、`task nix:deploy:sm`（sm-vps）、`task nix:deploy:hm`（hm-only PA）。
+3. 按轨道部署：nixos/darwin 与 sm-vps 用 `nix run --impure .#deploy-rs -- --skip-checks .#<NODE> -- --impure`；hm-only PA 用 `task nix:hm:apply NODES=<node>`。三台 nixos-vps 已由 comin 自动收敛，无需手动部署
 
 ### 测试
 
@@ -123,7 +123,7 @@ dots adr --check                     # 校验 map 与 L1 覆盖
 
 1. **先读 flake.nix**：任何涉及 Nix 配置的修改，先理解 `flake.nix` 的 inputs/outputs 结构
 2. **保守改动**：Nix 改动影响面广（可能影响多台机器），修改模块时考虑跨平台兼容性
-3. **不自动部署**：绝对不要在未经用户明确确认的情况下执行 `task nix:deploy*` 或任何部署命令
+3. **不自动部署**：绝对不要在未经用户明确确认的情况下执行 `nix run .#deploy-rs`、`task nix:hm:apply` 或任何部署命令
 4. **不修改 docs/ 内容**：`docs/` 中的文档由 docs monorepo 管理，dots 侧只读
 5. **修改配置后运行检查**：`task nix:test`（hm-only/sm 用对应的 `nix:test:hm`/`nix:test:sm`）
 6. **不自动 commit/push**：等待用户确认后再提交

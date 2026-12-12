@@ -19,6 +19,11 @@ let
   fleet = import ../../../../../lib/fleet { inherit lib; };
   tailscaleRoles = import ../../../../../lib/tailscale.nix { inherit lib; };
 
+  # 端口来自共享常量（lib/infra-ports.nix），不在这里写死：服务监听、
+  # 客户端 URL、ACL 三处必须一致，写死字面量的后果是改端口时 ACL 不跟着变，
+  # 表现为 UI/cache 被静默拒绝。
+  ports = import ../../../../../lib/infra-ports.nix;
+
   # 手机不是 fleet 节点，是唯一留在本地的地址事实。
   phoneIp = "100.123.207.1";
 
@@ -124,11 +129,11 @@ let
       dst = [ "dev" ];
       ip = [ "8082" ];
     }
-    # Magpie WebUI（dev host Caddy:3430）。个人设备直连 dev，不走 agt relay。
+    # Magpie WebUI（dev host Caddy）。个人设备直连 dev，不走 agt relay。
     {
       src = [ "tag:ws" ];
       dst = [ "dev" ];
-      ip = [ "3430" ];
+      ip = [ (toString ports.magpiePort) ];
     }
     # 个人设备之间：只开 SSH；其他端口用 SSH 隧道或按需加。
     {
@@ -141,6 +146,26 @@ let
       src = [ "tag:vps" ];
       dst = [ "tag:vps" ];
       ip = [ "22" ];
+    }
+    # → dev 的 niks3 cache。两类消费方：
+    #   - tag:vps（comin 在 agt/rn2 上 substitute 整机 closure）
+    #   - tag:ws（个人设备的 nix 也把这台配成了 substituter，见
+    #     lib/nix-cache-settings.nix；不给这条，ws 每次 narinfo 拉取都会
+    #     被控制面拒绝直到超时，然后退回本地重编）
+    # 只开这一个端口，不扩大通用访问。cache 不可达时 comin 无限重试，不会半切换。
+    {
+      src = [
+        "tag:vps"
+        "tag:ws"
+      ];
+      dst = [ "dev" ];
+      ip = [ (toString ports.niks3Port) ];
+    }
+    # Hydra UI：个人设备直连 dev（不经 agt relay）。
+    {
+      src = [ "tag:ws" ];
+      dst = [ "dev" ];
+      ip = [ (toString ports.hydraPort) ];
     }
     # Nezha agent → hub（dev 带 tag:svc）。
     {
@@ -249,6 +274,9 @@ let
           "tag:ws:22"
           "agt:80"
           "agt:443"
+          "dev:${toString ports.hydraPort}"
+          "dev:${toString ports.magpiePort}"
+          "dev:${toString ports.niks3Port}"
         ]
         ++ map (name: "${name}:80") serviceNames;
         deny = [
@@ -267,8 +295,13 @@ let
           "tag:svc:8008"
           "agt:80"
           "agt:443"
+          "dev:${toString ports.niks3Port}"
         ];
-        deny = [ "tag:ws:22" ];
+        deny = [
+          "tag:ws:22"
+          "dev:${toString ports.hydraPort}"
+          "dev:${toString ports.magpiePort}"
+        ];
       }
       {
         # macos-ws-mba 上的 Nezha agent → hub gRPC。

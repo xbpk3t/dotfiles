@@ -56,7 +56,12 @@ in
         # Switch to Catppuccin Mocha for a dark, pastel-friendly palette
         # base16Scheme = "${pkgs.base16-schemes}/share/themes/gruvbox-dark-hard.yaml";
         # base16Scheme = "${pkgs.base16-schemes}/share/themes/catppuccin-latte.yaml";
-        base16Scheme = "${pkgs.base16-schemes}/share/themes/catppuccin-mocha.yaml";
+        # [2026-12-12] base16-schemes 是 nixpkgs 的 derivation：把 scheme 路径写进
+        # 配置后，headless host 上 stylix target 求值时 readFile 一个未构建包内的
+        # 文件 = IFD，`nix flake check`（禁 IFD，见 hydraJobs 的 darwin 腿）直接红。
+        # 改用 stylix 自带的 tinted-schemes flake input——源码路径，无 IFD；
+        # 文件在 base16/（不是 share/themes/）。
+        base16Scheme = "${inputs.stylix.inputs.tinted-schemes}/base16/catppuccin-mocha.yaml";
 
         # Font configuration
         fonts = {
