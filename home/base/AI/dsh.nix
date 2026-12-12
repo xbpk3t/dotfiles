@@ -115,12 +115,12 @@ let
     }
 
     # 模型路由：放在 home 层，新 profile（web / dsh-tui）不用先在设置页点一遍
-    # 就有 axonhub 可用。代价是设置页的 Models 页面对该行只读。
+    # 就有 magpie 可用。代价是设置页的 Models 页面对该行只读。
     {
       id = "llm-pi-ai";
       config = {
-        providers.axonhub = {
-          apiKeyEnv = "AXONHUB_API_KEY";
+        providers.magpie = {
+          apiKeyEnv = "LLM_GATEWAY";
           api = "openai-completions";
           baseURL = "${globals.llmGateway}/v1";
           models = [
@@ -135,7 +135,7 @@ let
     {
       id = "agent-default-model";
       config = {
-        provider = "axonhub";
+        provider = "magpie";
         model = globals.models.dsf;
       };
     }
@@ -163,7 +163,7 @@ in
     # 拒绝加载（bootstrap-only），普通变量没问题。
     sops.templates."dsh-env".content = ''
       LINEAR_API_KEY=${config.sops.placeholder.API_LINEAR}
-      AXONHUB_API_KEY=${config.sops.placeholder.LLM_AxonHub}
+      LLM_GATEWAY=${config.sops.placeholder.LLM_GATEWAY}
     '';
 
     home.file.".dsh/.env" = {

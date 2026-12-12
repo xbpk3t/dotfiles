@@ -42,15 +42,15 @@ in
 
         settings = {
           # 网关是 OpenAI-compatible；[1m] 是 Claude Code 侧标记，这里用裸 id。
-          model = "axonhub/${globals.models.dsf}";
+          model = "magpie/${globals.models.dsf}";
 
-          provider.axonhub = {
+          provider.magpie = {
             npm = "@ai-sdk/openai-compatible";
-            name = "AxonHub";
+            name = "Magpie";
             options = {
               baseURL = "${globals.llmGateway}/v1";
               # 密钥由 web service 的 environmentFile 注入，不进 Nix store。
-              apiKey = "{env:AXONHUB_API_KEY}";
+              apiKey = "{env:LLM_GATEWAY}";
             };
             models.${globals.models.dsf}.name = globals.models.dsf;
           };
@@ -72,10 +72,10 @@ in
       };
 
       # v1 用 OPENCODE_SERVER_PASSWORD（不是新文档里的 OPENCODE_PASSWORD）。
-      # 复用 me/sk，避免新增 secret；AXONHUB_API_KEY 供 provider 的 {env:...} 解析。
+      # 复用 me/sk，避免新增 secret；LLM_GATEWAY 供 provider 的 {env:...} 解析。
       sops.templates."opencode-env".content = ''
         OPENCODE_SERVER_PASSWORD=${config.sops.placeholder.ME_SK}
-        AXONHUB_API_KEY=${config.sops.placeholder.LLM_AxonHub}
+        LLM_GATEWAY=${config.sops.placeholder.LLM_GATEWAY}
       '';
     })
   ];

@@ -159,7 +159,7 @@ in
 
             # --- 服务绑定：默认 localhost；VPS 上由 host 覆盖为 tailnet IP ---
             inherit (cfg) host port;
-            # VPS 上 8090 被 axonhub 占用，host 侧按需覆盖。
+            # host 侧按需覆盖 scheduler 端口。
             scheduler.port = cfg.schedulerPort;
 
             # --- 认证：个人 localhost 免登录 ---

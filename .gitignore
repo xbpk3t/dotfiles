@@ -40,7 +40,7 @@ result-*
 **/.task/
 
 # 所有 logs/ 目录，递归匹配
-#（容器日志如 .cntr/axonhub/logs/、.cntr/new-api/logs/ 等）
+#（容器日志如 .cntr/*/logs/）
 **/logs/
 **/data/
 

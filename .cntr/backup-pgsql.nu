@@ -319,7 +319,7 @@ def main [
 
 # Explicit backup: nu backup-pgsql.nu backup <project> [--flags]
 def "main backup" [
-    project: string,         # Project name (e.g., axonhub)
+    project: string,         # Project name (e.g., postgres)
     --container: string,     # Override the auto-detected PostgreSQL container name
     --db-name: string,       # Override database name (default: same as project)
     --db-user: string,       # Override database user (default: same as project)
@@ -334,7 +334,7 @@ def "main backup" [
 
 # Explicit restore: nu backup-pgsql.nu restore <project> [--flags]
 def "main restore" [
-    project: string,       # Project name (e.g., axonhub)
+    project: string,       # Project name (e.g., postgres)
     --file: string,        # Specific backup file to restore (omit for latest)
     --container: string,   # Override the auto-detected PostgreSQL container name
     --db-name: string,     # Override database name (default: same as project)

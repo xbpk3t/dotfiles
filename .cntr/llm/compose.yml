@@ -1,59 +1,11 @@
 ---
-# ℹ️ 用途：LLM 网关 stack（llm.lucc.dev 的后端）。
-#   client → https://llm.lucc.dev（agt Caddy relay）→ dev Caddy → Bifrost → upstream
-#
-# 历史：2026-12-12 由 AxonHub stack 迁移而来（原 `.cntr/axonhub`）。
-#   AxonHub/9router/resin/cpa/postgres 全部移除；平滑迁移期间 Bifrost 沿用
-#   host 端口 8090，客户端（域名 + API key）零改动。
-#   旧数据恢复可看 git history（`git log -- .cntr/llm/compose.yml`）。
-#
-# Bifrost：
-#   - 配置 DB-backed config.json（./data/config.json 启动 seed 进 SQLite，
-#     UI/API 运行时改动持久化到 DB 且重启不丢；改 file 里同名实体会覆盖 DB）。
-#   - magpie 为 OpenAI 兼容 provider（Docker 内网 http://magpie:3425）；
-#     `magpie-anthropic` 自定义 provider 走 anthropic 协议补 count_tokens。
-#   - virtual key 复用旧 AxonHub key 值，客户端无需换 key。
-#   - Dashboard 仅 127.0.0.1，SSH tunnel 访问：ssh -L 8090:localhost:8090
-#
-# magpie：WorkBuddy 账号池网关，Bifrost 的上游 channel。
-#   - 3425 不发布到宿主机，只有同 Docker 网络的 bifrost 能访问；仍要求 gateway key。
-#   - 3430 只发布到 127.0.0.1；对外由 dev host Caddy 的 :3430 暴露给 tailnet
-#     （Docker 直接发布到 tailnet IP 时 DNAT 后的 forward 会被本机防火墙吃掉）。
-#   - /config 保存 OAuth 登录态、gateway keys、插件与用量；重建容器不丢。
-#   - WebUI: http://nixos-vps-dev.tailf19540.ts.net:3430/?k=$DEFAULT_SK
-
 services:
-  bifrost:
-    image: maximhq/bifrost:latest
-    container_name: bifrost
-    ports:
-      - "127.0.0.1:8090:8080"
-    volumes:
-      - ./data:/app/data
-    environment:
-      LOG_LEVEL: warn
-    restart: unless-stopped
-    # Why: 复用 AxonHub 的 OOM 教训（AxonHub 曾 4.4G RAM + 3.3G swap 后崩了 dockerd）。
-    mem_limit: 1g
-    memswap_limit: 1g
-    healthcheck:
-      # Bifrost 监听容器内 8080（默认 APP_PORT），且只绑 IPv6 通配 → 用 localhost。
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-    logging:
-      driver: json-file
-      options:
-        max-size: "20m"
-        max-file: "5"
-
   magpie:
     image: ghcr.io/yetone/magpie:latest
     container_name: magpie
     restart: unless-stopped
     ports:
+      - "127.0.0.1:3425:3425"
       - "127.0.0.1:3431:3430"
     volumes:
       - magpie_config:/config
@@ -62,7 +14,6 @@ services:
     command: ["web", "--addr", "0.0.0.0:3430", "--no-open"]
     mem_limit: 1g
     memswap_limit: 1g
-    # Magpie 没有 /health 端点；确认网关端口在监听即可。
     healthcheck:
       test: ["CMD-SHELL", "timeout 3 bash -c ': > /dev/tcp/127.0.0.1/3425'"]
       interval: 30s
@@ -77,6 +28,5 @@ services:
 
 volumes:
   # 固定卷名：跨 stack 生命周期的东西不跟目录名走（同 container_name 约定）。
-  # 历史卷 axonhub_magpie_config 已 rename 迁移到 magpie_config。
   magpie_config:
     name: magpie_config

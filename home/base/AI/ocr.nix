@@ -29,18 +29,18 @@ in
     home.file.".opencodereview/config.json" = {
       force = true;
       source = (pkgs.formats.json { }).generate "ocr-config.json" {
-        provider = "axonhub";
+        provider = "magpie";
 
         # 走 Anthropic 协议，与 claude.nix 的 ANTHROPIC_BASE_URL 同一端点；
         # codex/opencode 用 OpenAI 兼容 /v1，这里不跟着换协议。
-        custom_providers.axonhub = {
+        custom_providers.magpie = {
           url = globals.llmGateway;
           protocol = "anthropic";
           model = globals.models.dsf;
 
           # 自定义 provider 没有环境变量回退，必须显式给凭据。
           # 用 api_key_cmd 在运行时读 sops 解密后的文件，明文不进 Nix store。
-          api_key_cmd = "cat \"${config.sops.secrets.LLM_AxonHub.path}\"";
+          api_key_cmd = "cat \"${config.sops.secrets.LLM_GATEWAY.path}\"";
 
           # 单请求 HTTP 超时（秒）。高 effort + 大 prompt 下默认 300s 偏紧。
           timeout_sec = 600;
@@ -68,7 +68,7 @@ in
         # bearer_token_env_var 在 ocr 里没有对应字段，直接平移会变成无鉴权连接。
         # 需要时按 server 显式写 headers，不要做半套复用。
 
-        # 旧版单端点配置（llm.*）不使用：已由 custom_providers.axonhub 接管，
+        # 旧版单端点配置（llm.*）不使用：已由 custom_providers.magpie 接管，
         # 保存的 provider 优先于 OCR_LLM_* / ANTHROPIC_* 环境变量。
       };
     };

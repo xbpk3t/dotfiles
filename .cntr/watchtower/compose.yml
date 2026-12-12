@@ -9,7 +9,6 @@ services:
     restart: unless-stopped
     command:
       # Container-name allowlist. Do not scan every container on the host.
-      - bifrost
       - rsshub
       - openlist
       - magpie

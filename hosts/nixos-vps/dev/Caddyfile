@@ -7,7 +7,17 @@
 	@openlist host as.lucc.dev
 	handle @tailnet {
 		handle @llm {
-			reverse_proxy http://127.0.0.1:8090
+			handle /health {
+				reverse_proxy http://127.0.0.1:3431 {
+					@unauthorized status 401 404
+					handle_response @unauthorized {
+						respond 200
+					}
+				}
+			}
+			handle {
+				reverse_proxy http://127.0.0.1:3431
+			}
 		}
 		handle @rsshub {
 			reverse_proxy http://127.0.0.1:1200

@@ -42,18 +42,17 @@ CNTR_DIR=./.cntr CNTR_DRY_RUN=true task cntr:reconcile
 
 | Stack | 容器 | 入口 | 网络 | 持久化 | 备份 | 更新 |
 |-------|------|------|------|--------|------|------|
-| `llm` | maximhq/bifrost:latest, magpie:latest | `127.0.0.1:8090`（LLM 网关）+ `127.0.0.1:3431`（magpie WebUI: <http://nixos-vps-dev.tailf19540.ts.net:3430/>）；Bifrost → magpie 走 Docker 内网 | default（无 edge 需求） | `./data`（Bifrost SQLite + config.json）, `magpie_config` | — | watchtower: bifrost/magpie |
+| `llm` | magpie:latest | `https://llm.lucc.dev`（WebUI `?k=<DEFAULT_SK>` + OpenAI/Anthropic `/v1`，同域）；loopback `127.0.0.1:3431`（web+API）/ `3425`（gateway） | default（无 edge 需求） | `magpie_config` | — | watchtower: magpie |
 | `rsshub` | rsshub:latest, browserless:1.43-chrome-stable | `127.0.0.1:1200`；`https://rsshub.lucc.dev`（tailnet） | edge | — | — | watchtower |
 | `openlist` | openlistteam/openlist:latest | `127.0.0.1:5244`；`https://as.lucc.dev`（tailnet） | edge | `./data`, `./downloads` | — | watchtower |
 | `actions-runner` | myoung34/github-runner:2.338.2 | 无 | default + edge | `runner_data` + `~/.opencli/xiaoyuzhou.json` | — | 手动；**必须**保持 `DISABLE_AUTO_UPDATE` |
 | `watchtower` | containrrr/watchtower:latest | 无 | default | `docker.sock` | — | 自身不纳入 allowlist |
 | `golang` | 本地 dev sandbox（profiles） | 本地端口 | `golang_backend` | named volumes | — | 不纳入 reconcile（`CNTR_INCLUDE_DEV=true` 才包含） |
 
-> 2026-12-12 AxonHub stack 整体退役（`.cntr/axonhub` → `.cntr/llm`）：
-> AxonHub/postgres/9router/resin/cpa 由 Bifrost（+ 既有 magpie）替代；平滑迁移
-> 期间域名 llm.lucc.dev、端口 8090、API key 均未变。旧 stack 的 postgres 数据卷
-> `axonhub_postgres_data` 等在迁移确认后单独删除（`cntr:reconcile` 不会删卷）。
-> 2026-11-16 移除 `cpamp`、`register-lite`（原因见 git history 的 `.cntr/axonhub/compose.yml` 头部）。
+> 2026-12-12 LLM stack 迁到 `.cntr/llm`，magpie 成为唯一网关；
+> 域名 llm.lucc.dev、API key 不变，WebUI 与 `/v1` 同域。迁移前的 postgres
+> 数据卷单独删除（`cntr:reconcile` 不会删卷）。
+> 2026-11-16 移除 `cpamp`、`register-lite`（原因见 git history）。
 > 需要时从 git history 恢复；`cpamp_data` / `grok2api-data` 卷若仍在磁盘，需单独备份/删除，
 > `cntr:reconcile` 不会删卷。
 
@@ -61,10 +60,10 @@ CNTR_DIR=./.cntr CNTR_DRY_RUN=true task cntr:reconcile
 
 - **edge 网络没有 compose owner**：所有 stack 都写 `external: true`，仓库里没有
   `docker network create edge`。`cntr.nu` 会在每次 reconcile 前幂等创建。
-- **备份脚本**：`backup-pgsql.nu` 已无消费者（唯一 postgres 使用方 AxonHub 退役）；
+- **备份脚本**：`backup-pgsql.nu` 已无消费者（fleet 内已无 postgres）；
   脚本保留在 `.cntr/` 供未来 stack 复用，cron 已从 dev host 移除。
 - **watchtower allowlist 是显式的**（`.cntr/watchtower/compose.yml`）：
-  `bifrost, rsshub, openlist, magpie`。新增服务不会自动更新，
+  `rsshub, openlist, magpie`。新增服务不会自动更新，
   必须显式加白名单。
 - **版本策略**：
   - 有状态/入口/CI 关键服务保持 pin：`actions-runner 2.338.2`、
@@ -79,7 +78,7 @@ CNTR_DIR=./.cntr CNTR_DRY_RUN=true task cntr:reconcile
 
 - 历史三次 Nix 化（NMDC / dokploy-oci / k3s）都因边界对象回退；
 - 现役容器大多 `latest` + watchtower，与 Nix 的 pin/generation 语义冲突；
-- "长期使用"判据会选中 caddy/bifrost 这两个最难的服务；
+- "长期使用"判据会选中 caddy/magpie 这两个最难的服务；
 - 真正缺的是收敛，不是 lifecycle owner；`cntr:reconcile` 已补上。
 
 若未来要重新评估，先满足 5 项准入测试：连续 6 个月零实质配置变更、单容器或仅
