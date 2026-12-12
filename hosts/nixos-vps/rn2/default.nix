@@ -124,10 +124,11 @@ in
       # pull 模式部署：本机进程执行 switch，不在任何 SSH 会话里。
       # rn2 是 1 GiB 机器，没有 docker（容器跑在 dev），所以只检查
       # 实际存在的单元：sing-box + nezha-agent。
+      # 开关不在这里：`deploy.auto`（meta.nix）是唯一声明点，
+      # 模块的 enable 由它派生。
       comin = {
-        enable = true;
-        # sshd/tailscaled 基线由模块默认值提供，这里只追加本机单元。
-        healthUnits = [
+        # sshd/tailscaled 基线由模块固定加上，这里只声明本机增量。
+        extraHealthUnits = [
           "sing-box.service"
           "nezha-agent.service"
         ];

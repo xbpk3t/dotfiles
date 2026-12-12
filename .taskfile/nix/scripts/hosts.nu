@@ -71,6 +71,10 @@ def "main md" []: nothing -> string {
                 Owner: ($comments | get -o owner | default '-')
                 Provider: ($hosting | get -o provider | default '-')
                 Deploy: ($route | get -o driver | default '-')
+                # `deploy.auto` 是「该节点参与自动部署」的唯一声明点，
+                # 它直接决定该机的 `modules.infra.comin.enable`；
+                # 在面板里露出来，声明是否生效就不必去翻 meta。
+                Auto: ($route | get -o auto | default false)
                 "Billing end": ($billing | get -o endDate | default '-')
             }
         }

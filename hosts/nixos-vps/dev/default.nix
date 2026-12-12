@@ -28,10 +28,11 @@ in
       hydra.enable = true;
 
       # pull 模式部署：本机进程执行 switch，不在任何 SSH 会话里。
+      # 开关不在这里：`deploy.auto`（meta.nix）是唯一声明点，
+      # 模块的 enable 由它派生。
       comin = {
-        enable = true;
-        # sshd/tailscaled 基线由模块默认值提供，这里只追加本机单元。
-        healthUnits = [
+        # sshd/tailscaled 基线由模块固定加上，这里只声明本机增量。
+        extraHealthUnits = [
           "docker.service"
           "sing-box.service"
           "nezha.service"

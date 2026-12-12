@@ -13,6 +13,7 @@
 # postDeploymentCommand 做健康检查 + 回退上一代来补。
 {
   config,
+  hostMeta,
   inputs,
   lib,
   pkgs,
@@ -33,6 +34,18 @@ let
   #    suspend 状态落在 state_dir，重启 comin 也不会丢；修好后再 resume。
   # 2. switch 用 setsid 脱离 comin 的 cgroup：这次 switch 会重启 comin.service
   #    自己，留在同一会话里会被一起杀掉。
+  # 基线单元：这两条挂了机器就失联，健康检查必须覆盖，且 host 无法移除。
+  #
+  # 刻意在 config 里 `++` 而不是用 option 的 `default`：`types.listOf` 的
+  # default 在 host 有定义时会被**整体丢弃**（不是拼接），用 default 表达基线
+  # 会让每个声明了 healthUnits 的 host 静默失去基线检查——而「sshd 起不来」
+  # 正是最需要回滚的场景。基线在模块里、host 只声明增量，就不可能漏。
+  baselineHealthUnits = [
+    "sshd.service"
+    "tailscaled.service"
+  ];
+  healthUnits = baselineHealthUnits ++ cfg.extraHealthUnits;
+
   # 3. `--check` 只报告不动作。这个脚本平时由 comin 调用，但它有副作用
   #    （suspend + 回滚 + 再 switch），手动跑一次就可能把一台健康的机器
   #    回滚掉。排障时必须用 `comin-post-deploy --check`。
@@ -84,11 +97,9 @@ let
         fi
       }
 
-      ${lib.optionalString (cfg.healthUnits != [ ]) ''
-        for unit in ${lib.concatStringsSep " " (lib.map lib.escapeShellArg cfg.healthUnits)}; do
-          check_unit "$unit"
-        done
-      ''}
+      for unit in ${lib.concatStringsSep " " (lib.map lib.escapeShellArg healthUnits)}; do
+        check_unit "$unit"
+      done
 
       if [ -z "$failures" ]; then
         echo "post-deploy health check passed (generation ''${COMIN_GENERATION:-?})"
@@ -149,7 +160,26 @@ in
   imports = [ inputs.comin.nixosModules.comin ];
 
   options.modules.infra.comin = {
-    enable = lib.mkEnableOption "comin pull-mode deployment agent";
+    # 唯一声明点：host meta 的 `deploy.auto`。
+    #
+    # 刻意不再提供第二个开关——之前 meta 写 `auto = true`、host 文件里再写
+    # `comin.enable = true`，两处可以各自被改而互不知情，而 `auto` 当时没有
+    # 任何消费方，于是「声明参与自动部署」和「实际启用」会静默脱钩。
+    # 现在 `auto` 直接决定这里，声明即行为。
+    #
+    # `hostMeta` 是原始 meta.nix attrset（见 modules/den/instantiate.nix），
+    # 所以用 `or false` 兜底；同一写法在 hosts/_base/nixos-vps 的 nezha 已有先例。
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = hostMeta.deploy.auto or false;
+      defaultText = lib.literalExpression "hostMeta.deploy.auto or false";
+      description = ''
+        Pull-mode deployment agent (comin). 默认跟随 host meta 的
+        `deploy.auto`——那是「该节点参与自动部署」的唯一声明点，并由
+        lib/fleet 的 `test-deploy-auto-only-nixos` 约束（只有 NixOS 节点
+        能置 true，因为 comin 只跑在 NixOS 上）。
+      '';
+    };
 
     package = lib.mkOption {
       type = lib.types.package;
@@ -161,15 +191,17 @@ in
       '';
     };
 
-    healthUnits = lib.mkOption {
+    extraHealthUnits = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [
-        "sshd.service"
-        "tailscaled.service"
+      default = [ ];
+      example = [
+        "docker.service"
+        "sing-box.service"
       ];
       description = ''
-        Units that must be active after a deployment, otherwise the change is
-        rolled back. Hosts append their own (docker, sing-box, ...).
+        Extra units (beyond the module's fixed baseline: sshd, tailscaled)
+        that must be active after a deployment, otherwise the change is
+        rolled back. Hosts declare only their own units here.
       '';
     };
   };
