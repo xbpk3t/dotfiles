@@ -25,6 +25,10 @@ in
     "home/base/AI/mcp.nix"
     "home/base/AI/skills.nix"
     "home/base/AI/dagu.nix"
+    # claude.nix 的 MCP gating 需要 mcp.nix 的 option 定义（aef5d1fd）；
+    # mcp.nix 又引用 codex 的 option，两者成对 import。
+    "home/base/AI/codex.nix"
+    "home/base/AI/mcp.nix"
   ];
 
   modules = {
