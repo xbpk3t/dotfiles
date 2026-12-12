@@ -20,6 +20,9 @@ in
     "home/base/langs/lsp.nix"
     "home/base/devops/helix.nix"
     "home/base/AI/claude.nix"
+    # claude.nix 会 mkDefault 打开 modules.AI.mcp.enable；单独 import agent
+    # 文件的 host 必须同时 import mcp.nix 来声明该 option（见 mcp.nix 注释）。
+    "home/base/AI/mcp.nix"
     "home/base/AI/skills.nix"
     "home/base/AI/dagu.nix"
   ];
