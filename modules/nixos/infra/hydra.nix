@@ -146,6 +146,10 @@ let
   #     依赖全由 writeShellApplication 的 runtimeInputs 打进去；
   #   - job matcher `dots:dots-deploy:*` 只让本 jobset 的构建触发 hook。
   #
+  # 触发语义：Hydra 对 drv 未变的 job 复用旧 build（发 cached_build_finished，
+  # RunCommand 不支持），所以 tested 分支只在 closure 真正变化时推进。
+  # 这正是唯一需要部署的场景：closure 没变的 commit 推分支也是 no-op。
+  #
   # commit 反查：事件 JSON 不含 flake rev，只能回 PostgreSQL——
   # jobsetevalmembers(build→eval) join jobsetevals.flake，再从
   # `git+https://...?rev=<40hex>` 里截出 commit。flake jobset 的 eval 记录的
@@ -214,6 +218,7 @@ let
       pkgs.git
       pkgs.postgresql
       pkgs.coreutils
+      pkgs.gnugrep
     ];
     text = ''
       set -euo pipefail
