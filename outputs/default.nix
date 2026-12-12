@@ -426,25 +426,37 @@ assert lib.assertMsg (
       nodes = deployNodes;
     };
 
-    # Hydra 构建目标：每台 NixOS 主机的 system closure。
+    # Hydra 构建目标：参与自动部署（deploy.auto）的 NixOS 主机。
     #
     # Why 一个 flake 级别的 hydraJobs 而不是每台一个 jobset：
     #   Hydra 的 flake jobset 把 `hydraJobs` 的整个嵌套 attrset 当作 job tree，
     #   所以新增 host 只需改 flake，不用动 Hydra 里的 jobset 定义。
     #
+    # 为什么只收 deploy.auto 节点：这个 jobset 的唯一职责是给 per-host
+    # tested channel 做「构建成功」门禁（见 modules/nixos/infra/hydra.nix），
+    # 只有这些节点有 comin 消费分支。desktop 等节点收进来只会让 eval
+    # 在 stylix/KDE 的 IFD 上失败（Hydra 禁用 import-from-derivation），
+    # 且一个 worker 崩溃会拖垮整次 eval —— 实际上它们从未构建成功过。
+    #
     # job 命名 `<system>.<host>`（博客方案）而不是裸 host 名：channel hook
-    # 用 job 名派生 per-host tested 分支并按 system 过滤（见
-    # modules/nixos/infra/hydra.nix），命名里带 system 让未来支持
-    # 多架构构建时 hook 逻辑不用改。
+    # 用 job 名派生 per-host tested 分支并按 system 过滤，命名里带 system
+    # 让未来支持多架构构建时 hook 逻辑不用改。
     #
     # 只收 nixosConfigurations：sm / darwin / hm 不走这条链路。
-    hydraJobs = lib.mapAttrs' (
-      name: cfg:
-      let
-        system = cfg.config.nixpkgs.hostPlatform.system;
-      in
-      lib.nameValuePair "${system}.${name}" cfg.config.system.build.toplevel
-    ) (config.flake.nixosConfigurations or { });
+    hydraJobs =
+      lib.mapAttrs'
+        (
+          name: cfg:
+          let
+            system = cfg.config.nixpkgs.hostPlatform.system;
+          in
+          lib.nameValuePair "${system}.${name}" cfg.config.system.build.toplevel
+        )
+        (
+          lib.filterAttrs (name: _: (mylib.fleet.nodes.${name}.deploy or { }).auto or false) (
+            config.flake.nixosConfigurations or { }
+          )
+        );
 
     # 配置层事实（求值后）：实际 enabled systemd units + firewall。
     # 用 `nix eval --impure --json .#fleetFacts.<host>` 读取；只读、惰性。
