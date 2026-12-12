@@ -90,7 +90,7 @@ in
       SSH_GITHUB = mkUserSecret "ssh/github";
 
       # LLM
-      LLM_AxonHub = mkUserSecret "LLM/AxonHub";
+      LLM_GATEWAY = mkUserSecret "LLM/Gateway";
       LLM_ANY_TOKEN = mkUserSecret "LLM/AnyRouter";
 
       # proxy（自持代理节点凭据，singbox server + mihomo self provider 共用）

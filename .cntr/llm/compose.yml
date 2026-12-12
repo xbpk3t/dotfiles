@@ -1,0 +1,32 @@
+---
+services:
+  magpie:
+    image: ghcr.io/yetone/magpie:latest
+    container_name: magpie
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3425:3425"
+      - "127.0.0.1:3431:3430"
+    volumes:
+      - magpie_config:/config
+    environment:
+      MAGPIE_WEB_KEY: ${DEFAULT_SK:?DEFAULT_SK is required}
+    command: ["web", "--addr", "0.0.0.0:3430", "--no-open"]
+    mem_limit: 1g
+    memswap_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 3 bash -c ': > /dev/tcp/127.0.0.1/3425'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+volumes:
+  # 固定卷名：跨 stack 生命周期的东西不跟目录名走（同 container_name 约定）。
+  magpie_config:
+    name: magpie_config

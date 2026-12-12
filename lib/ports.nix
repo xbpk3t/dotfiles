@@ -79,36 +79,41 @@ in
     note = "OpenList；Caddyfile upstream 引用";
   };
 
-  axonhub = legacy {
+  llm-retired-8090 = legacy {
     id = 809;
     http = 8090;
-    note = "AxonHub 主入口；Caddyfile upstream 引用";
+    note = "已退役：旧 LLM 网关端口";
   };
 
-  # ── axonhub 同 compose 内的附属服务 ──────────────────────────────────────
-  # 它们和 axonhub 共享一个 compose 文件，但端口各自独立。
-  axonhub-sub2 = legacy {
+  # ── 旧 LLM stack 的附属服务（已退役，端口登记保留备查）──────────────────
+  llm-retired-20228 = legacy {
     id = 811;
     http = 20228;
-    note = "axonhub compose 第 2 个服务（容器内 20128）";
+    note = "已退役：9router";
   };
 
-  axonhub-metrics = legacy {
+  llm-retired-2260 = legacy {
     id = 812;
     http = 2260;
-    note = "axonhub 指标端口";
+    note = "已退役：resin";
   };
 
-  axonhub-sub4 = legacy {
+  llm-retired-8317 = legacy {
     id = 813;
     http = 8317;
-    note = "axonhub compose 第 4 个服务";
+    note = "已退役：cpa";
   };
 
-  axonhub-sub5 = legacy {
+  magpie-web = legacy {
     id = 814;
     http = 3431;
-    note = "axonhub compose 第 5 个服务（容器内 3430）";
+    note = "Magpie WebUI + /v1（llm.lucc.dev upstream）；容器内 3430";
+  };
+
+  magpie-gateway = legacy {
+    id = 815;
+    http = 3425;
+    note = "Magpie gateway（loopback 调试）";
   };
 
   # ── Caddy 反代的内部目标 ─────────────────────────────────────────────────

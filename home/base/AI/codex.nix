@@ -87,30 +87,30 @@ in
           };
         };
 
-        # 默认 provider 固定为 axonhub，和当前 workstation/provider 事实保持一致。
+        # 默认 provider 固定为 magpie，和当前 workstation/provider 事实保持一致。
         # 如需临时回到 Codex 官方登录态或其他 provider，用 CLI/profile 覆盖，不把它写成默认路径。
 
         # [2026-04-18] 直接注入 mcp-servers-nix 的 codex flavor server 配置。
         # 这样 settings.servers.<name>.tools.*.approval_mode 可以原样进入 Codex 的 mcp_servers。
         mcp_servers = config.modules.AI.mcp.codexServers;
 
-        model_provider = "axonhub";
+        model_provider = "magpie";
         model_providers = {
-          axonhub = {
-            name = "axonhub";
+          magpie = {
+            name = "magpie";
             base_url = "${globals.llmGateway}/v1";
-            env_key = "LLM_AxonHub";
+            env_key = "LLM_GATEWAY";
             wire_api = "responses";
           };
         };
 
       };
 
-      # profiles 用于显式切换/覆盖；默认路径本身也指向 axonhub。
+      # profiles 用于显式切换/覆盖；默认路径本身也指向 magpie。
       # Codex 0.134.0+ 将 profiles 从 settings 移到了顶层 programs.codex.profiles。
       profiles = {
-        axonhub = {
-          model_provider = "axonhub";
+        magpie = {
+          model_provider = "magpie";
           model = codexDefaultModel;
         };
       };
@@ -122,11 +122,11 @@ in
         # 允许 no-sandbox 模式运行。仅建议在可信本机环境使用。
         CODEX_UNSAFE_ALLOW_NO_SANDBOX = 1;
 
-        OPENAI_API_KEY = "$(cat ${config.sops.secrets.LLM_AxonHub.path})";
+        OPENAI_API_KEY = "$(cat ${config.sops.secrets.LLM_GATEWAY.path})";
         OPENAI_BASE_URL = "${globals.llmGateway}/v1";
         OPENAI_MODEL = "";
 
-        LLM_AxonHub = "$(cat ${config.sops.secrets.LLM_AxonHub.path})";
+        LLM_GATEWAY = "$(cat ${config.sops.secrets.LLM_GATEWAY.path})";
 
         # ccx session export 配置
         CCX_WIKI_ROOT = "${config.home.homeDirectory}/Desktop/docs/wiki";

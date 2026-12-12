@@ -55,7 +55,7 @@ in
         # MAX_THINKING_TOKENS=0  禁用 extended thinking
         # -p                    print 模式：从 stdin 读 prompt，输出到 stdout
         # --no-session-persistence  不保存会话历史
-        # --model               AxonHub 代理上实际存在的模型（globals.models.dsf 更快更省）
+        # --model               Magpie 代理上实际存在的模型（globals.models.dsf 更快更省）
         # --tools ''            禁用所有工具（无需文件访问）
         # --disable-slash-commands  禁用 skills/slash commands
         # --setting-sources ''  不加载任何 settings 文件，避免侧信道干扰

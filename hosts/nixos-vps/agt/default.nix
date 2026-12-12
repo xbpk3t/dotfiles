@@ -59,7 +59,7 @@ in
       healthchecks = {
         enable = true;
         urlFile = config.sops.secrets.HEALTHCHECKS_VPS_AGT.path;
-        # 全链路探针：agt Caddy → dev Caddy → AxonHub /health。
+        # 全链路探针：agt Caddy → dev Caddy → Magpie /health。
         healthUrl = "https://llm.lucc.dev/health";
       };
 

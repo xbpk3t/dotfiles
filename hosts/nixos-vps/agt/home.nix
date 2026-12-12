@@ -103,7 +103,6 @@ in
         enable = true;
         # 只跑 scheduler；web UI 已关闭。
         web.enable = false;
-        # 避开 VPS 上 axonhub 的 8090 和给 qbittorrent 预留的 8080。
         host = tailnetIp;
         port = 8081;
         schedulerPort = 8091;

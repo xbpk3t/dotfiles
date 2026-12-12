@@ -198,7 +198,7 @@ in
               # 只把 compact 收到真实 500k，而不是一直撑到假 1M
               # CLAUDE_CODE_AUTO_COMPACT_WINDOW = "500000";
 
-              # 模型映射（gateway: api.lucc.dev，现为 llm.lucc.dev）
+              # 模型映射（gateway: llm.lucc.dev，Magpie）
               # - settings.model = deepseek-v4.1-flash[1m]  ← session 默认（本块上方，勿与 alias 混淆）
               # - [1m] = CC 侧 1M context 标记；gateway /v1/models 为裸 id
               # - FABLE / OPUS / SONNET / HAIKU 均指向 deepseek-v4.1-flash[1m]（刻意重复）
@@ -261,11 +261,11 @@ in
           #  ANTHROPIC_AUTH_TOKEN = "$(cat ${config.sops.secrets.API_GLM.path})";
 
           ANTHROPIC_BASE_URL = globals.llmGateway;
-          ANTHROPIC_AUTH_TOKEN = "$(cat ${config.sops.secrets.LLM_AxonHub.path})";
+          ANTHROPIC_AUTH_TOKEN = "$(cat ${config.sops.secrets.LLM_GATEWAY.path})";
 
           # docs-cli / wiki digest 走 OpenAI 兼容接口时需要这两个名字。
-          OPENAI_API_KEY = "$(cat ${config.sops.secrets.LLM_AxonHub.path})";
-          LLM_AxonHub = "$(cat ${config.sops.secrets.LLM_AxonHub.path})";
+          OPENAI_API_KEY = "$(cat ${config.sops.secrets.LLM_GATEWAY.path})";
+          LLM_GATEWAY = "$(cat ${config.sops.secrets.LLM_GATEWAY.path})";
 
           # AnyRouter 备用 key（cc-any alias 用）
           LLM_ANY_TOKEN = "$(cat ${config.sops.secrets.LLM_ANY_TOKEN.path})";
@@ -274,7 +274,7 @@ in
           # 默认 alias 保持权限模型生效，避免和 settings.permissions.defaultMode 冲突。
           cc = "claude";
 
-          # AnyRouter 通道：默认仍走 AxonHub，需要时用 cc-any 显式切换。
+          # AnyRouter 通道：默认仍走 Magpie，需要时用 cc-any 显式切换。
           # 已验证可用：claude-opus-5[1m] + https://anyrouter.top（AnyRouter 只认 CC 客户端 + [1m] 后缀）
           # cc-any = "ANTHROPIC_BASE_URL=https://anyrouter.top ANTHROPIC_AUTH_TOKEN=$LLM_ANY_TOKEN claude --model 'claude-opus-5[1m]'";
 

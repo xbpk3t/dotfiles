@@ -56,13 +56,8 @@ let
   # Tailscale Services 的唯一定义：ACL 的 autoApprovers/grants/tests 与
   # terraform resource 都从这里派生，避免服务名多处漂移。
   # 列表顺序决定 ACL 里的服务顺序（保持生成物稳定）。
+  # svc:9router 已退役（2026-12-12），从 git history 恢复。
   serviceDefs = [
-    {
-      key = "ninerouter";
-      name = "svc:9router";
-      comment = "9router dashboard (HTTP over tailnet)";
-      ports = [ "tcp:80" ];
-    }
     {
       key = "nezha";
       name = "svc:nezha";
@@ -115,7 +110,7 @@ let
         "443"
       ];
     }
-    # VPS 节点（dev/agt/rn2）也走同一个 relay；AxonHub 仍要求 API key。
+    # VPS 节点（dev/agt/rn2）也走同一个 relay；Magpie 仍要求 caller key。
     {
       src = [ "tag:vps" ];
       dst = [ "agt" ];

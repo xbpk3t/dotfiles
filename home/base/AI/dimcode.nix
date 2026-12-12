@@ -156,16 +156,16 @@ in
       force = true;
       text = builtins.toJSON {
         defaultModel = {
-          providerId = "axonhub";
+          providerId = "magpie";
           modelId = globals.models.dsf;
         };
         providers = [
           {
-            id = "axonhub";
+            id = "magpie";
             kind = "openai-chat";
             # 只写 env 名，真值由 sops → sessionVariables 提供
-            # （LLM_AxonHub 由 claude.nix 设置，单独开 dimcode 的 host 需自带）。
-            apiKeyEnv = "LLM_AxonHub";
+            # （LLM_GATEWAY 由 claude.nix 设置，单独开 dimcode 的 host 需自带）。
+            apiKeyEnv = "LLM_GATEWAY";
             baseUrl = "${globals.llmGateway}/v1";
             models =
               map
