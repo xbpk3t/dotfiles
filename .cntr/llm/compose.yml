@@ -76,4 +76,7 @@ services:
         max-file: "5"
 
 volumes:
+  # 固定卷名：跨 stack 生命周期的东西不跟目录名走（同 container_name 约定）。
+  # 历史卷 axonhub_magpie_config 已 rename 迁移到 magpie_config。
   magpie_config:
+    name: magpie_config
