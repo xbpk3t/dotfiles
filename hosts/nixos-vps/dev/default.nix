@@ -1,7 +1,6 @@
 {
   config,
   pkgs,
-  userMeta,
   ...
 }:
 let
@@ -104,8 +103,8 @@ in
   # LUC-585：China client → agt Caddy → dev 的 kernel-TCP relay。
   # 用 host Caddy（不是 Docker 容器）避免容器启动时 tailnet IP 尚未就绪导致
   # `100.101.189.7:8082` bind 失败；`:8082` 全接口 + 防火墙只放行 tailscale0，
-  # 再加 remote_ip 兜底。上游仍由 AxonHub 的 API key 鉴权。
-  # 8080 保留给 qbittorrent（见 home.nix）；8081/8091 被 dagu 占用，8090 是 AxonHub。
+  # 再加 remote_ip 兜底。上游仍由 Bifrost virtual key（复用旧 API key 值）鉴权。
+  # 8080 保留给 qbittorrent（见 home.nix）；8081/8091 被 dagu 占用，8090 是 LLM 网关（Bifrost）。
   # 3430 是 Magpie WebUI：Docker 发布到 tailnet IP 时走 userland-proxy，流量进 INPUT，
   # 因此必须在 tailscale0 放行，否则从 tailnet 访问表现为 TCP closed。
   networking.firewall.interfaces.tailscale0.allowedTCPPorts = [
@@ -121,30 +120,16 @@ in
       configFile = pkgs.writeText "Caddyfile" (builtins.readFile ./Caddyfile);
     };
 
-    # 9router dashboard on the tailnet:
-    #   Tailscale Service svc:9router is defined in
-    #   infra/stacks/homelab/tailscale/tailnet (tailscale_service.ninerouter).
-    #   This host advertises tcp:80 -> http://127.0.0.1:20228, so the URL is
-    #   http://9router.tailf19540.ts.net/
-    #   Note: the current NixOS module emits HTTP (no TLS termination) for
-    #   Service endpoints (nixpkgs#530174).
+    # 9router 已随 AxonHub→Bifrost 迁移退役（2026-12-12）；svc:9router 的
+    # Tailscale Service 定义也需从 infra/stacks/homelab/tailscale/tailnet 移除。
     tailscale.serve = {
       enable = true;
       services = {
-        "9router".endpoints."tcp:80" = "http://127.0.0.1:20228";
         # Tailscale Service svc:nezha is defined in
         # infra/stacks/homelab/tailscale/tailnet (tailscale_service.nezha).
         # URL: http://nezha.tailf19540.ts.net/
         "nezha".endpoints."tcp:80" = "http://127.0.0.1:${toString config.modules.infra.nezha.hub.port}";
       };
-    };
-
-    cron = {
-      enable = true;
-      mailto = "";
-      systemCronJobs = [
-        "0 3 * * * ${userMeta.username} nu /home/${userMeta.username}/.cntr/backup-pgsql.nu axonhub"
-      ];
     };
   };
 }

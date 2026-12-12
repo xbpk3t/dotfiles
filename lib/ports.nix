@@ -82,33 +82,32 @@ in
   axonhub = legacy {
     id = 809;
     http = 8090;
-    note = "AxonHub 主入口；Caddyfile upstream 引用";
+    note = "LLM 网关（Bifrost，原 AxonHub）；Caddyfile upstream 引用";
   };
 
-  # ── axonhub 同 compose 内的附属服务 ──────────────────────────────────────
-  # 它们和 axonhub 共享一个 compose 文件，但端口各自独立。
+  # ── 原 axonhub compose 内的附属服务（已随迁移移除，端口登记保留备查）────
   axonhub-sub2 = legacy {
     id = 811;
     http = 20228;
-    note = "axonhub compose 第 2 个服务（容器内 20128）";
+    note = "已退役：9router（2026-12-12 随 AxonHub→Bifrost 迁移移除）";
   };
 
   axonhub-metrics = legacy {
     id = 812;
     http = 2260;
-    note = "axonhub 指标端口";
+    note = "已退役：resin（2026-12-12 随 AxonHub→Bifrost 迁移移除）";
   };
 
   axonhub-sub4 = legacy {
     id = 813;
     http = 8317;
-    note = "axonhub compose 第 4 个服务";
+    note = "已退役：cpa（2026-12-12 随 AxonHub→Bifrost 迁移移除）";
   };
 
   axonhub-sub5 = legacy {
     id = 814;
     http = 3431;
-    note = "axonhub compose 第 5 个服务（容器内 3430）";
+    note = "magpie WebUI（现属 .cntr/llm stack；容器内 3430）";
   };
 
   # ── Caddy 反代的内部目标 ─────────────────────────────────────────────────

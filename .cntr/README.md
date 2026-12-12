@@ -42,14 +42,18 @@ CNTR_DIR=./.cntr CNTR_DRY_RUN=true task cntr:reconcile
 
 | Stack | 容器 | 入口 | 网络 | 持久化 | 备份 | 更新 |
 |-------|------|------|------|--------|------|------|
-| `axonhub` | axonhub:latest, postgres:15-alpine, 9router:latest, resin:latest, cpa:latest, magpie:latest | `127.0.0.1:8090/20228/2260/8317` + edge；9router dashboard: <http://9router.tailf19540.ts.net/；magpie> WebUI: <http://nixos-vps-dev.tailf19540.ts.net:3430/> | edge | named volumes + `./CPA/auth-dir`, `./resin/*`, `magpie_config` | `backup-pgsql.nu axonhub`（`axonhub-pgsql`） | watchtower: axonhub/9router/resin/cpa/magpie；postgres 手动 |
+| `llm` | maximhq/bifrost:latest, magpie:latest | `127.0.0.1:8090`（LLM 网关）+ `127.0.0.1:3431`（magpie WebUI: <http://nixos-vps-dev.tailf19540.ts.net:3430/>）；Bifrost → magpie 走 Docker 内网 | default（无 edge 需求） | `./data`（Bifrost SQLite + config.json）, `magpie_config` | — | watchtower: bifrost/magpie |
 | `rsshub` | rsshub:latest, browserless:1.43-chrome-stable | `127.0.0.1:1200`；`https://rsshub.lucc.dev`（tailnet） | edge | — | — | watchtower |
 | `openlist` | openlistteam/openlist:latest | `127.0.0.1:5244`；`https://as.lucc.dev`（tailnet） | edge | `./data`, `./downloads` | — | watchtower |
 | `actions-runner` | myoung34/github-runner:2.338.2 | 无 | default + edge | `runner_data` + `~/.opencli/xiaoyuzhou.json` | — | 手动；**必须**保持 `DISABLE_AUTO_UPDATE` |
 | `watchtower` | containrrr/watchtower:latest | 无 | default | `docker.sock` | — | 自身不纳入 allowlist |
 | `golang` | 本地 dev sandbox（profiles） | 本地端口 | `golang_backend` | named volumes | — | 不纳入 reconcile（`CNTR_INCLUDE_DEV=true` 才包含） |
 
-> 2026-11-16 移除 `cpamp`、`register-lite`（原因见 `.cntr/axonhub/compose.yml` 头部）。
+> 2026-12-12 AxonHub stack 整体退役（`.cntr/axonhub` → `.cntr/llm`）：
+> AxonHub/postgres/9router/resin/cpa 由 Bifrost（+ 既有 magpie）替代；平滑迁移
+> 期间域名 llm.lucc.dev、端口 8090、API key 均未变。旧 stack 的 postgres 数据卷
+> `axonhub_postgres_data` 等在迁移确认后单独删除（`cntr:reconcile` 不会删卷）。
+> 2026-11-16 移除 `cpamp`、`register-lite`（原因见 git history 的 `.cntr/axonhub/compose.yml` 头部）。
 > 需要时从 git history 恢复；`cpamp_data` / `grok2api-data` 卷若仍在磁盘，需单独备份/删除，
 > `cntr:reconcile` 不会删卷。
 
@@ -57,23 +61,11 @@ CNTR_DIR=./.cntr CNTR_DRY_RUN=true task cntr:reconcile
 
 - **edge 网络没有 compose owner**：所有 stack 都写 `external: true`，仓库里没有
   `docker network create edge`。`cntr.nu` 会在每次 reconcile 前幂等创建。
-- **备份脚本依赖容器名**：`backup-pgsql.nu` 用 `docker ps` 正则
-  `^project.*postgres` 找容器；改容器名前先改脚本。
+- **备份脚本**：`backup-pgsql.nu` 已无消费者（唯一 postgres 使用方 AxonHub 退役）；
+  脚本保留在 `.cntr/` 供未来 stack 复用，cron 已从 dev host 移除。
 - **watchtower allowlist 是显式的**（`.cntr/watchtower/compose.yml`）：
-  `axonhub, 9router, rsshub, resin, cpa, openlist, magpie`。新增服务不会自动更新，
+  `bifrost, rsshub, openlist, magpie`。新增服务不会自动更新，
   必须显式加白名单。
-- **9router Dashboard**：`http://9router.tailf19540.ts.net/`
-  - Tailnet 侧：`infra/stacks/homelab/tailscale/tailnet` 的
-    `tailscale_service.ninerouter` 定义 `svc:9router`（`tcp:80`）。
-  - Host 侧：`hosts/_base/nixos-vps/default.nix` 的 `services.tailscale.serve` 把
-    `tcp:80` 转到 `http://127.0.0.1:20228`。
-  - **Tag 要求**：Tailscale Services 的 service host 必须是 tagged device；
-    `nixos-vps-dev` 由 Terraform 打 `tag:svc`。ACL 的
-    `autoApprovers.services` 自动批准该 host；exit node 由单独的
-    `tag:exit` 自动批准（不再复用 service tag，routes 也不再配置）。
-  - 当前是 HTTP（NixOS 的 Service 端点暂不支持前端 TLS termination，
-    nixpkgs#530174）；tailnet 内由 WireGuard 加密。
-  - 备选：`ssh -L 20228:localhost:20228 nixos-vps-dev` → `http://localhost:20228`。
 - **版本策略**：
   - 有状态/入口/CI 关键服务保持 pin：`actions-runner 2.338.2`、
     `postgres:15-alpine`、`browserless:1.43-chrome-stable`。
@@ -87,7 +79,7 @@ CNTR_DIR=./.cntr CNTR_DRY_RUN=true task cntr:reconcile
 
 - 历史三次 Nix 化（NMDC / dokploy-oci / k3s）都因边界对象回退；
 - 现役容器大多 `latest` + watchtower，与 Nix 的 pin/generation 语义冲突；
-- "长期使用"判据会选中 caddy/axonhub 这两个最难的服务；
+- "长期使用"判据会选中 caddy/bifrost 这两个最难的服务；
 - 真正缺的是收敛，不是 lifecycle owner；`cntr:reconcile` 已补上。
 
 若未来要重新评估，先满足 5 项准入测试：连续 6 个月零实质配置变更、单容器或仅
