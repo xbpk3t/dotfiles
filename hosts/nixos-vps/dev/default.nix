@@ -4,6 +4,9 @@
   userMeta,
   ...
 }:
+let
+  ports = import ../../../lib/infra-ports.nix;
+in
 {
   imports = [
     ../../_base/nixos-vps/default.nix
@@ -27,9 +30,8 @@
       # pull 模式部署：本机进程执行 switch，不在任何 SSH 会话里。
       comin = {
         enable = true;
+        # sshd/tailscaled 基线由模块默认值提供，这里只追加本机单元。
         healthUnits = [
-          "sshd.service"
-          "tailscaled.service"
           "docker.service"
           "sing-box.service"
           "nezha.service"
@@ -107,7 +109,8 @@
   # 因此必须在 tailscale0 放行，否则从 tailnet 访问表现为 TCP closed。
   networking.firewall.interfaces.tailscale0.allowedTCPPorts = [
     8082
-    3430
+    # 与 tailnet ACL 共用 lib/infra-ports.nix 的常量，防止两处漂移。
+    ports.magpiePort
   ];
 
   services = {

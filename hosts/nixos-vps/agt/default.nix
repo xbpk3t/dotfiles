@@ -70,9 +70,8 @@ in
       # 所以只检查实际存在的单元。
       comin = {
         enable = true;
+        # sshd/tailscaled 基线由模块默认值提供，这里只追加本机单元。
         healthUnits = [
-          "sshd.service"
-          "tailscaled.service"
           "nezha-agent.service"
           "tailscale-derper.service"
           "caddy.service"

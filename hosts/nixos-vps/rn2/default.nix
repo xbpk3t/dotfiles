@@ -126,9 +126,8 @@ in
       # 实际存在的单元：sing-box + nezha-agent。
       comin = {
         enable = true;
+        # sshd/tailscaled 基线由模块默认值提供，这里只追加本机单元。
         healthUnits = [
-          "sshd.service"
-          "tailscaled.service"
           "sing-box.service"
           "nezha-agent.service"
         ];

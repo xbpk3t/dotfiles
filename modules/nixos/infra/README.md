@@ -37,7 +37,11 @@ Hydra 与 comin 之间没有同步：两者各自跟随 `deploy` 分支。cache 
 - `comin deployment list` — 历史，含每次的 commit 与成败。
 - `curl -s 127.0.0.1:4243/metrics` — `comin_last_{fetch,eval,build,deployment}_failed`、`comin_deployment_info{commit_id,status}`、`comin_need_to_reboot`。exporter 只监听 loopback，目前没有 Prometheus 抓取。
 
-**地址**：Hydra UI 是 `http://hydra.lucc.dev:3000`，cache 是 `http://cache.lucc.dev:5753`。两个都是 Cloudflare 上的 DNS-only A 记录，指向 dev 的 tailnet IP——公网路由不到 `100.64/10`，所以天然只在 tailnet 内可用。用名字而不是 IP，是为了 dev 换机器/换 IP 时不用改任何 substituter。
+**地址**：Hydra UI 是 `http://100.101.189.7:3000`，cache 是 `http://100.101.189.7:5753`。两个都只在 tailnet 内可达（防火墙只放行 `tailscale0`，ACL 只放行 `tag:vps`/`tag:ws`）。
+
+用 tailnet IP 而不是域名，是刻意的：substituter 在每台机器每次 nix 操作的关键路径上，多一条 DNS 依赖就多一种失效模式。实测过一次代价——record 变更后，agt 的 mihomo 把旧答案持久化在 `/var/lib/mihomo/cache.db`，清 systemd-resolved 缓存、调 mihomo 的 flush API、甚至重启进程都不够，必须删掉那个文件；同期 dev/rn2 立刻恢复。
+
+IP 本身仍是 SSOT：来自 `lib/fleet`（最终是 `hosts/nixos-vps/dev/meta.nix` 的 `tailscale.ip`），换机器/换 IP 只改一处，不会散落到客户端配置。端口同理，见 `lib/infra-ports.nix`。
 
 **Hydra**：jobset `dots/dots-deploy`。`listenHost` 绑 `0.0.0.0`，访问控制交给防火墙 `tailscale0` 规则，和 Nezha/sing-box 同一做法；公网接口不开。
 
@@ -71,19 +75,19 @@ nix build .#nixosConfigurations.nixos-vps-agt.config.system.build.toplevel
 # 2. 推到 niks3（服务端签名）
 sops -d --extract '["niks3"]["api_token"]' secrets/secrets.yaml > /tmp/niks3-token
 chmod 600 /tmp/niks3-token
-niks3 push --server-url http://cache.lucc.dev:5753 \
+niks3 push --server-url http://100.101.189.7:5753 \
   --auth-token-path /tmp/niks3-token \
   "$(nix build --no-link --print-out-paths .#nixosConfigurations.nixos-vps-agt.config.system.build.toplevel)"
 rm -f /tmp/niks3-token
 
-# 3. 目标机正常 switch；它的 substituter 里已有 cache.lucc.dev，
+# 3. 目标机正常 switch；它的 substituter 里已有这个地址，
 #    需要时会自动拉取（已签名，通过 require-sigs）
 ```
 
 验签：
 
 ```bash
-nix path-info --store http://cache.lucc.dev:5753 <path> --json | grep -o 'signatures":\[[^]]*\]'
+nix path-info --store http://100.101.189.7:5753 <path> --json | grep -o 'signatures":\[[^]]*\]'
 # ["dots-cache-1:..."]
 ```
 

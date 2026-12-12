@@ -1,19 +1,23 @@
-# 无参 attrset：调用方直接 `import ./nix-cache-settings.nix`，不需要知道端口常量。
+# 端口常量请直接用 lib/infra-ports.nix，这里不再转手导出。
+{ fleet }:
 let
   # 端口与 tailnet ACL、服务监听共用同一份常量（lib/infra-ports.nix）。
+  # 三处（niks3 监听、host 侧 substituter、tailnet ACL）必须是同一个值。
   ports = import ./infra-ports.nix;
+  inherit (ports) niks3Port;
+
   # 自建 niks3 跑在 dev，只走 tailnet。
   #
-  # 用 DNS 名字而不是 tailnet IP：`cache.lucc.dev` 是 Cloudflare 上的
-  # DNS-only A 记录，指向 dev 的 tailnet IP（见
-  # infra/stacks/homelab/cloudflare/lucc.dev/dns/terranix.nix）。公网路由不到
-  # 100.64/10，所以它天然只在 tailnet 内可用；换机器 / 换 IP 时只改 fleet，
-  # 这里的 substituter 字符串不用动。
+  # 用 tailnet IP 而不是域名：域名会引入一条 DNS 依赖，而 substituter 在
+  # 每台机器每次 nix 操作的关键路径上，不值得为可读性付可用性代价。实测代价
+  # 具体是什么：record 变更后，agt 的 mihomo 把旧答案持久化在
+  # /var/lib/mihomo/cache.db，清 systemd-resolved 缓存、调 mihomo 的 flush API、
+  # 甚至重启进程都不够，必须删掉那个文件才恢复；同期 dev/rn2 是立刻好的。
   #
-  # 端口来自 lib/infra-ports.nix：niks3 模块的监听端口、host 侧的
-  # substituter、tailnet ACL 三处必须是同一个值。
-  inherit (ports) niks3Port;
-  niks3Url = "http://cache.lucc.dev:${toString niks3Port}";
+  # IP 的 SSOT 仍然是 fleet registry（hosts/nixos-vps/dev/meta.nix 的
+  # tailscale.ip），换机器 / 换 IP 只改 meta.nix 一处，不会散落到客户端配置。
+  devIp = fleet.nodes."nixos-vps-dev".tailscale.ip;
+  niks3Url = "http://${devIp}:${toString niks3Port}";
 
   # cache 与它的签名公钥必须成对增删：只加 substituter 不加 key，该 cache
   # 的路径会因签名不可验证而被拒；只加 key 而漏了 URL 则悄悄没生效。
@@ -55,6 +59,5 @@ in
     substituters
     trustedPublicKeys
     niks3Url
-    niks3Port
     ;
 }

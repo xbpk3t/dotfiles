@@ -5,11 +5,9 @@ use ../../.nu/mod.nu [
     fail
     find-repo-root
     load-deploy-routes
-    nix-eval-raw
     print-command
     require-command
     run-checked
-    run-capture
     shquote
     split-csv
     split-space
@@ -17,9 +15,8 @@ use ../../.nu/mod.nu [
     ssh-opts
 ]
 
-# Fleet deploy entrypoint for the three platform tracks.
+# Fleet deploy entrypoint for the sm / hm tracks.
 #
-#   nu deploy.nu routes --track <nixos-darwin|sm|hm>   # node names for Taskfile/gum
 #   nu deploy.nu sm   [--node ...] [--nodes ...]       # deploy-rs + sm post-processing
 #   nu deploy.nu hm   [--nodes ...] [--interactive]    # Ansible HM build/activate
 #   nu deploy.nu hm --playbook hosts/_base/hm/ansible/first-contact.yml --nodes <node>
@@ -41,11 +38,6 @@ def get-deploy-context []: nothing -> record {
 # Node names for one platform track.
 def route-names [routes: record, track: string]: nothing -> list<string> {
     let nodes = match $track {
-        'nixos-darwin' => (
-            $routes
-            | transpose name route
-            | where {|row| ($row.route.driver == 'deploy-rs') and ($row.route.kind != 'sm')}
-        )
         'sm' => (
             $routes
             | transpose name route
@@ -205,12 +197,6 @@ def sm-postprocess [route: record, host: string, user: string]: nothing -> recor
     }
 
     {ok: true, stage: 'done', exit_code: 0, tail: ''}
-}
-
-# Print node names, one per line, for gum / Taskfile vars.
-def "main routes" [--track: string = 'nixos-darwin']: nothing -> string {
-    let ctx = (get-deploy-context)
-    route-names $ctx.routes $track | str join (char newline)
 }
 
 # Deploy one or more sm nodes, including the sm post-processing.
@@ -392,6 +378,6 @@ def "main hm" [
 }
 
 def main []: nothing -> nothing {
-    print -e 'Usage: deploy.nu <routes|sm|hm> [flags]'
+    print -e 'Usage: deploy.nu <sm|hm> [flags]'
     exit 2
 }

@@ -116,16 +116,6 @@
             "ttl": 1,
             "type": "AAAA"
           },
-          "cache": {
-            "comment": "niks3 binary cache (tailnet only)",
-            "content": "100.101.189.7",
-            "id": null,
-            "name": "cache.lucc.dev",
-            "priority": null,
-            "proxied": false,
-            "ttl": 1,
-            "type": "A"
-          },
           "cdn": {
             "comment": null,
             "content": "public.r2.dev",
@@ -155,16 +145,6 @@
             "proxied": true,
             "ttl": 1,
             "type": "AAAA"
-          },
-          "hydra": {
-            "comment": "Hydra build farm (tailnet only)",
-            "content": "100.101.189.7",
-            "id": null,
-            "name": "hydra.lucc.dev",
-            "priority": null,
-            "proxied": false,
-            "ttl": 1,
-            "type": "A"
           },
           "llm": {
             "comment": "LLM gateway (tailnet relay, kernel TCP)",

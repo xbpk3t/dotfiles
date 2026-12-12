@@ -41,7 +41,6 @@ let
     runtimeInputs = [
       pkgs.systemd
       pkgs.coreutils
-      pkgs.curl
       pkgs.gnugrep
       pkgs.nix
       pkgs.util-linux
@@ -88,14 +87,6 @@ let
       ${lib.optionalString (cfg.healthUnits != [ ]) ''
         for unit in ${lib.concatStringsSep " " (lib.map lib.escapeShellArg cfg.healthUnits)}; do
           check_unit "$unit"
-        done
-      ''}
-
-      ${lib.optionalString (cfg.healthUrls != [ ]) ''
-        for url in ${lib.concatStringsSep " " (lib.map lib.escapeShellArg cfg.healthUrls)}; do
-          if ! curl -fsS --max-time 5 "$url" >/dev/null; then
-            failures="$failures $url=unreachable"
-          fi
         done
       ''}
 
@@ -160,21 +151,6 @@ in
   options.modules.infra.comin = {
     enable = lib.mkEnableOption "comin pull-mode deployment agent";
 
-    branch = lib.mkOption {
-      type = lib.types.str;
-      default = "deploy";
-      description = ''
-        Branch comin follows. CI fast-forwards it only after flake-check
-        passes, so Hydra and comin both see gated commits.
-      '';
-    };
-
-    pollSeconds = lib.mkOption {
-      type = lib.types.ints.positive;
-      default = 60;
-      description = "How often comin polls the remote.";
-    };
-
     package = lib.mkOption {
       type = lib.types.package;
       default = config.services.comin.package;
@@ -196,12 +172,6 @@ in
         rolled back. Hosts append their own (docker, sing-box, ...).
       '';
     };
-
-    healthUrls = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ ];
-      description = "HTTP endpoints that must answer 2xx after a deployment.";
-    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -214,15 +184,17 @@ in
           name = "dots";
           url = "https://github.com/xbpk3t/dots";
           branches.main = {
-            name = cfg.branch;
+            # CI 在 flake-check 通过后才快进 deploy 分支，Hydra 和 comin
+            # 都只看到已过门禁的 commit。
+            name = "deploy";
             # 只做 switch：boot 会让内核变更在无人值守时生效，留维护窗口。
             operation = "switch";
           };
-          poller.period = cfg.pollSeconds;
+          # 每 60s 轮询；失败后无限重试但两次之间等 60s，避免对着坏 commit 空转。
+          poller.period = 60;
         }
       ];
 
-      # 失败后无限重试，但两次之间等 60s，避免对着一个坏 commit 空转。
       buildAttemptsLimit = 0;
       buildRetryTimer = 60;
 
@@ -241,10 +213,5 @@ in
         port = 4243;
       };
     };
-
-    # comin 的进程不在任何 SSH 会话里，但它的 switch 会重启它自己；
-    # 模块默认已设 restartIfChanged = false，这里显式重申一次，避免将来
-    # 上游改动导致 self-restart 打断部署。
-    systemd.services.comin.restartIfChanged = lib.mkDefault false;
   };
 }

@@ -110,31 +110,19 @@ in
     # 四个 secret 用同一份 owner/mode：niks3 服务自己读。
     # NIKS3_S3_AK/SK 与 CF_R2_AK/SK 是同一个 sops key，但后者是 owner=luck
     # 的 user secret（0400），niks3 用户读不到；sops-nix 每个 secret 一个文件。
-    sops.secrets = {
-      NIKS3_S3_AK = {
-        key = "cf/r2/ak";
-        owner = "niks3";
-        group = "niks3";
-        mode = "0400";
-      };
-      NIKS3_S3_SK = {
-        key = "cf/r2/sk";
-        owner = "niks3";
-        group = "niks3";
-        mode = "0400";
-      };
-      NIKS3_API_TOKEN = {
-        key = "niks3/api_token";
-        owner = "niks3";
-        group = "niks3";
-        mode = "0400";
-      };
-      NIKS3_SIGN_KEY = {
-        key = "niks3/sign_key";
-        owner = "niks3";
-        group = "niks3";
-        mode = "0400";
-      };
-    };
+    sops.secrets =
+      lib.mapAttrs
+        (_: key: {
+          inherit key;
+          owner = "niks3";
+          group = "niks3";
+          mode = "0400";
+        })
+        {
+          NIKS3_S3_AK = "cf/r2/ak";
+          NIKS3_S3_SK = "cf/r2/sk";
+          NIKS3_API_TOKEN = "niks3/api_token";
+          NIKS3_SIGN_KEY = "niks3/sign_key";
+        };
   };
 }

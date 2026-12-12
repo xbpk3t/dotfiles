@@ -135,23 +135,6 @@ let
       proxied = false;
       comment = "LLM gateway (tailnet relay, kernel TCP)";
     };
-    # Hydra UI 与 niks3 binary cache：都是 tailnet-only，A 记录直接指向 dev
-    # 的 tailnet IP（DNS-only，公网路由不到 100.64/10）。这样 Nix 配置里写
-    # 名字而不是 IP——dev 换机器/换 IP 时只改 fleet，不用改 substituter。
-    hydra = mkRecord {
-      name = "hydra.${facts.cloudflare.zone_name}";
-      type = "A";
-      content = fleet.nodes."nixos-vps-dev".tailscale.ip;
-      proxied = false;
-      comment = "Hydra build farm (tailnet only)";
-    };
-    cache = mkRecord {
-      name = "cache.${facts.cloudflare.zone_name}";
-      type = "A";
-      content = fleet.nodes."nixos-vps-dev".tailscale.ip;
-      proxied = false;
-      comment = "niks3 binary cache (tailnet only)";
-    };
   };
 
   records = facts.dns.shared_records // derpRecords // manualRecords // relayRecords;

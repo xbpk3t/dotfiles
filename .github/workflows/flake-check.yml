@@ -1,23 +1,25 @@
 name: flake-check
 
 # 同时作为可复用 workflow 被 gate.yml 调用：
-#   - pull_request / push:main  → 常规检查
-#   - workflow_call            → 部署门禁复用同一份 step 列表
-#   - workflow_dispatch        → 人工重跑
+#   - pull_request            → 常规检查
+#   - workflow_call           → 部署门禁复用同一份 step 列表（覆盖 push:main）
+#   - workflow_dispatch       → 人工重跑
+#
+# 不再挂 push:main：gate.yml 的 check job 在 main push 上调用本 workflow，
+# 再挂一次就是对同一 SHA 跑两遍 `nix flake check`。workflow_call 里
+# github.workflow 是调用方名字，concurrency group 也分不开。
 #
 # 复用而不是让 gate.yml 抄一份 step：抄一份的话，这里加一条阻断步骤时
 # 门禁不会自动跟上，「PR 绿、main 红」的错位迟早发生——而 gate 存在的
 # 全部意义就是避免这种错位。
 on:
   pull_request:
-  push:
-    branches:
-      - main
   workflow_call:
   workflow_dispatch:
 
 concurrency:
-  # 避免同一分支上的旧任务继续占用 runner。
+  # 避免同一分支上的旧任务继续占用 runner。workflow_call 时 github.workflow
+  # 是调用方（gate）的名字，所以加固定前缀保持组名稳定。
   group: flake-check-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 

@@ -20,6 +20,7 @@
   config,
   inputs,
   lib,
+  mylib,
   pkgs,
   ...
 }:
@@ -27,6 +28,10 @@ let
   ports = import ../../../lib/infra-ports.nix;
 
   cfg = config.modules.infra.hydra;
+
+  # 与 substituter 同一策略：tailnet IP 而不是域名，避免在关键路径上多一条
+  # DNS 依赖（详见 lib/nix-cache-settings.nix 的说明）。IP 来自 fleet SSOT。
+  devIp = mylib.fleet.nodes."nixos-vps-dev".tailscale.ip;
 
   # 单个 flake jobset：flake 的 `hydraJobs.<host>` 提供全部构建目标。
   # 跟 `deploy` 分支而不是 main：CI 在 flake-check 通过后才快进该分支，
@@ -174,9 +179,9 @@ in
 
     publicUrl = lib.mkOption {
       type = lib.types.str;
-      # DNS-only A 记录指向 dev 的 tailnet IP（hydra.lucc.dev），公网不可路由。
-      # 用名字而不是 IP：换机器只改 fleet，hydraURL / Referer 校验都不用动。
-      default = "http://hydra.lucc.dev:${toString cfg.port}";
+      # tailnet IP（fleet registry 派生）。hydraURL 同时是 Referer 校验基准，
+      # 必须与浏览器访问的地址一致，所以这里不做域名跳转。
+      default = "http://${devIp}:${toString cfg.port}";
       description = "URL used in Hydra's own links (emails, build pages).";
     };
   };

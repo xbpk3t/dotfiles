@@ -59,9 +59,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          git config user.name  "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
           # 用 ls-remote 显式区分「分支不存在」和「远端不可达 / 鉴权失败」。
           # 旧写法 `git fetch origin deploy || echo ...` 把两者混为一谈：
           # 网络抖一下就会走「创建分支」路径，最后在 push 阶段报一个和真实
