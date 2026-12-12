@@ -173,7 +173,8 @@ let
       host="''${job#x86_64-linux.}"
 
       # 只推进参与自动部署的节点（其余主机没有 comin 跟它的分支）。
-      case " ${channelHosts} " in
+      channelHosts="${channelHosts}"
+      case " $channelHosts " in
         *" $host "*) ;;
         *) exit 0 ;;
       esac
