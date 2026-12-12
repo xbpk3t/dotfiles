@@ -169,6 +169,12 @@ let
       job="$(jq -r '.job' "$HYDRA_JSON")"
       status="$(jq -r '.buildStatus' "$HYDRA_JSON")"
 
+      # Hydra 的 job 名按 ATerm 规则序列化：含 '.' 的段会带双引号
+      # （实测 builds.job = "x86_64-linux.nixos-vps-dev"，引号是值的一部分）。
+      # 去掉首尾引号再匹配。
+      job="''${job%\"}"
+      job="''${job#\"}"
+
       # 只关心 x86_64-linux.<host>（hydraJobs 的命名是 <system>.<host>）且
       # 构建成功的事件。其余（eval 失败、其他 job）直接退出。
       [ "$status" = 0 ] || exit 0
