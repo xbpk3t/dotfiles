@@ -29,9 +29,8 @@ let
 
   cfg = config.modules.infra.hydra;
 
-  # 与 substituter 同一策略：tailnet IP 而不是域名，避免在关键路径上多一条
-  # DNS 依赖（详见 lib/nix-cache-settings.nix 的说明）。IP 来自 fleet SSOT。
-  devIp = mylib.fleet.nodes."nixos-vps-dev".tailscale.ip;
+  # MagicDNS 设备名（默认等于节点名）。UI 走域名，见 publicUrl 的说明。
+  devName = mylib.fleet.nodes."nixos-vps-dev".tailscale.hostname;
 
   # 参与自动部署（deploy.auto = true）的节点名。只有这些节点需要
   # per-host tested 分支；其余 NixOS 主机 Hydra 也会构建，但没有 comin
@@ -346,9 +345,14 @@ in
 
     publicUrl = lib.mkOption {
       type = lib.types.str;
-      # tailnet IP（fleet registry 派生）。hydraURL 同时是 Referer 校验基准，
-      # 必须与浏览器访问的地址一致，所以这里不做域名跳转。
-      default = "http://${devIp}:${toString cfg.port}";
+      # MagicDNS 名（设备名来自 fleet registry，后缀是 tailnet 域名）。
+      # hydraURL 同时是 Referer 校验基准，必须与浏览器访问的地址一致：
+      # 用域名登录后，再用 IP 访问只能看页面、登录会被拒。
+      #
+      # 与 substituter（niks3）不同，UI 不在部署/取包的关键路径上，多一条
+      # DNS 依赖是可接受的；hydraURL 变了 hydra-init.restartTriggers 会
+      # 自动重启相关 unit。
+      default = "http://${devName}.tailf19540.ts.net:${toString cfg.port}";
       description = "URL used in Hydra's own links (emails, build pages).";
     };
   };
