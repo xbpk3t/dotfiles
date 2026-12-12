@@ -22,13 +22,11 @@ in
     "home/base/AI/claude.nix"
     # claude.nix 会 mkDefault 打开 modules.AI.mcp.enable；单独 import agent
     # 文件的 host 必须同时 import mcp.nix 来声明该 option（见 mcp.nix 注释）。
+    # mcp.nix 又引用 codex 的 option，两者成对 import。
     "home/base/AI/mcp.nix"
+    "home/base/AI/codex.nix"
     "home/base/AI/skills.nix"
     "home/base/AI/dagu.nix"
-    # claude.nix 的 MCP gating 需要 mcp.nix 的 option 定义（aef5d1fd）；
-    # mcp.nix 又引用 codex 的 option，两者成对 import。
-    "home/base/AI/codex.nix"
-    "home/base/AI/mcp.nix"
   ];
 
   modules = {
