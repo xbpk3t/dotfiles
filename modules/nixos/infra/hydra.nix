@@ -221,7 +221,7 @@ let
       # 重复 eval），任一条解析出 rev 即可。psql 以 pg 用户 hydra 走 peer
       # 认证（ident map: hydra hydra-queue-runner hydra）。
       rev="$(
-        psql -X -A -t -h /run/postgresql -U hydra -d hydra \
+        psql -X -A -t -h /run/postgresql -U hydra -d hydra -c \
           "select e.flake from jobsetevalmembers m
            join jobsetevals e on e.id = m.eval
            where m.build = $buildId and e.flake is not null
